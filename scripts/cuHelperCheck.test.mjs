@@ -48,3 +48,19 @@ describe('cuHelperCheck', () => {
     expect(() => checkPackagedHelper(join(tmpdir(), 'nope.app'))).toThrow(/missing/)
   })
 })
+
+// Developer ID builds: electron-builder's own signing pass must skip forge-cu, or it re-signs the helper
+// with entitlementsInherit after afterPack gave it the empty set (found in the 1.2.11 release build).
+describe('electron-builder leaves forge-cu to afterPack', () => {
+  it('mac.signIgnore matches the packaged helper path and nothing else we ship', async () => {
+    const { readFileSync } = await import('node:fs')
+    const yml = readFileSync(join(ROOT, 'electron-builder.yml'), 'utf8')
+    const block = yml.slice(yml.indexOf('signIgnore:'), yml.indexOf('gatekeeperAssess:'))
+    const patterns = [...block.matchAll(/-\s+"([^"]+)"/g)].map((m) => new RegExp(m[1]))
+    expect(patterns.length).toBeGreaterThan(0)
+    const hits = (p) => patterns.some((re) => re.test(p))
+    expect(hits('/x/myFlowForge.app/Contents/Resources/native/forge-cu')).toBe(true)
+    expect(hits('/x/myFlowForge.app/Contents/Resources/app/node_modules/node-pty/prebuilds/darwin-arm64/spawn-helper')).toBe(false)
+    expect(hits('/x/myFlowForge.app/Contents/MacOS/myFlowForge')).toBe(false)
+  })
+})

@@ -96,6 +96,11 @@ mac:
   entitlements: build/entitlements.mac.plist
   # 渲染进程跑在 Helper app 里，它一样要 JIT —— 两者用同一份 entitlements。
   entitlementsInherit: build/entitlements.mac.plist
+  # forge-cu (computer use) is signed by afterPack with EMPTY entitlements (spec V13). electron-builder's
+  # own pass would re-sign it with entitlementsInherit above (allow-dyld-environment-variables …), making
+  # the helper that holds Screen Recording / Accessibility DYLD-injectable — so it must skip it.
+  signIgnore:
+    - "/Contents/Resources/native/forge-cu$"
   # 构建过程中别跑 spctl：公证是在 afterSign 里才做的，这时候评估必然失败。真正的 Gatekeeper
   # 验收放在公证+装订之后（scripts/macSigning.cjs 的 assertGatekeeperAccepts）。
   gatekeeperAssess: false
