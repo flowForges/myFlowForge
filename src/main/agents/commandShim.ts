@@ -80,9 +80,20 @@ export function writeShimDir(opts: ShimOpts): string {
 function writeZshDotdir(runDir: string, shimDir: string): void {
   const dir = join(runDir, 'zdotdir')
   mkdirSync(dir, { recursive: true })
+  // ★★用户那份要在**原来的 ZDOTDIR、不带 shim 的 PATH** 里跑。oh-my-zsh 每次起 shell 都
+  //  `command rm -rf "$ZSH_COMPDUMP.zwc.old" …`,`$ZSH_COMPDUMP` 默认落在 `${ZDOTDIR:-$HOME}`:
+  //  不还原 ZDOTDIR,补全缓存就写进运行目录、每次会话重建一遍;不摘掉 shim,这条清理就被当成
+  //  agent 的 `rm -rf` 升门(1.2.11:完全访问下每次会话一条「已自动放行 rm -rf …zcompdump…」)。
+  //  跑完把 ZDOTDIR 换回我们的(下一份启动文件才会从我们这里读),再无条件 prepend shim。
   const line = (name: string) => [
     `# Forge —— 随本次运行生成。先把你自己的 ${name} 原样跑一遍,再把授权 shim 顶回 PATH 最前面。`,
-    `[ -f "$HOME/${name}" ] && . "$HOME/${name}"`,
+    `_forge_zd="$ZDOTDIR"`,
+    `ZDOTDIR="\${FORGE_ORIG_ZDOTDIR:-$HOME}"`,
+    // 每次 prepend 都会留一份(.zshenv / .zprofile 各一次),相邻的两份重叠替换只摘得掉一份 —— 循环摘干净。
+    // ★模式放进变量再展开:目录里的 `/` 写死在 `${PATH//…/…}` 里会被当成模式和替换的分隔符。
+    `_forge_s=":${shimDir}:"; PATH=":$PATH:"; while [[ "$PATH" == *"$_forge_s"* ]]; do PATH="\${PATH//$_forge_s/:}"; done; PATH="\${PATH#:}"; PATH="\${PATH%:}"; unset _forge_s`,
+    `[ -f "$ZDOTDIR/${name}" ] && . "$ZDOTDIR/${name}"`,
+    `ZDOTDIR="$_forge_zd"; unset _forge_zd`,
     // ★★**无条件** prepend,不要写「已经在 PATH 里就跳过」那种去重守卫。
     //  第一版就是那么写的,结果整层静默失效:path_helper 并不会把我们的目录删掉,它只是把它**重排**到
     //  第 13 位,于是去重守卫一看「在里面」就跳过,PATH 保持着 /usr/bin 在前的样子,真身照样先被找到。

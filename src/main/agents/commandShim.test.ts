@@ -91,8 +91,9 @@ describe('ZDOTDIR —— 让 shim 活过登录 shell', () => {
   it('★★必须先 source 用户自己的那一份 —— ZDOTDIR 一改,用户的 nvm/别名/代理全没了', () => {
     write()
     const body = readFileSync(join(dir, 'zdotdir', '.zshenv'), 'utf8')
-    expect(body).toContain('$HOME/.zshenv')
-    const userLine = body.indexOf('$HOME/.zshenv')
+    expect(body).toContain('$ZDOTDIR/.zshenv')
+    expect(body).toContain('${FORGE_ORIG_ZDOTDIR:-$HOME}')
+    const userLine = body.indexOf('$ZDOTDIR/.zshenv')
     const pathLine = body.indexOf('export PATH')
     expect(userLine, '得先跑用户的,再改 PATH').toBeLessThan(pathLine)
   })
@@ -122,5 +123,36 @@ describe('ZDOTDIR —— 让 shim 活过登录 shell', () => {
     expect(stripShimEnv(noPrev)).toEqual({ PATH: '/usr/bin' })
     const plain = { PATH: '/usr/bin', ZDOTDIR: '/z' }
     expect(stripShimEnv({ ...plain })).toEqual(plain)
+  })
+})
+
+/**
+ * ★★用户自己的启动脚本不能撞上 shim。oh-my-zsh 每次起 shell 都会
+ *  `command rm -rf "$ZSH_COMPDUMP.zwc.old" …`,而 `$ZSH_COMPDUMP` 默认落在 `${ZDOTDIR:-$HOME}` ——
+ *  ZDOTDIR 被我们改成运行目录后,这条清理既写进了我们的目录,又因为 shim 已在 PATH 最前面而被当成
+ *  agent 的 `rm -rf` 升门(1.2.11 用户报:完全访问下每次会话都有一条「已自动放行 rm -rf …zcompdump…」)。
+ *  用户的那几份文件要在**原来的 ZDOTDIR、不带 shim 的 PATH** 里跑,跑完再把两样装回来。
+ */
+describe('用户启动脚本不经过 shim', () => {
+  const zsh = '/bin/zsh'
+  it.skipIf(!existsSync(zsh))('★★用户 .zshrc 里看到的 rm 是真身、ZDOTDIR 是原来的;起来之后 rm 又是 shim', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const { writeFileSync, mkdirSync } = await import('node:fs')
+    const d = write()
+    const home = join(dir, 'home')
+    mkdirSync(home)
+    const probe = join(dir, 'probe.txt')
+    writeFileSync(join(home, '.zshrc'), `print -r -- "rc rm=$(whence -p rm) zd=$ZDOTDIR" >> ${probe}\n`)
+    writeFileSync(join(home, '.zshenv'), `print -r -- "env rm=$(whence -p rm) zd=$ZDOTDIR" >> ${probe}\n`)
+    const env = { HOME: home, PATH: shimmedPath(d, '/usr/bin:/bin'), ...shimEnv(dir, d) }
+    const after = execFileSync(zsh, ['-lic', 'whence -p rm; print -r -- $ZDOTDIR'], { env, encoding: 'utf8' }).trim().split('\n')
+    const lines = readFileSync(probe, 'utf8').trim().split('\n')
+    for (const l of lines) {
+      expect(l, l).not.toContain(d)
+      expect(l, l).toContain(`zd=${home}`)
+    }
+    expect(lines.length).toBe(2)
+    expect(after.at(-2)).toBe(join(d, 'rm'))
+    expect(after.at(-1)).toBe(join(dir, 'zdotdir'))
   })
 })
