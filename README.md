@@ -19,7 +19,7 @@
 
 <br/>
 
-<img src="assets/screenshots/workflow.jpg" alt="工作区：左侧会话，中间按阶段选择 agent 与模型，右侧概览" width="92%" />
+<img src="assets/screenshots/main.png" alt="myFlowForge 工作区" width="92%" />
 
 </div>
 
