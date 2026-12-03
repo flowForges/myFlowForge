@@ -3,7 +3,7 @@
     "name": "myFlowForge",
     "slug": "myflowforge-mobile",
     "scheme": "myflowforge",
-    "version": "1.2.11",
+    "version": "1.2.12",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
