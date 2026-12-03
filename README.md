@@ -4,15 +4,16 @@
 
 # myFlowForge
 
-**把 Claude Code、Codex、Cursor 等 14 个编码 agent 放进同一个桌面应用。**
+**多 Agent 管理 App，支持多端互相连接**
 
-用的是你本机已登录的官方 CLI，账号和订阅都是你自己的：不改 agent，不代理请求。
+在一个 App 里管理 Claude Code、Codex、Cursor 等 14 个编码 agent，<br/>
+让它们一起讨论、并行开发，在电脑、服务器和手机上随时接着做。
 
 [![Release](https://img.shields.io/github/v/release/flowForges/myFlowForge?label=下载&color=2ea44f)](https://github.com/flowForges/myFlowForge/releases/latest)
 ![Platform](https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux%20·%20iOS%20·%20Android-444)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[**下载**](#下载) · [**能做什么**](#能做什么) · [**支持的 agent**](#支持的-agent) · [**参与开发**](CONTRIBUTING.md)
+[**下载**](#下载) · [**核心亮点**](#核心亮点) · [**功能详解**](#功能详解) · [**支持的 agent**](#支持的-agent) · [**参与开发**](CONTRIBUTING.md)
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md)
 
@@ -22,11 +23,42 @@
 
 </div>
 
-## 为什么用它
+## 核心亮点
 
-- **不被一家绑住**：同一个会话里随时换 agent、换模型，上下文接着走。一家额度用完，换另一家继续。
-- **离开电脑也能盯着**：手机上看进度、批权限、审方案；也可以从一台电脑操作另一台电脑或服务器。
-- **大任务有章法**：按「需求 → 方案 → 开发 → 测试 → 评审」分阶段执行，每一步你点头才往下走。
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🧩 原生 agent，不做修改
+
+直接运行你本机安装的官方 CLI，用你自己的账号和订阅。不改 agent，不代理请求；CLI 升级，新能力直接可用。
+
+</td>
+<td width="50%" valign="top">
+
+### 🌐 全平台，多端互连
+
+macOS、Windows 桌面端，Linux 服务器端，iOS 和安卓手机端。一台设备上的会话，另一台打开就能接着做。
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 💬 多模型互相讨论
+
+拉上 2–10 位不同的 agent 和模型，围绕一个问题各自作答、互相质疑，最后由领导者汇总出结论与分歧。
+
+</td>
+<td width="50%" valign="top">
+
+### 🚀 多项目、多模型同时开发
+
+一个工作区放多个仓库，每个仓库交给不同的 agent 和模型，在独立 worktree 里并行开发，改动汇总到一处审阅。
+
+</td>
+</tr>
+</table>
 
 ## 下载
 
@@ -48,27 +80,16 @@
 2. 打开 myFlowForge，新建工作区或打开本地目录。设置里会标出哪些 CLI 可用。
 3. 在输入框选 agent 和模型，开始对话。
 
-## 能做什么
+## 功能详解
 
-### 一个会话，多个 agent
+### 🧩 原生 agent，一个会话随意切换
 
-每一轮都可以重选 agent、模型和权限档。方案用强模型，实现和收尾用便宜的；新换上的 agent 看得到前面的对话。
+每一轮都可以重选 agent、模型和权限档，新换上的 agent 看得到前面的对话。一家额度用完，换另一家继续。
 
-agent 正在干活时，新消息自动排队。等不及就点「**插话**」，消息会并进当前这一轮，不打断它（Claude Code、Codex）。
+- **插话**：agent 正在干活时，新消息自动排队；点「插话」就并进当前这一轮，不打断它（Claude Code、Codex）。
+- **和官方 App 接着聊**：Claude、Codex 官方 App 里的会话可以「在 myFlowForge 继续」，这边的会话也能「在 Codex / Claude 中继续」，两边是同一个会话。
 
-### 和官方 App 接着聊
-
-Claude、Codex 官方 App 里的会话，可以「**在 myFlowForge 继续**」；这边的会话，右键标签就能「**在 Codex / Claude 中继续**」。两边用的是同一个会话，另一边新聊的内容会补进来，也不会同时写入。
-
-### 电脑操作（macOS）
-
-让 Claude Code 或 Codex 操作电脑上的其他应用。优先读取应用控件直接操作，**不移动鼠标、不抢前台**。
-
-- 可选「每次询问」或「放行」，在屏幕顶部的浮窗里批准；
-- 密码类应用和系统设置一律拦截，终端和浏览器每次都要批准；
-- 按 <kbd>⌃⌥⌘Esc</kbd> 随时急停。
-
-### 多端互联
+### 🌐 多端互相连接
 
 <table>
 <tr>
@@ -80,6 +101,12 @@ Claude、Codex 官方 App 里的会话，可以「**在 myFlowForge 继续**」�
 
 同一个会话在 macOS、Windows 和手机上同步。
 
+| 设备 | 能做什么 |
+|---|---|
+| **macOS · Windows** | 完整桌面端；可以连接别的机器，也可以被连接 |
+| **Linux** | 无界面服务端，agent、仓库、终端都在服务器上，从桌面或手机操作 |
+| **iOS · 安卓** | 实时看对话与改动、发消息、批权限、审方案、在讨论中插话、切换主机 |
+
 | 连接方式 | 适合 |
 |---|---|
 | **局域网直连** | 同一网络，令牌鉴权 |
@@ -88,17 +115,45 @@ Claude、Codex 官方 App 里的会话，可以「**在 myFlowForge 继续**」�
 
 每台设备单独配对、可随时移除。也可以在钉钉、Telegram、飞书里审批和发起对话。
 
-### 阶段式工作流与多项目并行
+### 💬 AI 共商：多模型互相讨论
+
+拿不准的方案、难定位的 bug、有争议的技术选型，让几个模型一起商量：
 
 ```mermaid
 flowchart LR
-    A[需求] --> B[方案] --> C{{人工审批}} --> D1[开发 · 项目 A] & D2[开发 · 项目 B] --> E[测试] --> F[评审]
+    Q[你的问题] --> A1[Claude Code] & A2[Codex] & A3[Gemini]
+    A1 & A2 & A3 --> C[互相质疑 · 多轮] --> R[结论 · 候选方案 · 分歧]
+    U([你随时插话、追问]) -.-> C
+```
+
+- 最多 10 位讨论方，各自指定 agent 与模型；可按固定轮数，也可**讨论到共识**。
+- 可以附上项目代码、文件和未提交的改动；讨论方全程**只读**，不会改你的代码。
+- 每轮之后可以停下来等你补充，随时能结束并收敛结论。
+- 可参与讨论：Claude Code、Codex、Gemini、Qwen、Copilot、qoder、Pi、opencode、Trae、Kimi。
+
+### 🚀 多项目、多模型同时开发
+
+```mermaid
+flowchart LR
+    A[需求] --> B[方案] --> C{{人工审批}}
+    C --> D1[前端仓库 · Claude Code] & D2[后端仓库 · Codex] & D3[SDK 仓库 · Cursor]
+    D1 & D2 & D3 --> E[测试] --> F[评审]
     C -. 打回 .-> B
 ```
 
-- 每个阶段单独指定 agent、模型与权限；阶段可增删、重排、跳过，存成模板复用。
-- 开发阶段可以**按项目扇出**：每个仓库一个 agent，在独立 git worktree 里并行，改动汇总到一处审阅。
-- 阶段之间可挂 **Hook**：拉代码、跑 lint、发通知，失败时由你选择重试、跳过或中止。
+- **并行开发**：每个仓库一个 agent，各自在独立的 git worktree 里工作，共同遵循同一份已批准的方案。
+- **按阶段选模型**：方案用强模型，实现用便宜的；阶段可增删、重排、跳过，存成模板复用。
+- **每一步你说了算**：方案可通过、打回或提问；阶段之间需确认才往下走。
+- **多视角评审**：评审阶段可由多个 agent 从不同角度各审一遍，合成一份报告。
+- **阶段 Hook**：阶段之间自动拉代码、跑 lint、发通知，失败时选择重试、跳过或中止。
+
+### 🖥️ 电脑操作（macOS）
+
+让 Claude Code 或 Codex 操作电脑上的其他应用。优先读取应用控件直接操作，**不移动鼠标、不抢前台**。
+
+- 可选「每次询问」或「放行」，在屏幕顶部的浮窗里批准；
+- 密码类应用和系统设置一律拦截，终端和浏览器每次都要批准；
+- 按 <kbd>⌃⌥⌘Esc</kbd> 随时急停。
 
 <details>
 <summary><b>更多功能</b></summary>
