@@ -41,6 +41,7 @@ import { useHost } from '../state/useHostKey'
 import { workflowMenuCommands } from './chat/slashCommands'
 import { SessionTabs } from './chat/SessionTabs'
 import { ChatJumpRail } from './chat/ChatJumpRail'
+import { suggestedReplies } from './chat/suggestedReplies'
 import { ArchiveNote } from './ArchiveNote'
 import { ChangesPane } from './inspector/ChangesPane'
 import { FileTreePane } from './inspector/FileTreePane'
@@ -260,7 +261,8 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
   const onViewChanges = useCallback(() => setActiveTab('changes'), [])
   // 全局搜索(Cmd+Shift+F):App 每次触发就 +1 → 切到文件树 tab;同一信号继续透传给 FileTreePane 聚焦搜索框。
   useEffect(() => { if (searchSignal) setActiveTab('files') }, [searchSignal])
-  const [quickSeed, setQuickSeed] = useState<{ text: string; nonce: number; append?: boolean }>()
+  const [quickSeed, setQuickSeed] = useState<{ text: string; nonce: number; append?: boolean; swap?: string }>()
+  const lastSuggestion = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (!composerSeed) return
     setQuickSeed({ ...composerSeed, append: true })
@@ -1198,6 +1200,10 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
     const el = scrollRef.current
     if (el) stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
   }
+  // AI 最后一条回复里建议的答复(见 suggestedReplies):点一下进输入框,不发送。
+  const lastMsg = visibleMessages.at(-1)
+  const canSuggest = !!lastMsg && lastMsg.who === 'ai' && !lastMsg.ext && !lastMsg.delegate && !chat.busy && !chat.streamingIds.has(lastMsg.id) && !archived && !isReadOnlySession
+  const suggestions = useMemo(() => (canSuggest ? suggestedReplies(lastMsg!.text) : []), [canSuggest, lastMsg?.text])
   // 终端 / 日志面板把对话区顶矮时,原来停在底部的要继续停在底部,否则最新输出又被藏到下面。
   useEffect(() => {
     const el = scrollRef.current
@@ -1791,6 +1797,16 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
                 />
               )
             })}
+            {suggestions.length > 0 && (
+              <div className="sug-replies">
+                {suggestions.map(t => (
+                  <button key={t} type="button" title={t} onClick={() => {
+                    setQuickSeed({ text: t, nonce: Date.now(), append: true, swap: lastSuggestion.current })
+                    lastSuggestion.current = t
+                  }}>{t}</button>
+                ))}
+              </div>
+            )}
             <CuStreamTail remote={cuRemote} gates={cu.gates} gateErrors={cu.gateErrors} />
             {chat.asks.map(a => (
               <ReqCard

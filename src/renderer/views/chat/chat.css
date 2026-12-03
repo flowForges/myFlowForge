@@ -468,6 +468,11 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .bg-strip-stop:hover { background: var(--surface); color: var(--err); }
 .busy-strip { color: var(--warn); }
 .busy-strip-retry:hover { color: var(--accent); }
+/* —— AI 建议的答复:点一下进输入框 —— */
+.sug-replies { display: flex; flex-wrap: wrap; gap: 7px; margin: 4px 0 2px; }
+.sug-replies button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 12.5px; color: var(--accent); background: var(--surface); border: 1px solid color-mix(in oklab, var(--accent) 38%, var(--border)); border-radius: 9px; padding: 6px 12px; transition: .14s; }
+.sug-replies button:hover { border-color: var(--accent); background: var(--accent-dim); }
+
 /* —— 会话互通:官方 App 里补齐进来的消息(标签复用 .tq-src 药丸)与积压折叠行 —— */
 .msg-ext { margin-right: 6px; }
 .msg.msg-ext-earlier { display: flex; justify-content: center; padding: 2px 0; }

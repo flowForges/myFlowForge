@@ -44,6 +44,25 @@ describe('WorkspaceView chat', () => {
   })
 })
 
+describe('AI 建议的答复', () => {
+  it('点一下进输入框但不发送;换一条是替换;最后一条是用户消息就不显示', async () => {
+    const ai = { id: 'a1', who: 'ai', text: '都同意就回复「改链接」或「先不改」', ts: '1' } as ChatMessage
+    ;(window as any).forge.chatHistory = async () => [{ id: 'h1', who: 'user', text: '历史消息', ts: '0' } as ChatMessage, ai]
+    const u = render(<WorkspaceView engine={engine} providers={providers} workspacePath="/ws-sug" />)
+    const val = () => (screen.getByPlaceholderText(/给主代理下达任务/) as HTMLTextAreaElement).value
+    fireEvent.click(await screen.findByRole('button', { name: '改链接' }))
+    expect(val()).toBe('改链接')
+    fireEvent.click(screen.getByRole('button', { name: '先不改' }))
+    expect(val()).toBe('先不改')
+    expect(sendChat).not.toHaveBeenCalled()
+    u.unmount()
+    ;(window as any).forge.chatHistory = async () => [ai, { id: 'h2', who: 'user', text: '改链接吧', ts: '2' } as ChatMessage]
+    render(<WorkspaceView engine={engine} providers={providers} workspacePath="/ws-sug2" />)
+    await screen.findByText('改链接吧')
+    expect(screen.queryByRole('button', { name: '先不改' })).toBeNull()
+  })
+})
+
 describe('WorkspaceView chat-first-message run start', () => {
   // The old orchestrator auto-start mechanism (pendingStartOpts/onStartRun) has been removed: a
   // freshly-created workspace's first composer message is always a plain chat send, regardless of
