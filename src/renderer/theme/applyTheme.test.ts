@@ -1,9 +1,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { applyTheme, onAccentFor, bgSaturation, bgScrim, BRIGHT_WALLPAPER_CAP } from './applyTheme'
 import type { Appearance } from '@shared/types'
+import { LIGHT_TONES } from '@shared/skins'
 
 const base: Appearance = { theme: 'dark', accent: 'blue', autoWallpaperTheme: false, vibrancy: true, glass: false, windowOpacity: 1, blurAmount: 0, density: 'comfortable', fontSize: 14, chatFontSize: 14, chatLineHeight: 1.7, chatLetterSpacing: 0, chatInlineHtml: false, fontFamily: '', textWeight: 450, bgImage: '', bgScope: 'off', bgOpacity: 0.35, bgBlur: 0, bgWallpaperId: '', homeBgImage: '', homeBgOn: false, homeBgOpacity: 0.35, bgPositions: {}, hostChip: 'both' }
-afterEach(() => { document.documentElement.removeAttribute('data-theme'); document.documentElement.removeAttribute('data-vibrancy'); document.documentElement.removeAttribute('data-glass'); document.documentElement.removeAttribute('data-density'); document.documentElement.removeAttribute('data-skin') })
+afterEach(() => { document.documentElement.removeAttribute('data-theme'); document.documentElement.removeAttribute('data-vibrancy'); document.documentElement.removeAttribute('data-glass'); document.documentElement.removeAttribute('data-density'); document.documentElement.removeAttribute('data-skin'); document.documentElement.removeAttribute('data-tone') })
 
 describe('applyTheme', () => {
   it('sets root data attributes from appearance', () => {
@@ -74,6 +75,22 @@ describe('applyTheme', () => {
     // 未知 id → 当作无皮肤,不设属性(防御脏配置)
     applyTheme({ ...base, activeSkin: 'no-such-skin' })
     expect(r.hasAttribute('data-skin')).toBe(false)
+  })
+  it('浅色色调:data-theme 仍是 light,另打 data-tone;换走 / 套皮肤即清', () => {
+    const r = document.documentElement
+    for (const t of LIGHT_TONES) {
+      applyTheme({ ...base, theme: t })
+      expect(r.getAttribute('data-theme')).toBe('light')
+      expect(r.getAttribute('data-tone')).toBe(t)
+    }
+    applyTheme({ ...base, theme: 'light' })
+    expect(r.hasAttribute('data-tone')).toBe(false)
+    applyTheme({ ...base, theme: 'paper', activeSkin: 'forge' })
+    expect(r.getAttribute('data-theme')).toBe('dark')
+    expect(r.hasAttribute('data-tone')).toBe(false)
+    applyTheme({ ...base, theme: 'midnight' })
+    expect(r.getAttribute('data-theme')).toBe('midnight')
+    expect(r.hasAttribute('data-tone')).toBe(false)
   })
   it('皮肤生效时 data-theme 跟随皮肤明暗基调,盖过用户主题', () => {
     const r = document.documentElement

@@ -181,6 +181,106 @@
     radial-gradient(1px 1px at 62% 24%, rgba(251,215,92,.45), transparent);
 }
 
+/* ---------- 雪霁 Snowfield(light · 冰川蓝)---------- */
+:root[data-skin="snow"] {
+  --bg: #f3f7fb; --bg-2: #ebf1f7; --sidebar: #e8eff6;
+  --surface: #fcfeff; --surface-2: #eaf1f8;
+  --fg: #1d2833; --fg-2: #374554; --muted: #51606f; --faint: #6b7a89;
+  --border: #d5e0ea; --border-2: #c0cfdd;
+  --accent: #1c64a8; --accent-dim: color-mix(in oklab, #1c64a8 12%, transparent); --on-accent: #ffffff;
+  --run: #1c64a8;
+  --glass-window: color-mix(in srgb, #f3f7fb 58%, transparent);
+  --glass-panel: color-mix(in srgb, #fcfeff 55%, transparent);
+  --glass-sidebar: color-mix(in srgb, #e8eff6 55%, transparent);
+}
+[data-skin="snow"] .skin-motif {
+  background:
+    radial-gradient(72% 46% at 84% -6%, rgba(143,196,232,.34), transparent 64%),
+    radial-gradient(90% 40% at 16% 114%, rgba(28,100,168,.12), transparent 62%),
+    radial-gradient(2px 2px at 22% 30%, rgba(143,196,232,.75), transparent),
+    radial-gradient(1.5px 1.5px at 56% 18%, rgba(143,196,232,.70), transparent),
+    radial-gradient(2px 2px at 74% 46%, rgba(143,196,232,.55), transparent);
+}
+
+/* ---------- 春樱 Sakura(light · 深樱红)---------- */
+:root[data-skin="sakura"] {
+  --bg: #fbf3f5; --bg-2: #f6ebee; --sidebar: #f5e8ec;
+  --surface: #fffbfc; --surface-2: #f7ebef;
+  --fg: #33232a; --fg-2: #513a44; --muted: #6d525d; --faint: #8a6c78;
+  --border: #ecd8df; --border-2: #dfc4ce;
+  --accent: #a92f60; --accent-dim: color-mix(in oklab, #a92f60 12%, transparent); --on-accent: #ffffff;
+  --run: #a92f60;
+  --glass-window: color-mix(in srgb, #fbf3f5 58%, transparent);
+  --glass-panel: color-mix(in srgb, #fffbfc 55%, transparent);
+  --glass-sidebar: color-mix(in srgb, #f5e8ec 55%, transparent);
+}
+[data-skin="sakura"] .skin-motif {
+  background:
+    radial-gradient(60% 46% at 86% 0%, rgba(240,168,192,.34), transparent 62%),
+    radial-gradient(70% 46% at 10% 112%, rgba(240,168,192,.28), transparent 62%),
+    radial-gradient(7px 5px at 28% 24%, rgba(240,168,192,.55), transparent),
+    radial-gradient(6px 4px at 62% 16%, rgba(240,168,192,.50), transparent),
+    radial-gradient(5px 7px at 82% 42%, rgba(169,47,96,.18), transparent);
+}
+
+/* ---------- 青瓷 Celadon(light · 深翠)---------- */
+:root[data-skin="celadon"] {
+  --bg: #eef5f2; --bg-2: #e5efeb; --sidebar: #e2ede8;
+  --surface: #fafdfc; --surface-2: #e6f0ec;
+  --fg: #1c2b27; --fg-2: #354843; --muted: #4d615b; --faint: #677b75;
+  --border: #d0e0da; --border-2: #bacfc7;
+  --accent: #176553; --accent-dim: color-mix(in oklab, #176553 12%, transparent); --on-accent: #ffffff;
+  --run: #176553;
+  --glass-window: color-mix(in srgb, #eef5f2 58%, transparent);
+  --glass-panel: color-mix(in srgb, #fafdfc 55%, transparent);
+  --glass-sidebar: color-mix(in srgb, #e2ede8 55%, transparent);
+}
+[data-skin="celadon"] .skin-motif {
+  background:
+    radial-gradient(76% 50% at 14% -8%, rgba(140,201,181,.34), transparent 64%),
+    radial-gradient(70% 44% at 92% 112%, rgba(23,101,83,.13), transparent 62%),
+    radial-gradient(46% 34% at 66% 34%, rgba(140,201,181,.15), transparent 66%);
+}
+
+/* ---------- 柑橘 Citrus(light · 橙与柠檬)---------- */
+:root[data-skin="citrus"] {
+  --bg: #fdf7ea; --bg-2: #f8f0de; --sidebar: #f7eedb;
+  --surface: #fffdf7; --surface-2: #f9f1e0;
+  --fg: #33291b; --fg-2: #50422e; --muted: #6b5a42; --faint: #86735a;
+  --border: #ebdfc6; --border-2: #ddcdac;
+  --accent: #a34408; --accent-dim: color-mix(in oklab, #a34408 12%, transparent); --on-accent: #ffffff;
+  --run: #a34408;
+  --glass-window: color-mix(in srgb, #fdf7ea 58%, transparent);
+  --glass-panel: color-mix(in srgb, #fffdf7 55%, transparent);
+  --glass-sidebar: color-mix(in srgb, #f7eedb 55%, transparent);
+}
+[data-skin="citrus"] .skin-motif {
+  background:
+    radial-gradient(56% 46% at 88% -4%, rgba(242,179,61,.32), transparent 62%),
+    radial-gradient(70% 44% at 8% 114%, rgba(224,112,32,.18), transparent 62%),
+    radial-gradient(40% 30% at 48% 108%, rgba(242,179,61,.20), transparent 66%);
+}
+
+/* ---------- 薰衣草 Lavender(light · 浅紫)---------- */
+:root[data-skin="lavender"] {
+  --bg: #f5f3fb; --bg-2: #eeebf7; --sidebar: #ece8f6;
+  --surface: #fdfcff; --surface-2: #efebf8;
+  --fg: #28243a; --fg-2: #433d5a; --muted: #5d5675; --faint: #777090;
+  --border: #ded8ee; --border-2: #cbc3e2;
+  --accent: #5f43b2; --accent-dim: color-mix(in oklab, #5f43b2 12%, transparent); --on-accent: #ffffff;
+  --run: #5f43b2;
+  --glass-window: color-mix(in srgb, #f5f3fb 58%, transparent);
+  --glass-panel: color-mix(in srgb, #fdfcff 55%, transparent);
+  --glass-sidebar: color-mix(in srgb, #ece8f6 55%, transparent);
+}
+[data-skin="lavender"] .skin-motif {
+  background:
+    radial-gradient(64% 46% at 16% -6%, rgba(185,165,232,.32), transparent 64%),
+    radial-gradient(80% 46% at 88% 114%, rgba(95,67,178,.15), transparent 62%),
+    radial-gradient(4px 9px at 30% 34%, rgba(185,165,232,.45), transparent),
+    radial-gradient(4px 8px at 70% 22%, rgba(185,165,232,.40), transparent);
+}
+
 /* 皮肤生效时统一软化边框:所有 border 换成随该皮肤 --fg 的半透明色(与壁纸模式 global.css:57-60 同法),
    让整窗的分隔线 / 卡片外框 / 顶栏底栏切割不再是硬黑线。放在各皮肤块之后,覆盖它们各自设的 --border。
    这是对「黑色分割线太多」的通盘处理:一次性作用于所有走 var(--border) 的接缝,无需逐个组件改。 */

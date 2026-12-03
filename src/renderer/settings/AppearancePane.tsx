@@ -26,6 +26,10 @@ const CHECK = (
 const THEMES: { key: Appearance['theme']; label: string }[] = [
   { key: 'dark', label: '深色' },
   { key: 'light', label: '浅色' },
+  { key: 'paper', label: '米白' },
+  { key: 'mist', label: '雾蓝' },
+  { key: 'mint', label: '薄荷' },
+  { key: 'blush', label: '藕粉' },
   { key: 'auto', label: '跟随系统' },
   { key: 'midnight', label: '午夜蓝' },
   { key: 'sepia', label: '暖褐' },

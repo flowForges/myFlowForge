@@ -161,11 +161,12 @@ export function XtermView({ termId, active, visible, font }: {
   // Live-apply theme changes. The palette lives in CSS vars keyed off <html data-theme>; a NEW
   // terminal reads it on mount, but an already-open one keeps its original theme — so a terminal
   // opened in light mode stayed white after switching to dark. Re-read the palette when data-theme
-  // flips so existing terminals recolor too.
+  // flips so existing terminals recolor too. data-tone / data-skin as well: two light themes share the
+  // same data-theme, so switching between them flips only those.
   useEffect(() => {
     const t = termRef.current; if (!t) return
     const mo = new MutationObserver(() => { t.options.theme = readXtermTheme() })
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-tone', 'data-skin'] })
     return () => mo.disconnect()
   }, [termId])
 

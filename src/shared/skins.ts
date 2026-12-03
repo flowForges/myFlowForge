@@ -1,3 +1,9 @@
+// 浅色基础主题的色调变体。applyTheme 仍打 data-theme="light"(散在各处的浅色规则全部照常生效),
+// 另打 data-tone=id,tokens.css 的 [data-theme="light"][data-tone=id] 只换中性色。
+export const LIGHT_TONES = ['paper', 'mist', 'mint', 'blush'] as const
+export type LightTone = (typeof LIGHT_TONES)[number]
+export const isLightTone = (t: string): t is LightTone => (LIGHT_TONES as readonly string[]).includes(t)
+
 // 主题皮肤注册表(纯元数据)。颜色/motif 活在 src/renderer/theme/skins.css 的 :root[data-skin=id] 块里;
 // 这里只提供设置画廊 UI 要用的展示信息 + 一份「已知皮肤 id」清单供 applyTheme 防御未知值。
 // 加一套皮肤 = 这里加一条 + skins.css 加对应两块(palette + motif)。两边 id 必须一致(skins.test.ts 守 id 唯一)。
@@ -30,6 +36,16 @@ export const BUILTIN_SKINS: SkinMeta[] = [
   // KNOWN_SKIN_IDS 认不出来、皮肤静默失效。这里只改配色与文案 —— 「青金」取的是【青色+金色】。
   { id: 'lapis',  name: '青金',   en: 'Cyan & Gold', tag: '雅致 · 深色', base: 'dark',
     vibe: '青瓷般的幽青底子上点鎏金,清而不冷、贵而不艳', swatches: ['#071c22', '#133038', '#f9d040', '#31c6c0'] },
+  { id: 'snow',     name: '雪霁',   en: 'Snowfield', tag: '清冷 · 浅色', base: 'light',
+    vibe: '雪后初晴,冷白底上一抹冰川蓝', swatches: ['#f3f7fb', '#fcfeff', '#1c64a8', '#8fc4e8'] },
+  { id: 'sakura',   name: '春樱',   en: 'Sakura',    tag: '柔和 · 浅色', base: 'light',
+    vibe: '淡粉花影与深樱红,轻盈不甜腻', swatches: ['#fbf3f5', '#fffbfc', '#a92f60', '#f0a8c0'] },
+  { id: 'celadon',  name: '青瓷',   en: 'Celadon',   tag: '温润 · 浅色', base: 'light',
+    vibe: '雨过天青,釉面般的浅青与深翠', swatches: ['#eef5f2', '#fafdfc', '#176553', '#8cc9b5'] },
+  { id: 'citrus',   name: '柑橘',   en: 'Citrus',    tag: '明快 · 浅色', base: 'light',
+    vibe: '奶油底上的橙与柠檬黄,清晨的明亮', swatches: ['#fdf7ea', '#fffdf7', '#a34408', '#f2b33d'] },
+  { id: 'lavender', name: '薰衣草', en: 'Lavender',  tag: '舒缓 · 浅色', base: 'light',
+    vibe: '午后花田的浅紫,安静耐看', swatches: ['#f5f3fb', '#fdfcff', '#5f43b2', '#b9a5e8'] },
 ]
 
 export const KNOWN_SKIN_IDS: ReadonlySet<string> = new Set(BUILTIN_SKINS.map(s => s.id))

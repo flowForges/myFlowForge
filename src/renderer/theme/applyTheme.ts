@@ -1,7 +1,7 @@
 import type { Appearance } from '@shared/types'
 import { CHAT_LINE_HEIGHT_DEFAULT } from '@shared/chatTypography'
 import { DEFAULT_BG_POSITION } from '@shared/wallpaper'
-import { KNOWN_SKIN_IDS, SKIN_BASE } from '@shared/skins'
+import { KNOWN_SKIN_IDS, SKIN_BASE, isLightTone } from '@shared/skins'
 import { PALETTE_PROPS, paletteVars, type WallpaperPalette } from './wallpaperPalette'
 
 export function prefersDark(): boolean {
@@ -76,7 +76,11 @@ export function applyTheme(a: Appearance, palette?: WallpaperPalette | null): vo
   // 硬编码白字/深底的 dark 规则)与皮肤一致 —— 否则浅色皮肤上仍会命中 dark 规则导致白字失明。无皮肤时用用户
   // 自己的主题(auto 跟随系统)。
   const theme = auto ? auto.base : skin ? SKIN_BASE[skin] : (a.theme === 'auto' ? (prefersDark() ? 'dark' : 'light') : a.theme)
-  root.setAttribute('data-theme', theme)
+  // 浅色色调变体:对外仍是 light,色调单独走 data-tone(见 shared/skins.ts 的 LIGHT_TONES)。
+  const tone = isLightTone(theme) ? theme : ''
+  root.setAttribute('data-theme', tone ? 'light' : theme)
+  if (tone) root.setAttribute('data-tone', tone)
+  else root.removeAttribute('data-tone')
   root.setAttribute('data-accent', a.accent)
   if (skin) root.setAttribute('data-skin', skin)
   else root.removeAttribute('data-skin')
@@ -150,7 +154,7 @@ export function applyTheme(a: Appearance, palette?: WallpaperPalette | null): vo
   // App 也会把取色结果传进来,所以这里拿得到明暗判定而不会影响配色。
   root.style.setProperty(
     '--app-bg-scrim',
-    String(bgScrim(a.bgOpacity ?? 0.35, palette?.base === 'light', theme !== 'light'))
+    String(bgScrim(a.bgOpacity ?? 0.35, palette?.base === 'light', theme !== 'light' && !tone))
   )
   // 壁纸纵向焦点:按当前图片 URL 从 bgPositions 查其记忆的裁剪位置(缺省略偏上),供三处 cover 图层
   // (.app-bg-layer / .chat::before / .home-bg-layer)统一消费。见 schema.ts bgPositions 说明。

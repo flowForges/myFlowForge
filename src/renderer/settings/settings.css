@@ -140,6 +140,10 @@
 .theme-card.midnight .a { background: oklch(20% .022 264); } .theme-card.midnight .b { background: oklch(26% .024 264); }
 .theme-card.sepia .a { background: oklch(20% .016 68); } .theme-card.sepia .b { background: oklch(26% .018 68); }
 .theme-card.forest .a { background: oklch(20% .018 158); } .theme-card.forest .b { background: oklch(26% .02 158); }
+.theme-card.paper .a { background: oklch(97% 0.014 85); } .theme-card.paper .b { background: oklch(90% 0.028 85); }
+.theme-card.mist .a { background: oklch(97% 0.014 245); } .theme-card.mist .b { background: oklch(90% 0.028 245); }
+.theme-card.mint .a { background: oklch(97% 0.015 165); } .theme-card.mint .b { background: oklch(90% 0.03 165); }
+.theme-card.blush .a { background: oklch(97% 0.013 10); } .theme-card.blush .b { background: oklch(90% 0.026 10); }
 .theme-card .tc-foot { padding: 9px 11px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; }
 .theme-card .tc-foot .check { width: 15px; height: 15px; color: var(--accent); margin-left: auto; opacity: 0; }
 .theme-card.on .tc-foot .check { opacity: 1; }

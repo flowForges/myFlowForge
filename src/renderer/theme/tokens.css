@@ -88,6 +88,37 @@
   --glass-window: oklch(20% .018 158 / .85); --glass-panel: oklch(23% .02 158 / .82); --glass-sidebar: oklch(17% .022 160 / .82);
 }
 
+/* ---- 浅色系色调变体:data-theme 仍是 light,只换中性色;状态色 / 强调色 / 语法色从 light 继承,
+   所以自动兼容全部强调色。对比度由 lightThemes.test.ts 按实际取值把关。 */
+[data-theme="light"][data-tone="paper"] {
+  --bg: oklch(97% 0.014 85); --bg-2: oklch(95% 0.0161 85); --sidebar: oklch(94% 0.0182 85);
+  --surface: oklch(98.6% 0.0084 85); --surface-2: oklch(95% 0.0168 85);
+  --fg: oklch(24% 0.014 85); --fg-2: oklch(34% 0.014 85); --muted: oklch(46% 0.0154 85); --faint: oklch(56% 0.0154 85);
+  --border: oklch(88% 0.0168 85); --border-2: oklch(83% 0.0196 85);
+  --glass-window: oklch(97% 0.014 85 / .55); --glass-panel: oklch(95% 0.0161 85 / .5); --glass-sidebar: oklch(94% 0.0182 85 / .5);
+}
+[data-theme="light"][data-tone="mist"] {
+  --bg: oklch(97% 0.014 245); --bg-2: oklch(95% 0.0161 245); --sidebar: oklch(94% 0.0182 245);
+  --surface: oklch(98.6% 0.0084 245); --surface-2: oklch(95% 0.0168 245);
+  --fg: oklch(24% 0.014 245); --fg-2: oklch(34% 0.014 245); --muted: oklch(46% 0.0154 245); --faint: oklch(56% 0.0154 245);
+  --border: oklch(88% 0.0168 245); --border-2: oklch(83% 0.0196 245);
+  --glass-window: oklch(97% 0.014 245 / .55); --glass-panel: oklch(95% 0.0161 245 / .5); --glass-sidebar: oklch(94% 0.0182 245 / .5);
+}
+[data-theme="light"][data-tone="mint"] {
+  --bg: oklch(97% 0.015 165); --bg-2: oklch(95% 0.0172 165); --sidebar: oklch(94% 0.0195 165);
+  --surface: oklch(98.6% 0.009 165); --surface-2: oklch(95% 0.018 165);
+  --fg: oklch(24% 0.015 165); --fg-2: oklch(34% 0.015 165); --muted: oklch(46% 0.0165 165); --faint: oklch(56% 0.0165 165);
+  --border: oklch(88% 0.018 165); --border-2: oklch(83% 0.021 165);
+  --glass-window: oklch(97% 0.015 165 / .55); --glass-panel: oklch(95% 0.0172 165 / .5); --glass-sidebar: oklch(94% 0.0195 165 / .5);
+}
+[data-theme="light"][data-tone="blush"] {
+  --bg: oklch(97% 0.013 10); --bg-2: oklch(95% 0.0149 10); --sidebar: oklch(94% 0.0169 10);
+  --surface: oklch(98.6% 0.0078 10); --surface-2: oklch(95% 0.0156 10);
+  --fg: oklch(24% 0.013 10); --fg-2: oklch(34% 0.013 10); --muted: oklch(46% 0.0143 10); --faint: oklch(56% 0.0143 10);
+  --border: oklch(88% 0.0156 10); --border-2: oklch(83% 0.0182 10);
+  --glass-window: oklch(97% 0.013 10 / .55); --glass-panel: oklch(95% 0.0149 10 / .5); --glass-sidebar: oklch(94% 0.0169 10 / .5);
+}
+
 /* ---- 强调色方案(深色为默认基准,浅色单独压暗以保证对比) ---- */
 :root[data-accent="violet"]  { --accent: oklch(72% .16 300); --accent-dim: oklch(72% .16 300/.16); --run: oklch(73% .14 300); }
 :root[data-accent="emerald"] { --accent: oklch(74% .15 160); --accent-dim: oklch(74% .15 160/.16); --run: oklch(74% .14 160); }

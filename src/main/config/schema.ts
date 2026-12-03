@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LIGHT_TONES } from '@shared/skins'
 import { CHAT_LINE_HEIGHT_DEFAULT } from '../../shared/chatTypography'
 import type { Plugin as SharedPlugin, LibraryHook as SharedLibraryHook } from '../../shared/plugin'
 import { PET_SCALE_MIN, PET_SCALE_MAX } from '../../shared/petGeometry'
@@ -94,7 +95,7 @@ const fontSizePx = (legacy: Record<string, number>, def: number) =>
   z.preprocess(v => (typeof v === 'string' ? (legacy[v] ?? def) : v), z.number().min(9).max(28).catch(def)).default(def)
 
 export const AppearanceSchema = z.object({
-  theme: z.enum(['dark', 'light', 'auto', 'midnight', 'sepia', 'forest']),
+  theme: z.enum(['dark', 'light', 'auto', 'midnight', 'sepia', 'forest', ...LIGHT_TONES]),
   accent: z.enum(['blue', 'violet', 'indigo', 'cyan', 'teal', 'emerald', 'lime', 'amber', 'orange', 'rose', 'magenta', 'graphite', 'custom']).default('blue'),
   // 'custom' 强调色的实际取值(#rrggbb)。仅当 accent==='custom' 生效;applyTheme 据此写内联 --accent/--accent-dim/
   // --run/--on-accent(其余深浅色都在各 CSS 站点用 color-mix 从 --accent 现算,故只需喂这几个基色)。可选,老配置无此字段。

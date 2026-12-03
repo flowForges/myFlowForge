@@ -19,6 +19,8 @@
    opaque so a bright wallpaper is muted, not the old grey/yellow haze. */
 [data-glass="on"] .window { background: oklch(21% .022 262 / calc(0.96 - 0.3 * var(--glass-blur-strength, 0.5))); }
 [data-theme="light"][data-glass="on"] .window { background: oklch(98% .006 250 / calc(0.955 - 0.28 * var(--glass-blur-strength, 0.5))); }
+/* 上一条写死了近白;带色调的浅色主题 / 浅色皮肤换成各自的 --bg,否则磨砂一开全变回同一种白。 */
+[data-theme="light"][data-glass="on"]:is([data-tone], [data-skin]) .window { background: color-mix(in oklab, var(--bg) calc(95.5% - 28% * var(--glass-blur-strength, 0.5)), transparent); }
 /* Retune hairline tokens per glass theme so every 1px seam (titlebar/statusbar edges, cards,
    dividers, buttons) is a subtle low-contrast line instead of a bright-white (light) or hard-dark
    (dark) slash. Light → faint dark hairline; dark → faint white hairline (the frosted-edge look). */
