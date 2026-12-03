@@ -6,8 +6,8 @@
 
 **多 Agent 管理 App，支持多端互相连接**
 
-Claude Code、Codex、Cursor、Gemini 等 14 个 agent，装了哪个用哪个。<br/>
-macOS / Windows / Linux / iOS / Android
+支持Claude Code、Codex、Cursor、Gemini 等 14 个 原生agent<br/>
+支持 macOS / Windows / Linux / iOS / Android 多端
 
 [![Release](https://img.shields.io/github/v/release/flowForges/myFlowForge?label=下载&color=2ea44f)](https://github.com/flowForges/myFlowForge/releases/latest)
 ![Platform](https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux%20·%20iOS%20·%20Android-444)
@@ -25,19 +25,21 @@ macOS / Windows / Linux / iOS / Android
 
 ## 主要功能
 
-### 用的是原生 agent
+### 原生 Agent
 
-myFlowForge 调的就是你电脑上装的那个 CLI，登录的账号、订阅、配置都是你原来的。我没改 agent，也没在中间代理请求，CLI 更新了这边跟着用。
-
-每发一条消息都可以换 agent、换模型。Claude 额度用完了，切到 Codex 接着聊，前面的内容它看得到。
-
-Codex 和 Claude 官方 App 里的会话也能拿到这边继续，聊完还能在官方 App 里接着聊。
+- 直接调用本机的 CLI，不修改 agent
+- 使用自己的账号和订阅
+- 支持 14 个 agent：Claude Code、Codex、Cursor、Gemini、qoder 等
+- 同一个会话可以切换 agent 和模型
+- 支持继续 Claude、Codex 官方 App 的会话
 
 ### 多端连接
 
-Windows、macOS 有桌面端，Linux 装服务端，iOS 和安卓装手机端。代码和 agent 跑在一台机器上，其他设备连上去用。
-
-比如家里的电脑跑着任务，路上用手机看进度、点一下权限确认；或者在笔记本上直接操作 Linux 服务器上的项目。
+- 桌面端：Windows、macOS
+- 服务端：Linux
+- 手机端：iOS、安卓
+- 连接方式：局域网、SSH、中转（端到端加密，可[自己部署](relay/README.md)）
+- 机器人：钉钉、飞书、Telegram
 
 <table>
 <tr>
@@ -47,40 +49,39 @@ Windows、macOS 有桌面端，Linux 装服务端，iOS 和安卓装手机端。
 </tr>
 </table>
 
-同一个局域网直接连，或者走 SSH。两台机器互相访问不到就走中转，内容端到端加密，中转服务器看不到，也可以[自己部署](relay/README.md)。不想装手机端的话，钉钉、Telegram、飞书也能接。
+### 多模型讨论
 
-### 多个模型一起讨论
+- 最多 10 个模型讨论同一个问题
+- 可以设置讨论轮数，或者讨论到达成共识
+- 讨论过程中可以插话
+- 讨论结束后输出结论和不同意见
+- 只读，不修改代码
 
-输入框里点「AI 共商」，选几个模型（最多 10 个），把问题发出去。它们先各写各的答案，再看别人的答案挑毛病，来回几轮，最后由你指定的领导者写结论。谁不同意、为什么不同意也会写出来。
+### 多项目开发
 
-可以定好讨论几轮，也可以让它们一直讨论到意见一致。中间随时能插话。讨论时它们只能读代码，不能改。
+- 一个工作区支持多个项目
+- 不同项目可以用不同的 agent 和模型，同时开发
+- 每个项目使用独立的 git worktree
+- 支持工作流：需求、方案、开发、测试、评审，步骤可以自定义
+- 方案需要审批，通过后才开始开发
 
-目前能参加讨论的有 Claude Code、Codex、Gemini、Qwen、Copilot、qoder、Pi、opencode、Trae、Kimi。
+### Computer Use / Browser Use
 
-### 多项目、多模型同时开发
-
-一个工作区可以放好几个仓库。一个需求要同时改前端和后端，就让 Claude Code 写前端、Codex 写后端，两边一起跑，各用各的 git worktree，最后在一个地方看所有改动。
-
-需求大的话可以走工作流，默认是需求、方案、开发、测试、评审几步。方案写完要你同意才会开始写代码，不满意就打回去重写。每一步用哪个 agent、哪个模型自己选，步骤也能增删。
-
-### Computer Use 和 Browser Use
-
-Computer Use 可以操作 Mac 上的其他软件，Claude Code 和 Codex 能用。它优先找界面上的按钮和输入框来操作，一般不会抢你的鼠标。密码类软件和系统设置不让它碰，终端和浏览器每次都会问你，按 <kbd>⌃⌥⌘Esc</kbd> 可以马上停掉。
-
-Browser Use 可以操作你已经登录的 Chrome，目前只有 Claude Code 能用，需要装 Claude 的 Chrome 扩展。
-
-两个默认都是关的，在输入框旁边打开。屏幕和网页内容会发给你正在用的模型。
+- Computer Use：操作 macOS 上的应用，支持 Claude Code、Codex
+- Browser Use：操作 Chrome，支持 Claude Code，需要安装 Claude 的 Chrome 扩展
+- 默认关闭，可以设置每次询问
+- 急停快捷键：<kbd>⌃⌥⌘Esc</kbd>（Computer Use）
 
 ### 其他
 
-- 排队的消息可以「插话」，不用等这一轮跑完（Claude Code、Codex）
-- 查看各家剩余额度和用量
+- 消息排队、插话
+- 额度和用量查看
 - 文件树、diff、内置终端
-- 管理 MCP 服务器，安装技能
-- 导入 Claude Code、Codex、Cursor、qoder 的历史会话
-- 工作流的步骤之间可以插自己的动作，比如拉代码、跑 lint
-- 桌面宠物，能用 Codex 的宠物
-- 换皮肤、换壁纸
+- MCP 服务器、技能管理
+- 会话导入
+- 工作流 Hook
+- 桌面宠物，兼容 Codex 宠物
+- 主题、壁纸
 
 ## 下载
 
@@ -93,11 +94,9 @@ Browser Use 可以操作你已经登录的 Chrome，目前只有 Claude Code 能
 | iOS | [App Store](https://apps.apple.com/app/id6812357643) 搜索 **myFlowForge Assistant** |
 | Linux 服务器（无界面） | `myFlowForge-daemon-<版本>-linux.tar.gz`，见[部署说明](docs/linux-deploy.md) |
 
-macOS 包签过名也公证过。Windows 包没签名，被 SmartScreen 拦了就点「更多信息 → 仍要运行」。
-
-iOS 版没上中国大陆和欧盟区，这两个区可以用自己的 Apple ID 从 [`mobile/`](mobile/) 编译。
-
-至少要先装好并登录一个 CLI，比如 Claude Code 或 Codex，然后新建工作区或打开一个目录就能用。
+- 使用前需要安装并登录至少一个 CLI
+- Windows 包未签名，SmartScreen 提示时选「更多信息 → 仍要运行」
+- iOS 未在中国大陆和欧盟上架，可以从 [`mobile/`](mobile/) 自行编译
 
 ## 支持的 agent
 
@@ -125,18 +124,18 @@ Claude Code、Codex、Cursor、Gemini、qoder、opencode、Qwen、Copilot、Pi�
 | **Antigravity** | ✅ | ✅ | ✅ | — | 通过 `agy models` 刷新 |
 | **DeepSeek** | ✅ | ✅ | — | — | 账号默认 |
 
-没有「原生续聊」的 agent，由 myFlowForge 把之前的对话带给它。
-
 > **DeepSeek** 指 DeepSeek Harness（`npm install -g @deepseek-ai/dsh`）。myFlowForge 使用其 `headless` profile，三档权限分别对应 `read-only` / `workspace-write` / `danger-full-access`。API key 可通过 `dsh web`（Models 页）或环境变量 `DEEPSEEK_API_KEY` 配置。
 >
 > **Trae**（字节跳动 TraeCode CLI）不在 npm 上发布，需通过官方 `install.sh` 安装到 `~/.local/bin` 并加入 PATH。若需在工作流中无人值守地修改文件，请运行 `traecli config edit` 设置 `permission_mode: bypass_permissions`。
 
 </details>
 
-## 其他说明
+## 参与开发
 
-这个项目目前我一个人在维护，有问题提 [issue](https://github.com/flowForges/myFlowForge/issues)，也欢迎 PR。怎么从源码跑起来见 [CONTRIBUTING.md](CONTRIBUTING.md)，隐私说明见 [PRIVACY.md](PRIVACY.md)。
+欢迎提 [issue](https://github.com/flowForges/myFlowForge/issues) 和 PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 许可证
 
 [MIT License](LICENSE) © 2026 zghua
 
-友情链接：[LINUX DO](https://linux.do/latest) · [V2EX](https://www.v2ex.com/)
+[隐私政策](PRIVACY.md) · [LINUX DO](https://linux.do/latest) · [V2EX](https://www.v2ex.com/)
