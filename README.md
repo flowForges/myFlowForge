@@ -6,14 +6,14 @@
 
 **多 Agent 管理 App，支持多端互相连接**
 
-支持 Claude Code、Codex、Cursor、Gemini 等 14 个编码 agent，直接调用原生 CLI。<br/>
-桌面端 macOS / Windows，服务端 Linux，手机端 iOS / Android。
+Claude Code、Codex、Cursor、Gemini 等 14 个 agent，装了哪个用哪个。<br/>
+macOS / Windows / Linux / iOS / Android
 
 [![Release](https://img.shields.io/github/v/release/flowForges/myFlowForge?label=下载&color=2ea44f)](https://github.com/flowForges/myFlowForge/releases/latest)
 ![Platform](https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux%20·%20iOS%20·%20Android-444)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[**下载**](#下载) · [**核心亮点**](#核心亮点) · [**功能详解**](#功能详解) · [**支持的 agent**](#支持的-agent) · [**参与开发**](CONTRIBUTING.md)
+[**下载**](#下载) · [**主要功能**](#主要功能) · [**支持的 agent**](#支持的-agent) · [**参与开发**](CONTRIBUTING.md)
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md)
 
@@ -23,13 +23,64 @@
 
 </div>
 
-## 核心亮点
+## 主要功能
 
-- **原生 agent**：跑的就是你装的 Claude Code、Codex、Cursor，没有魔改，账号和订阅用自己的。
-- **多端连接**：Windows、macOS、Linux 都能跑，iOS 和安卓可以连上来看进度、发消息、批权限。
-- **多模型讨论**：同一个问题丢给几个模型，先各答各的，再互相挑错，最后出一份结论。
-- **多项目开发**：前端、后端一起改，每个项目可以用不同的模型，同时跑，互不影响。
-- **Computer Use / Browser Use**：能操作 Mac 上的应用，也能操作已登录的 Chrome。
+### 用的是原生 agent
+
+myFlowForge 调的就是你电脑上装的那个 CLI，登录的账号、订阅、配置都是你原来的。我没改 agent，也没在中间代理请求，CLI 更新了这边跟着用。
+
+每发一条消息都可以换 agent、换模型。Claude 额度用完了，切到 Codex 接着聊，前面的内容它看得到。
+
+Codex 和 Claude 官方 App 里的会话也能拿到这边继续，聊完还能在官方 App 里接着聊。
+
+### 多端连接
+
+Windows、macOS 有桌面端，Linux 装服务端，iOS 和安卓装手机端。代码和 agent 跑在一台机器上，其他设备连上去用。
+
+比如家里的电脑跑着任务，路上用手机看进度、点一下权限确认；或者在笔记本上直接操作 Linux 服务器上的项目。
+
+<table>
+<tr>
+<td width="40%"><img src="assets/screenshots/devices-mac.jpg" alt="macOS" /></td>
+<td width="40%"><img src="assets/screenshots/devices-win.jpg" alt="Windows" /></td>
+<td width="20%"><img src="assets/screenshots/devices-ios.jpg" alt="iPhone" /></td>
+</tr>
+</table>
+
+同一个局域网直接连，或者走 SSH。两台机器互相访问不到就走中转，内容端到端加密，中转服务器看不到，也可以[自己部署](relay/README.md)。不想装手机端的话，钉钉、Telegram、飞书也能接。
+
+### 多个模型一起讨论
+
+输入框里点「AI 共商」，选几个模型（最多 10 个），把问题发出去。它们先各写各的答案，再看别人的答案挑毛病，来回几轮，最后由你指定的领导者写结论。谁不同意、为什么不同意也会写出来。
+
+可以定好讨论几轮，也可以让它们一直讨论到意见一致。中间随时能插话。讨论时它们只能读代码，不能改。
+
+目前能参加讨论的有 Claude Code、Codex、Gemini、Qwen、Copilot、qoder、Pi、opencode、Trae、Kimi。
+
+### 多项目、多模型同时开发
+
+一个工作区可以放好几个仓库。一个需求要同时改前端和后端，就让 Claude Code 写前端、Codex 写后端，两边一起跑，各用各的 git worktree，最后在一个地方看所有改动。
+
+需求大的话可以走工作流，默认是需求、方案、开发、测试、评审几步。方案写完要你同意才会开始写代码，不满意就打回去重写。每一步用哪个 agent、哪个模型自己选，步骤也能增删。
+
+### Computer Use 和 Browser Use
+
+Computer Use 可以操作 Mac 上的其他软件，Claude Code 和 Codex 能用。它优先找界面上的按钮和输入框来操作，一般不会抢你的鼠标。密码类软件和系统设置不让它碰，终端和浏览器每次都会问你，按 <kbd>⌃⌥⌘Esc</kbd> 可以马上停掉。
+
+Browser Use 可以操作你已经登录的 Chrome，目前只有 Claude Code 能用，需要装 Claude 的 Chrome 扩展。
+
+两个默认都是关的，在输入框旁边打开。屏幕和网页内容会发给你正在用的模型。
+
+### 其他
+
+- 排队的消息可以「插话」，不用等这一轮跑完（Claude Code、Codex）
+- 查看各家剩余额度和用量
+- 文件树、diff、内置终端
+- 管理 MCP 服务器，安装技能
+- 导入 Claude Code、Codex、Cursor、qoder 的历史会话
+- 工作流的步骤之间可以插自己的动作，比如拉代码、跑 lint
+- 桌面宠物，能用 Codex 的宠物
+- 换皮肤、换壁纸
 
 ## 下载
 
@@ -42,120 +93,18 @@
 | iOS | [App Store](https://apps.apple.com/app/id6812357643) 搜索 **myFlowForge Assistant** |
 | Linux 服务器（无界面） | `myFlowForge-daemon-<版本>-linux.tar.gz`，见[部署说明](docs/linux-deploy.md) |
 
-- macOS 包已签名并公证。Windows 包未签名，SmartScreen 提示时选「更多信息 → 仍要运行」。
-- iOS 版在中国大陆与欧盟区未上架，可用自己的 Apple ID 从 [`mobile/`](mobile/) 编译安装。
+macOS 包签过名也公证过。Windows 包没签名，被 SmartScreen 拦了就点「更多信息 → 仍要运行」。
 
-**第一次使用**
+iOS 版没上中国大陆和欧盟区，这两个区可以用自己的 Apple ID 从 [`mobile/`](mobile/) 编译。
 
-1. 装好并登录至少一个编码 CLI，例如 Claude Code 或 Codex。
-2. 打开 myFlowForge，新建工作区或打开本地目录。设置里会标出哪些 CLI 可用。
-3. 在输入框选 agent 和模型，开始对话。
-
-## 功能详解
-
-### 同一会话切换 agent 和模型
-
-每一轮都可以重选 agent、模型和权限档，切换后保留之前的对话。一家额度用完，可以换另一家继续。
-
-- **插话**：agent 运行时发送的消息会排队，点「插话」可并入当前这一轮，不中断执行（Claude Code、Codex）。
-- **与官方 App 互通会话**：Claude、Codex 官方 App 里的会话可以「在 myFlowForge 继续」，这边的会话也能「在 Codex / Claude 中继续」，两边是同一个会话。
-
-### 多端互相连接
-
-<table>
-<tr>
-<td width="40%"><img src="assets/screenshots/devices-mac.jpg" alt="macOS 上的会话" /></td>
-<td width="40%"><img src="assets/screenshots/devices-win.jpg" alt="Windows 上的同一会话" /></td>
-<td width="20%"><img src="assets/screenshots/devices-ios.jpg" alt="iPhone 上的同一会话" /></td>
-</tr>
-</table>
-
-同一个会话在 macOS、Windows 和手机上同步。
-
-| 设备 | 能做什么 |
-|---|---|
-| **macOS · Windows** | 完整桌面端；可以连接别的机器，也可以被连接 |
-| **Linux** | 无界面服务端，agent、仓库、终端都在服务器上，从桌面或手机操作 |
-| **iOS · 安卓** | 实时看对话与改动、发消息、批权限、审方案、在讨论中插话、切换主机 |
-
-| 连接方式 | 适合 |
-|---|---|
-| **局域网直连** | 同一网络，令牌鉴权 |
-| **SSH** | 已有 SSH 登录，不用多开端口 |
-| **端到端加密中转** | 两台机器不能互通；中转只转发密文，可[自行部署](relay/README.md) |
-
-每台设备单独配对、可随时移除。也可以在钉钉、Telegram、飞书里审批和发起对话。
-
-### AI 共商：多模型互相讨论
-
-```mermaid
-flowchart LR
-    Q[问题] --> A1[Claude Code] & A2[Codex] & A3[Gemini]
-    A1 & A2 & A3 --> C[互相评审 · 多轮] --> R[结论 · 候选方案 · 分歧]
-    U([用户插话、追问]) -.-> C
-```
-
-- 最多 10 位讨论方，各自指定 agent 与模型；可按固定轮数，也可**讨论到共识**。
-- 可以附上项目代码、文件和未提交的改动；讨论方只有**只读**权限，不会修改代码。
-- 每轮结束后可暂停补充，也可随时结束并输出结论。
-- 可参与讨论：Claude Code、Codex、Gemini、Qwen、Copilot、qoder、Pi、opencode、Trae、Kimi。
-
-### 多项目、多模型同时开发
-
-```mermaid
-flowchart LR
-    A[需求] --> B[方案] --> C{{人工审批}}
-    C --> D1[前端仓库 · Claude Code] & D2[后端仓库 · Codex] & D3[SDK 仓库 · Cursor]
-    D1 & D2 & D3 --> E[测试] --> F[评审]
-    C -. 打回 .-> B
-```
-
-- **并行开发**：每个仓库一个 agent，各自在独立的 git worktree 里工作，共同遵循同一份已批准的方案。
-- **按阶段选模型**：每个阶段单独指定 agent、模型和权限；阶段可增删、重排、跳过，存成模板复用。
-- **人工确认**：方案可通过、打回或提问；确认后才进入下一阶段。
-- **多视角评审**：评审阶段可由多个 agent 从不同角度评审，合并成一份报告。
-- **阶段 Hook**：阶段之间自动拉代码、跑 lint、发通知，失败时选择重试、跳过或中止。
-
-### 操作电脑和浏览器
-
-| | Computer Use（电脑操作） | Browser Use（浏览器操作） |
-|---|---|---|
-| **操作对象** | 电脑上的其他应用 | 你的 Chrome，沿用已登录的账号 |
-| **方式** | 优先通过应用控件操作，不移动鼠标、不抢前台；找不到控件时用截图加坐标 | 通过 Claude 的 Chrome 扩展操作网页 |
-| **支持的 agent** | Claude Code、Codex（需完全访问） | Claude Code |
-| **平台** | macOS | 装有 Chrome 和 Claude 扩展的电脑 |
-| **授权** | 关闭 / 每次询问 / 放行，在屏幕顶部的浮窗里批准 | 关闭 / 每次询问 / 放行（需完全访问） |
-
-- 两者默认关闭，在输入框旁按会话开启。
-- Computer Use 拦截密码类应用和系统设置，操作终端和浏览器每次都要批准；按 <kbd>⌃⌥⌘Esc</kbd> 急停。读到的界面内容和截图会发给所用模型；首次使用需授权屏幕录制和辅助功能。
-
-<details>
-<summary><b>更多功能</b></summary>
-
-<br/>
-
-| | |
-|---|---|
-| **权限档** | 只读审阅 / 自动（工作区）/ 完全访问，按会话或阶段设置 |
-| **文件与改动** | 文件树、语法高亮预览、diff，汇总多个仓库的改动 |
-| **内置终端** | 真实 pty；连远程主机时运行在远程机器上 |
-| **额度与用量** | 各家剩余额度与重置时间，按工作区、agent、日期统计 |
-| **MCP 与技能** | 查看和授权各 CLI 的 MCP 服务器，从市场安装技能 |
-| **斜杠命令** | 输入 `/` 列出本机实际存在的命令、技能与工作流 |
-| **会话导入** | 只读扫描 Claude Code、Codex、Cursor、qoder 的历史会话 |
-| **记忆** | 按工作区保存笔记，供 agent 读取 |
-| **桌面宠物** | 实时反映运行状态、弹出确认；兼容 Codex 宠物 |
-| **外观** | 多套皮肤、强调色与壁纸，支持自定义图片 |
-| **图片与可视化** | 本地图片直接显示；HTML 片段可渲染为卡片和图示（默认关闭） |
-
-</details>
+至少要先装好并登录一个 CLI，比如 Claude Code 或 Codex，然后新建工作区或打开一个目录就能用。
 
 ## 支持的 agent
 
-**Claude Code · Codex · Cursor · Gemini · qoder · opencode · Qwen · Copilot · Pi · Kimi · Reasonix · Trae · Antigravity · DeepSeek**
+Claude Code、Codex、Cursor、Gemini、qoder、opencode、Qwen、Copilot、Pi、Kimi、Reasonix、Trae、Antigravity、DeepSeek。
 
 <details>
-<summary><b>各 agent 的能力对照</b></summary>
+<summary>各 agent 支持情况</summary>
 
 <br/>
 
@@ -176,7 +125,7 @@ flowchart LR
 | **Antigravity** | ✅ | ✅ | ✅ | — | 通过 `agy models` 刷新 |
 | **DeepSeek** | ✅ | ✅ | — | — | 账号默认 |
 
-「原生续聊」的 agent 沿用自己的会话历史，其余由 myFlowForge 重建上下文。
+没有「原生续聊」的 agent，由 myFlowForge 把之前的对话带给它。
 
 > **DeepSeek** 指 DeepSeek Harness（`npm install -g @deepseek-ai/dsh`）。myFlowForge 使用其 `headless` profile，三档权限分别对应 `read-only` / `workspace-write` / `danger-full-access`。API key 可通过 `dsh web`（Models 页）或环境变量 `DEEPSEEK_API_KEY` 配置。
 >
@@ -184,12 +133,10 @@ flowchart LR
 
 </details>
 
-## 隐私
+## 其他说明
 
-不保存你的 agent 账号，不代理模型请求；agent 由官方 CLI 直接连接各自的服务。详见 [PRIVACY.md](PRIVACY.md)。
+这个项目目前我一个人在维护，有问题提 [issue](https://github.com/flowForges/myFlowForge/issues)，也欢迎 PR。怎么从源码跑起来见 [CONTRIBUTING.md](CONTRIBUTING.md)，隐私说明见 [PRIVACY.md](PRIVACY.md)。
 
-## 参与
+[MIT License](LICENSE) © 2026 zghua
 
-个人维护，持续开发中。欢迎提 [issue](https://github.com/flowForges/myFlowForge/issues) 和 PR，构建与开发说明见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-[MIT License](LICENSE) © 2026 zghua · 友情链接：[LINUX DO](https://linux.do/latest) · [V2EX](https://www.v2ex.com/)
+友情链接：[LINUX DO](https://linux.do/latest) · [V2EX](https://www.v2ex.com/)
