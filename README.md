@@ -58,6 +58,22 @@
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+### Computer Use
+
+agent 操作电脑上的其他应用，不移动鼠标、不抢前台（macOS，Claude Code、Codex）。
+
+</td>
+<td width="50%" valign="top">
+
+### Browser Use
+
+agent 操作已登录的 Chrome，会改变页面的动作可逐个批准（Claude Code）。
+
+</td>
+</tr>
 </table>
 
 ## 下载
@@ -145,13 +161,18 @@ flowchart LR
 - **多视角评审**：评审阶段可由多个 agent 从不同角度评审，合并成一份报告。
 - **阶段 Hook**：阶段之间自动拉代码、跑 lint、发通知，失败时选择重试、跳过或中止。
 
-### 电脑操作（macOS）
+### 操作电脑和浏览器
 
-Claude Code 和 Codex 可以操作电脑上的其他应用。优先通过应用控件操作，**不移动鼠标、不抢前台**。
+| | Computer Use（电脑操作） | Browser Use（浏览器操作） |
+|---|---|---|
+| **操作对象** | 电脑上的其他应用 | 你的 Chrome，沿用已登录的账号 |
+| **方式** | 优先通过应用控件操作，不移动鼠标、不抢前台；找不到控件时用截图加坐标 | 通过 Claude 的 Chrome 扩展操作网页 |
+| **支持的 agent** | Claude Code、Codex（需完全访问） | Claude Code |
+| **平台** | macOS | 装有 Chrome 和 Claude 扩展的电脑 |
+| **授权** | 关闭 / 每次询问 / 放行，在屏幕顶部的浮窗里批准 | 关闭 / 每次询问 / 放行（需完全访问） |
 
-- 可选「每次询问」或「放行」，在屏幕顶部的浮窗里批准；
-- 密码类应用和系统设置一律拦截，终端和浏览器每次都要批准；
-- 按 <kbd>⌃⌥⌘Esc</kbd> 随时急停。
+- 两者默认关闭，在输入框旁按会话开启。
+- Computer Use 拦截密码类应用和系统设置，操作终端和浏览器每次都要批准；按 <kbd>⌃⌥⌘Esc</kbd> 急停。读到的界面内容和截图会发给所用模型；首次使用需授权屏幕录制和辅助功能。
 
 <details>
 <summary><b>更多功能</b></summary>
