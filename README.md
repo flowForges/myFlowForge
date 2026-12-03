@@ -25,6 +25,8 @@
 
 ## 主要功能
 
+<p align="center"><img src="assets/features.zh-CN.svg" alt="myFlowForge 功能总览" width="100%" /></p>
+
 ### 原生 Agent
 
 - 直接调用本机的 CLI，不修改 agent
