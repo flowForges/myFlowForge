@@ -132,7 +132,7 @@ interface Props {
   onPaste?: (f: { name: string; dataBase64: string }) => Promise<Attachment | null>
   // When set (with a fresh nonce), fills the textarea with a starter prompt (快捷指令 chips / workflow
   // trigger phrase / supplement quote).
-  seedText?: { text: string; nonce: number }
+  seedText?: { text: string; nonce: number; append?: boolean }
   // Fired the instant a seed is injected, so the parent can drop it immediately (one-shot). Without this,
   // the seed lingers in parent state and the Composer — which is remounted per session (key=draftKey) —
   // re-injects the stale seed into whatever session you switch to next (the workflow-prompt leak).
@@ -428,7 +428,8 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   // 快捷指令 chips seed the composer with a starter prompt; focus so the user can edit/send.
   useEffect(() => {
     if (!seedText) return
-    setText(seedText.text)
+    if (seedText.append) setText(t => (t.trim() ? `${t.replace(/\s+$/, '')}\n\n` : '') + seedText.text)
+    else setText(seedText.text)
     const ta = taRef.current
     if (ta) { ta.focus(); requestAnimationFrame(autosize) }
     // One-shot: tell the parent to drop the seed now so it can't be re-injected into another session on

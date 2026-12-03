@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clampPanel, fitStack, moveBoundary, clampRatio } from './panelDock'
+import { dockSpace, clampPanel, fitStack, moveBoundary, clampRatio } from './panelDock'
 
 describe('clampPanel', () => {
   it('clamps above max down to max', () => {
@@ -53,4 +53,15 @@ describe('clampRatio', () => {
   it('keeps a mid ratio', () => { expect(clampRatio(0.5)).toBe(0.5) })
   it('clamps a tiny ratio up to 0.2', () => { expect(clampRatio(0.05)).toBe(0.2) })
   it('clamps a huge ratio down to 0.8', () => { expect(clampRatio(0.95)).toBe(0.8) })
+})
+
+describe('dockSpace', () => {
+  const h = { logH: 300, termH: 360, dockH: 420 }
+  it('打开的面板占多高就让多高;并排时是共用高度', () => {
+    expect(dockSpace(false, false, 'stack', h)).toBe(0)
+    expect(dockSpace(true, false, 'split', h)).toBe(300)
+    expect(dockSpace(false, true, 'stack', h)).toBe(360)
+    expect(dockSpace(true, true, 'stack', h)).toBe(660)
+    expect(dockSpace(true, true, 'split', h)).toBe(420)
+  })
 })

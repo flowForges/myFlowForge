@@ -83,6 +83,7 @@ describe('方法表', () => {
     // 240 → 241:chat:retry-blocked(会话互通阻断条的「重试」),host 方法。
     // 241 → 242:session-import:continue(「在 myFlowForge 继续」),host 方法。
     // 242 → 244:session:handoff-targets / session:handoff(「在 <App> 中继续」),host 方法(handler 里只认本机窗口)。
-    expect(Object.keys(table).length).toBe(244)
+    // 244 → 245:term:busy(那个终端前台在不在跑程序),host 方法。
+    expect(Object.keys(table).length).toBe(245)
   })
 })

@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { Terminal } from '@xterm/xterm'
+import { Terminal, type IMarker } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import { webglCellFits, measureCharWidth } from './webglFit'
 import { applyForgeUnicode } from './unicodeWidth'
+import { registerTerm } from './termRegistry'
 
 export function XtermView({ termId, active, visible, font }: {
   termId: string
@@ -101,7 +102,36 @@ export function XtermView({ termId, active, visible, font }: {
     if (canFit()) fit.fit()
     void window.forge.termResize(termId, term.cols, term.rows)
     const offData = window.forge.onTermData(({ termId: id, data }) => { if (id === termId) term.write(data) })
-    term.onData(d => window.forge.termWrite(termId, d))
+    // 「上一条命令 + 它的输出」的起点 = 在提示符下按回车的那一行。程序自己在读输入时(REPL、确认提问)
+    // shell 已经关掉了整段粘贴,那时的回车不算新命令;粘贴内容里夹带的回车也不算。
+    let mark: IMarker | undefined
+    let sawBracketed = false
+    term.onData(d => {
+      if (d.includes('\r') && !d.includes('\x1b[200~') && term.buffer.active.type === 'normal') {
+        if (term.modes.bracketedPasteMode) sawBracketed = true
+        if (term.modes.bracketedPasteMode || !sawBracketed) { mark?.dispose(); mark = term.registerMarker(0) }
+      }
+      window.forge.termWrite(termId, d)
+    })
+    const unregister = registerTerm(termId, {
+      bracketed: () => term.modes.bracketedPasteMode,
+      fullscreen: () => term.buffer.active.type === 'alternate',
+      paste: text => term.paste(text),
+      focus: () => term.focus(),
+      selection: () => term.getSelection(),
+      recent: () => {
+        const b = term.buffer.active
+        const end = b.baseY + b.cursorY
+        const from = mark && !mark.isDisposed && mark.line >= 0 && mark.line < end ? mark.line : Math.max(0, end - 200)
+        let out = ''
+        for (let i = from; i <= end; i++) {
+          const l = b.getLine(i); if (!l) continue
+          const wraps = !!b.getLine(i + 1)?.isWrapped
+          out += l.translateToString(!wraps) + (wraps ? '' : '\n')
+        }
+        return out
+      },
+    })
     // Debounce: a live drag fires the observer every frame; refitting + SIGWINCH on each tick makes the
     // shell redraw its prompt repeatedly (the "staircase"). Refit once the size settles instead.
     let refitTimer: ReturnType<typeof setTimeout> | undefined
@@ -115,7 +145,7 @@ export function XtermView({ termId, active, visible, font }: {
     })
     ro.observe(el)
     syncRendererRef.current = syncRenderer
-    return () => { syncRendererRef.current = null; offData(); dprQuery?.removeEventListener('change', onDprChange); clearTimeout(refitTimer); ro.disconnect(); term.dispose() }
+    return () => { unregister(); syncRendererRef.current = null; offData(); dprQuery?.removeEventListener('change', onDprChange); clearTimeout(refitTimer); ro.disconnect(); term.dispose() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [termId])
 

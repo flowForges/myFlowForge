@@ -15,7 +15,8 @@ export interface TerminalsApi {
    */
   allTabs: TermTab[]
   activeId: string | null
-  newTab(cwd?: string, wsCwd?: string): Promise<void> | void; closeTab(id: string): void; selectTab(id: string): void
+  /** 返回新标签的 id;到上限或起不来是 undefined。 */
+  newTab(cwd?: string, wsCwd?: string): Promise<string | undefined>; closeTab(id: string): void; selectTab(id: string): void
   /** Focus (or create) a terminal rooted at the given workspace dir. Called when the panel opens
    *  so the terminal always reflects the active workspace instead of a stale tab stuck at ~. */
   openForWorkspace(cwd: string | undefined): void
@@ -71,7 +72,7 @@ export function useTerminals(defaultCwd: () => string | undefined, host: TermHos
   }, [hostKey, seq])
 
   const newTab = useCallback(async (cwd?: string, wsCwd?: string) => {
-    if (tabs.length >= 12) return
+    if (tabs.length >= 12) return undefined
     const id = `term-${++counter}`
     const start = cwd ?? defaultCwd() ?? ''
     // Tag the tab with the workspace it belongs to so openForWorkspace can dedupe/re-focus it.
@@ -82,7 +83,9 @@ export function useTerminals(defaultCwd: () => string | undefined, host: TermHos
     const res = await api.current.termCreate?.({ termId: id, cwd: start || undefined, cols: 80, rows: 24 })
     if (res && res.ok === false) {
       setAll(prevAll => prevAll.map(x => x.id === id ? { ...x, exited: true, error: res.error } : x))
+      return undefined
     }
+    return id
   }, [tabs.length, defaultCwd, hostKey, setActiveId])
 
   const openForWorkspace = useCallback((cwd: string | undefined) => {

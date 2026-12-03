@@ -66,7 +66,15 @@ const save = (key: string, v: number | string) => {
   try { localStorage.setItem('forge.' + key, String(v)) } catch { /* ignore */ }
 }
 
+/** 打开的面板一共占多高 —— 主内容区要让出这么多,面板才不会盖住对话。 */
+export function dockSpace(logOpen: boolean, termOpen: boolean, layout: DockLayout, h: { logH: number; termH: number; dockH: number }): number {
+  if (logOpen && termOpen) return layout === 'split' ? h.dockH : h.logH + h.termH
+  return logOpen ? h.logH : termOpen ? h.termH : 0
+}
+
 export interface PanelDockApi {
+  /** 见 dockSpace。 */
+  space: number
   dockRef: React.RefObject<HTMLDivElement | null>
   dockClass: string
   dockStyle: CSSProperties
@@ -198,5 +206,6 @@ export function usePanelDock(logOpen: boolean, termOpen: boolean): PanelDockApi 
     ['--split-ratio']: `${ratio}`,
   } as CSSProperties
 
-  return { dockRef, dockClass, dockStyle, layout, toggleLayout, startResize, startSplitResize, focused, setFocus }
+  const space = dockSpace(logOpen, termOpen, layout, { logH, termH, dockH })
+  return { space, dockRef, dockClass, dockStyle, layout, toggleLayout, startResize, startSplitResize, focused, setFocus }
 }

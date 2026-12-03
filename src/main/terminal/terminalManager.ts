@@ -8,6 +8,8 @@ export interface PtyLike {
   resize(c: number, r: number): void
   kill(): void
   pid: number
+  /** node-pty:前台进程名(posix)。Windows 上是终端名,没有意义。 */
+  process?: string
 }
 export interface TermManagerDeps {
   spawn: (shell: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv; cols: number; rows: number }) => PtyLike
@@ -21,8 +23,12 @@ export interface TermManagerDeps {
   cap?: number
 }
 
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'fish', 'dash', 'ksh', 'tcsh', 'csh'])
+const procName = (s: string): string => (s.split('/').pop() ?? '').replace(/^-/, '')
+
 export class TerminalManager {
   private ptys = new Map<string, PtyLike>()
+  private shells = new Map<string, string>()
   private cap: number
   constructor(private deps: TermManagerDeps) { this.cap = deps.cap ?? 12 }
 
@@ -37,14 +43,24 @@ export class TerminalManager {
     const ptyEnv: NodeJS.ProcessEnv = { ...env, ...utf8Fallback(env, platform), TERM: 'xterm-256color', COLORTERM: 'truecolor', FORGE_TERMINAL: '1' }
     const pty = this.deps.spawn(shell, args, { cwd: opts.cwd, env: ptyEnv, cols: opts.cols, rows: opts.rows })
     pty.onData(d => this.deps.onData(opts.termId, d))
-    pty.onExit(e => { this.ptys.delete(opts.termId); this.deps.onExit(opts.termId, e) })
+    pty.onExit(e => { this.ptys.delete(opts.termId); this.shells.delete(opts.termId); this.deps.onExit(opts.termId, e) })
     this.ptys.set(opts.termId, pty)
+    this.shells.set(opts.termId, procName(shell))
   }
   write(termId: string, data: string): void { this.ptys.get(termId)?.write(data) }
   resize(termId: string, cols: number, rows: number): void { this.ptys.get(termId)?.resize(cols, rows) }
-  kill(termId: string): void { const p = this.ptys.get(termId); if (p) { p.kill(); this.ptys.delete(termId) } }
-  killAll(): void { for (const p of this.ptys.values()) p.kill(); this.ptys.clear() }
+  kill(termId: string): void { const p = this.ptys.get(termId); if (p) { p.kill(); this.ptys.delete(termId); this.shells.delete(termId) } }
+  killAll(): void { for (const p of this.ptys.values()) p.kill(); this.ptys.clear(); this.shells.clear() }
   has(termId: string): boolean { return this.ptys.has(termId) }
+  /** 前台是不是在跑别的程序。判不出来(Windows / 拿不到进程名)是 null,调用方自己决定怎么办。 */
+  busy(termId: string): boolean | null {
+    const p = this.ptys.get(termId)
+    if (!p || (this.deps.platform ?? process.platform) === 'win32') return null
+    const name = p.process ? procName(p.process) : ''
+    if (!name) return null
+    // 按名单放行而不是只比启动的那个:/bin/sh 在 macOS 上会换成 bash,名字对不上。
+    return name !== this.shells.get(termId) && !SHELLS.has(name)
+  }
   pidOf(termId: string): number | undefined { return this.ptys.get(termId)?.pid }
   size(): number { return this.ptys.size }
 }

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { highlightBlock } from '../inspector/highlight'
+import { useSendToTerminal, type SendResult } from '../terminal/termBridge'
+import { commandFromBlock } from '../terminal/termText'
 
 // 对话区的「块级组件」:代码块、表格、引用块。
 //
@@ -33,6 +35,25 @@ export function CopyButton({ text, className, title }: { text: () => string; cla
   )
 }
 
+const ICON_TERM = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="4 7 9 12 4 17" /><line x1="12" y1="17" x2="20" y2="17" /></svg>
+
+/** 把命令填进终端,等用户自己按回车。填不进去(多行而 shell 不支持整段粘贴、终端开满)就改为复制。 */
+function TerminalButton({ code, lang }: { code: string; lang?: string }): ReactNode {
+  const send = useSendToTerminal()
+  const command = useMemo(() => commandFromBlock(code, lang), [code, lang])
+  const [done, setDone] = useState<SendResult | null>(null)
+  if (!send || !command) return null
+  const run = (): void => {
+    void send(command).then(r => { setDone(r); setTimeout(() => setDone(null), 1600) })
+  }
+  return (
+    <button className={`cb-copy${done ? ' done' : ''}`} onClick={run} title="填进终端" type="button">
+      {done ? ICON_CHECK : ICON_TERM}
+      <span>{done === 'filled' ? '已填入' : done === 'copied' ? '已复制' : '终端'}</span>
+    </button>
+  )
+}
+
 // ---- 代码块 -----------------------------------------------------------------
 
 // A fenced code block with a hover-reveal copy button plus a fold toggle. Copying the exact source
@@ -60,7 +81,10 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }): Reac
           {lang ? <span className="cb-lang">{lang}</span> : null}
           <span className="cb-lines">{lineCount} 行</span>
         </button>
-        <CopyButton className="cb-copy" title="复制代码" text={() => code} />
+        <span className="cb-acts">
+          <TerminalButton code={code} lang={lang} />
+          <CopyButton className="cb-copy" title="复制代码" text={() => code} />
+        </span>
       </div>
       {/* <pre> 对空白敏感,token 数组必须紧贴标签写在一行里,不能让 JSX 的换行缩进混进代码正文。 */}
       {collapsed ? null : <pre><code>{tokens.map((t, idx) => t.cls === null ? t.text : <span key={idx} className={`t-${t.cls}`}>{t.text}</span>)}</code></pre>}

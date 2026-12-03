@@ -35,6 +35,19 @@ describe('TerminalManager', () => {
     expect(spawned).not.toBe('/no/such/shell')
   })
 
+  it('busy:前台是 shell = 空闲,别的程序 = 忙;判不出来(Windows / 没进程名 / 没这个终端)是 null', () => {
+    const at = (proc: string | undefined, over: any = {}) => {
+      const { m } = mk({ spawn: () => Object.assign(fakePty(), { process: proc }), ...over })
+      m.create({ termId: 't1', cwd: '/x', cols: 80, rows: 24 })
+      return m.busy('t1')
+    }
+    for (const p of ['zsh', '-zsh', '/bin/zsh', 'bash']) expect(at(p), p).toBe(false)
+    for (const p of ['node', 'vim', 'ssh', 'claude']) expect(at(p), p).toBe(true)
+    expect(at('node', { platform: 'win32' })).toBeNull()
+    expect(at('')).toBeNull(); expect(at(undefined)).toBeNull()
+    expect(mk().m.busy('none')).toBeNull()
+  })
+
   it('forwards pty data/exit to callbacks with the termId', () => {
     const { m, spawn, onData, onExit } = mk()
     m.create({ termId:'t1', cwd:'/x', cols:80, rows:24 })

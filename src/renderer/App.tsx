@@ -4,7 +4,8 @@ import { Sidebar } from './shell/Sidebar'
 import { useUnread } from './state/useUnread'
 import { ResizeHandle } from './shell/ResizeHandle'
 import { LiveLogConsole, LiveLogStatusBar } from './shell/LiveLog'
-import { TerminalPanel } from './views/terminal/TerminalPanel'
+import { TerminalPanel, type TerminalPanelApi } from './views/terminal/TerminalPanel'
+import { SendToTerminalCtx, type SendResult } from './views/terminal/termBridge'
 import { LayoutToggle } from './shell/LayoutToggle'
 import './shell/dock.css'
 import { useEngine } from './state/useEngine'
@@ -127,6 +128,12 @@ export function App() {
   const bothPanels = logOpen && termOpen
   // Bottom dock: layout (stack/split) + per-panel resize, clamped to the dock bounds (never crosses top).
   const dock = usePanelDock(logOpen, termOpen)
+  // 对话 → 终端:填进命令行,不执行。终端 → 对话:追加进输入框,不发送。
+  const termApi = useRef<TerminalPanelApi>(null)
+  const openTerm = useCallback(() => setTermOpen(true), [])
+  const sendToTerminal = useCallback(async (text: string): Promise<SendResult> => (await termApi.current?.send(text)) ?? 'copied', [])
+  const [composerSeed, setComposerSeed] = useState<{ text: string; nonce: number }>()
+  const askAi = useCallback((text: string) => setComposerSeed({ text, nonce: Date.now() }), [])
   // Setup progress: accumulated events from onSetupEvent during workspace creation with __basic/__proj hooks.
   const [setupState, setSetupState] = useState<SetupProgressState>(INITIAL_SETUP_STATE)
   const [setupVisible, setSetupVisible] = useState(false)
@@ -712,7 +719,8 @@ export function App() {
         defaultOpenerId={settings?.defaultOpenerId ?? ''}
         onSetDefaultOpener={(id) => update({ defaultOpenerId: id })}
       />
-      <div className="body">
+      <SendToTerminalCtx.Provider value={sendToTerminal}>
+      <div className="body" style={{ ['--dock-space' as string]: `${dock.space}px` }}>
         <Sidebar
           groups={sidebarGroups}
           listLoading={home.loading}
@@ -785,6 +793,8 @@ export function App() {
                 onInspectorHandleDown={inspector.onHandleDown}
                 inspectorCollapsed={inspCollapsed}
                 searchSignal={searchSignal}
+                composerSeed={composerSeed}
+                onComposerSeedTaken={() => setComposerSeed(undefined)}
                 sessionsApi={sessions}
                 onEditWorkspace={openEdit}
                 archived={!!activeWsMeta?.archived}
@@ -798,6 +808,7 @@ export function App() {
               />}
         </div>
       </div>
+      </SendToTerminalCtx.Provider>
       <div
         className={dock.dockClass}
         style={dock.dockStyle}
@@ -828,6 +839,9 @@ export function App() {
           workspaceCwd={activeWsId || undefined}
           font={settings?.terminal ?? { fontFamily: "'MesloLGS NF', 'JetBrainsMono Nerd Font', Menlo, ui-monospace, monospace", fontSize: 12.5 }}
           onRequestClose={() => setTermOpen(false)}
+          apiRef={termApi}
+          onRequestOpen={openTerm}
+          onAskAi={view === 'ws' && activeWsId ? askAi : undefined}
         />
         {/* Vertical divider for left/right resize (only shown when both panels are side-by-side, via CSS) */}
         <div className="panel-split-resizer" onPointerDown={dock.startSplitResize} role="separator" aria-orientation="vertical" title="拖动调整左右宽度" />

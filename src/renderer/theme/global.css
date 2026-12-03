@@ -173,7 +173,10 @@ html[data-bg-scope="app"]:not([data-theme="light"]) .tb-bell .nb-badge {
   border-color: color-mix(in oklab, var(--fg) 40%, transparent);
 }
 
-.body { flex: 1; display: flex; min-height: 0; }
+/* 底部面板(终端 / 日志)打开时让出它的高度,把对话顶上去而不是盖住;给主内容至少留 160px,
+   面板拖得再高也不会把对话挤没。过渡与面板自己的高度动画同步,拖动时不过渡。 */
+.body { flex: 1; display: flex; min-height: 0; margin-bottom: min(var(--dock-space, 0px), max(0px, calc(100vh - 76px - 160px))); transition: margin-bottom .26s cubic-bezier(.4,0,.2,1); }
+[data-resizing] .body { transition: none; }
 /* 标题栏高度抽成变量:主机切换器要按它定位。★.titlebar 自己没有 position,所以
    `absolute; top:0; height:100%` 会相对 .window(fixed; inset:0)算 —— 真机上就是这么
    被垂直居中到整个 app 正中间的。 */

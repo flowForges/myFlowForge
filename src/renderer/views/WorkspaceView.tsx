@@ -202,6 +202,9 @@ interface WorkspaceViewProps {
   inspectorWidth?: number
   onInspectorHandleDown?: (e: ReactPointerEvent<HTMLDivElement>) => void
   inspectorCollapsed?: boolean
+  /** 终端输出等外部来的文字:追加进输入框(不覆盖草稿、不发送),取走后回调。 */
+  composerSeed?: { text: string; nonce: number }
+  onComposerSeedTaken?: () => void
   searchSignal?: number   // 递增即触发全局搜索:切到文件树并聚焦搜索框(Cmd+Shift+F)
   sessionsApi?: SessionsApi
   onEditWorkspace?: () => void
@@ -251,13 +254,19 @@ function Copyable({ text, className }: { text: string; className?: string }) {
   )
 }
 
-export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth, onInspectorHandleDown, inspectorCollapsed, searchSignal, sessionsApi, onEditWorkspace, archived, createdAt, archivedAt, onViewAgentLog, onOpenLog, onOpenTargetChange, runningSessionIds, onOpenComputerSettings }: WorkspaceViewProps) {
+export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth, onInspectorHandleDown, inspectorCollapsed, searchSignal, composerSeed, onComposerSeedTaken, sessionsApi, onEditWorkspace, archived, createdAt, archivedAt, onViewAgentLog, onOpenLog, onOpenTargetChange, runningSessionIds, onOpenComputerSettings }: WorkspaceViewProps) {
   const { resolve, cancel } = engine
   const [activeTab, setActiveTab] = useState<TabId>('agents')
   const onViewChanges = useCallback(() => setActiveTab('changes'), [])
   // 全局搜索(Cmd+Shift+F):App 每次触发就 +1 → 切到文件树 tab;同一信号继续透传给 FileTreePane 聚焦搜索框。
   useEffect(() => { if (searchSignal) setActiveTab('files') }, [searchSignal])
-  const [quickSeed, setQuickSeed] = useState<{ text: string; nonce: number }>()
+  const [quickSeed, setQuickSeed] = useState<{ text: string; nonce: number; append?: boolean }>()
+  useEffect(() => {
+    if (!composerSeed) return
+    setQuickSeed({ ...composerSeed, append: true })
+    onComposerSeedTaken?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [composerSeed?.nonce])
   // P1-3: a workflow "/" command (built-in /开启工作流 or a named workspace-workflow entry) inserts an
   // ACTIVE LaunchGateCard into the chat timeline (replaces the old "open the floating overlay" trigger —
   // see onPickWorkflow below). Each trigger appends a NEW entry so earlier ones stay visible as frozen
@@ -1189,6 +1198,14 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
     const el = scrollRef.current
     if (el) stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
   }
+  // 终端 / 日志面板把对话区顶矮时,原来停在底部的要继续停在底部,否则最新输出又被藏到下面。
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { if (stickRef.current) el.scrollTop = el.scrollHeight })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return

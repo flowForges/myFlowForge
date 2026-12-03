@@ -990,6 +990,7 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .code-block.collapsed .cb-chev { transform: rotate(-90deg); }
 .code-block .cb-lines { font: 11px var(--mono); color: var(--faint); }
 .code-block .cb-lang { font: 11px var(--mono); color: var(--muted); }
+.code-block .cb-acts { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .code-block .cb-copy { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 550; color: var(--muted); padding: 3px 8px; border-radius: 6px; transition: .13s; }
 .code-block .cb-copy:hover { background: var(--border); color: var(--fg); }
 .code-block .cb-copy.done { color: var(--ok); }

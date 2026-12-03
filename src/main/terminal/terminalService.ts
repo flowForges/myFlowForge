@@ -236,6 +236,7 @@ export function createTerminalService(deps: TerminalDeps = {}): TerminalService 
       put(CH.termWrite, (ctx, p: { termId: string; data: string }) => { mgr.write(own(ctx, p.termId), p.data) })
       put(CH.termResize, (ctx, p: { termId: string; cols: number; rows: number }) => { mgr.resize(own(ctx, p.termId), p.cols, p.rows) })
       put(CH.termKill, (ctx, p: { termId: string }) => { destroy(own(ctx, p.termId)) })
+      put(CH.termBusy, (ctx, p: { termId: string }) => mgr.busy(own(ctx, p.termId)))
     },
     killOwner,
     killAll() {

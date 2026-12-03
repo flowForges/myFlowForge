@@ -379,6 +379,7 @@ const api = {
   termWrite: (termId: string, data: string) => { void ipcRenderer.invoke(CH.termWrite, { termId, data }).catch(() => {}) },
   termResize: (termId: string, cols: number, rows: number) => { void ipcRenderer.invoke(CH.termResize, { termId, cols, rows }).catch(() => {}) },
   termKill: (termId: string) => { void ipcRenderer.invoke(CH.termKill, { termId }).catch(() => {}) },
+  termBusy: (termId: string): Promise<boolean | null> => ipcRenderer.invoke(CH.termBusy, { termId }),
   onTermData: (cb: (p: { termId: string; data: string }) => void) => {
     const l = (_: unknown, p: { termId: string; data: string }) => cb(p)
     ipcRenderer.on(CH.termData, l); return () => ipcRenderer.removeListener(CH.termData, l)

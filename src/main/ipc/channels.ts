@@ -312,6 +312,7 @@ export const CH = {
   termWrite: 'term:write',
   termResize: 'term:resize',
   termKill: 'term:kill',
+  termBusy: 'term:busy',
   termData: 'term:data',
   termCwd: 'term:cwd',
   termExit: 'term:exit',

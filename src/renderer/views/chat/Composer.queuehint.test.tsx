@@ -14,6 +14,18 @@ const typeInto = (v: string) => {
   fireEvent.change(ta, { target: { value: v } })
 }
 
+describe('追加式种子(终端输出发给 AI)', () => {
+  it('接在草稿后面,不覆盖;没草稿就直接放', () => {
+    const p = (seed?: { text: string; nonce: number; append?: boolean }) => <Composer providers={providers} disabled={false} onSend={() => {}} seedText={seed} />
+    const { rerender } = render(p())
+    const val = () => (screen.getByRole('textbox') as HTMLTextAreaElement).value
+    rerender(p({ text: 'A', nonce: 1, append: true })); expect(val()).toBe('A')
+    typeInto('帮我看看  ')
+    rerender(p({ text: 'OUT', nonce: 2, append: true })); expect(val()).toBe('帮我看看\n\nOUT')
+    rerender(p({ text: 'X', nonce: 3 })); expect(val()).toBe('X')
+  })
+})
+
 describe('排队提示', () => {
   it('★ 打字之后仍然看得到 —— placeholder 一打字就没了,而按回车正是那一刻', () => {
     render(<Composer providers={providers} disabled={false} busy onSend={() => {}} />)
