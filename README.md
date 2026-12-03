@@ -25,56 +25,11 @@
 
 ## 核心亮点
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 原生 agent，不修改
-
-调用本机安装的官方 CLI，使用自己的账号和订阅，不代理请求。CLI 升级后直接可用。
-
-</td>
-<td width="50%" valign="top">
-
-### 多端互相连接
-
-支持 Windows、macOS、Linux，iOS 和安卓可以连接。各端共用同一套工作区和会话。
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 多模型互相讨论
-
-2–10 个模型讨论同一个问题：分别作答，互相评审，最后由领导者给出结论和分歧。
-
-</td>
-<td width="50%" valign="top">
-
-### 多项目、多模型同时开发
-
-一个工作区包含多个仓库，每个仓库可指定不同的 agent 和模型，在独立 worktree 中并行开发。
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### Computer Use
-
-agent 操作电脑上的其他应用，不移动鼠标、不抢前台（macOS，Claude Code、Codex）。
-
-</td>
-<td width="50%" valign="top">
-
-### Browser Use
-
-agent 操作已登录的 Chrome，会改变页面的动作可逐个批准（Claude Code）。
-
-</td>
-</tr>
-</table>
+- **原生 agent**：跑的就是你装的 Claude Code、Codex、Cursor，没有魔改，账号和订阅用自己的。
+- **多端连接**：Windows、macOS、Linux 都能跑，iOS 和安卓可以连上来看进度、发消息、批权限。
+- **多模型讨论**：同一个问题丢给几个模型，先各答各的，再互相挑错，最后出一份结论。
+- **多项目开发**：前端、后端一起改，每个项目可以用不同的模型，同时跑，互不影响。
+- **Computer Use / Browser Use**：能操作 Mac 上的应用，也能操作已登录的 Chrome。
 
 ## 下载
 
