@@ -18,9 +18,19 @@
   width: 100%; max-width: 760px; height: 100%; max-height: 560px;
   background: var(--bg); border: 1px solid var(--border-2); border-radius: 14px;
   box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden;
-  animation: pop .2s cubic-bezier(.2,.8,.3,1.1);
+  animation: setPop .18s ease-out; position: relative;
 }
 @keyframes pop { from { transform: scale(.97); opacity: 0; } }
+/* 设置窗口能拖动(transform: translate),开场动画不能动 transform,只淡入 */
+@keyframes setPop { from { opacity: 0; } }
+/* 拖标题栏移动;右边、下边、右下角拖动改大小 */
+.set-head { cursor: grab; user-select: none; }
+.set-head:active { cursor: grabbing; }
+.set-head button { cursor: pointer; }
+.set-resize { position: absolute; z-index: 2; touch-action: none; }
+.set-resize-e { top: 14px; right: -3px; bottom: 14px; width: 8px; cursor: ew-resize; }
+.set-resize-s { left: 14px; right: 14px; bottom: -3px; height: 8px; cursor: ns-resize; }
+.set-resize-se { right: -3px; bottom: -3px; width: 16px; height: 16px; cursor: nwse-resize; }
 .set-head { flex: 0 0 auto; height: 50px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 .set-back { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 8px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--fg-2); }
 .set-back:hover { background: var(--surface); }

@@ -35,6 +35,7 @@ import { HomeView } from './views/HomeView'
 import { useHome } from './state/useHome'
 import { CreateWorkspace } from './views/CreateWorkspace'
 import { SettingsModal } from './settings/SettingsModal'
+import { liveChatSessions, workspaceLive } from './state/liveSessions'
 import { ProjectPane } from './settings/ProjectPane'
 import { AppearancePane } from './settings/AppearancePane'
 import { BackgroundPane } from './settings/BackgroundPane'
@@ -170,14 +171,15 @@ export function App() {
   useEffect(() => {
     const off = window.forge.onChatQueueEvent((e: ChatQueueEvent) => {
       setBusyWs(prev => {
-        if (e.busy === prev.has(e.workspacePath)) return prev
+        const live = workspaceLive(e)
+        if (live === prev.has(e.workspacePath)) return prev
         const n = new Set(prev)
-        if (e.busy) n.add(e.workspacePath); else n.delete(e.workspacePath)
+        if (live) n.add(e.workspacePath); else n.delete(e.workspacePath)
         return n
       })
       setRunningSessByWs(prev => {
         const cur = prev.get(e.workspacePath)
-        const next = e.runningSessionIds
+        const next = liveChatSessions(e)
         // Skip the state churn when the running-session set is unchanged (order-insensitive).
         if ((cur ?? []).length === next.length && (cur ?? []).every(s => next.includes(s))) return prev
         const n = new Map(prev)

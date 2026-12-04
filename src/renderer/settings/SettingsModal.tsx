@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react'
+import { SETTINGS_DEFAULT, clampOffset, clampSize, parseSize, type Offset, type Size } from './settingsFrame'
+
+const SIZE_KEY = 'settingsSize'
+type Edge = 'e' | 's' | 'se'
 
 interface SettingsModalProps {
   open: boolean
@@ -313,14 +317,79 @@ export function SettingsModal({ open, onClose, renderPane, initialPane, showNsfw
     if (open && !nav.some(n => n.key === active)) setActive(nav[0]?.key ?? 'appearance')
   }, [open, showNsfw, showPetMarket, active])
 
+  // Movable + resizable window. Size is remembered; position re-centres on every open.
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<Size>(() => { try { return parseSize(localStorage.getItem(SIZE_KEY)) ?? SETTINGS_DEFAULT } catch { return SETTINGS_DEFAULT } })
+  const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 })
+  const viewport = () => ({ vw: overlayRef.current?.clientWidth || window.innerWidth, vh: overlayRef.current?.clientHeight || window.innerHeight })
+  useEffect(() => {
+    if (!open) return
+    setOffset({ x: 0, y: 0 })
+    const { vw, vh } = viewport()
+    setSize(s => clampSize(s, vw, vh))
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const onResize = () => {
+      const { vw, vh } = viewport()
+      setSize(s => { const n = clampSize(s, vw, vh); setOffset(o => clampOffset(o, n, vw, vh)); return n })
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [open])
+
+  const startMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
+    e.preventDefault()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const sx = e.clientX, sy = e.clientY, o0 = offset
+    const move = (ev: PointerEvent) => {
+      const { vw, vh } = viewport()
+      setOffset(clampOffset({ x: o0.x + ev.clientX - sx, y: o0.y + ev.clientY - sy }, size, vw, vh))
+    }
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up) }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+
+  const startResize = (edge: Edge) => (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault(); e.stopPropagation()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const sx = e.clientX, sy = e.clientY, s0 = size, o0 = offset
+    let last = s0
+    const move = (ev: PointerEvent) => {
+      const { vw, vh } = viewport()
+      const n = clampSize({ w: edge === 's' ? s0.w : s0.w + ev.clientX - sx, h: edge === 'e' ? s0.h : s0.h + ev.clientY - sy }, vw, vh)
+      // The window is centred, so growing it moves both edges; shift by half the change to keep the top-left corner still.
+      last = n
+      setSize(n)
+      setOffset({ x: o0.x + (n.w - s0.w) / 2, y: o0.y + (n.h - s0.h) / 2 })
+    }
+    const up = () => {
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up)
+      try { localStorage.setItem(SIZE_KEY, JSON.stringify(last)) } catch { /* storage full / disabled */ }
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+
   return (
     <div
       className={`settings-overlay${open ? ' on' : ''}`}
       id="settingsOverlay"
+      ref={overlayRef}
       onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="settings">
-        <div className="set-head">
+      <div
+        className="settings"
+        style={{ width: size.w, height: size.h, maxWidth: 'none', maxHeight: 'none', flex: '0 0 auto', transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      >
+        <div className="set-head" onPointerDown={startMove}>
           <button className="set-back" id="setBack" onClick={onClose}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="19" y1="12" x2="5" y2="12" />
@@ -349,6 +418,9 @@ export function SettingsModal({ open, onClose, renderPane, initialPane, showNsfw
             {renderPane(active)}
           </div>
         </div>
+        <div className="set-resize set-resize-e" onPointerDown={startResize('e')} />
+        <div className="set-resize set-resize-s" onPointerDown={startResize('s')} />
+        <div className="set-resize set-resize-se" onPointerDown={startResize('se')} />
       </div>
     </div>
   )

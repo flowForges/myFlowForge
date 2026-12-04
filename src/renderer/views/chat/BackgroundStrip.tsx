@@ -10,7 +10,7 @@ export function BackgroundStrip({ count, onStop }: { count: number; onStop?: () 
   return (
     <div className="bg-strip-wrap">
       <div className="bg-strip">
-        <span className="bg-strip-ico" aria-hidden="true"><SubagentSpinner size={14} /></span>
+        <span className="bg-strip-ico" aria-hidden="true"><SubagentSpinner size={18} /></span>
         后台 {count} 个任务在运行
         <button className="bg-strip-stop" onClick={() => onStop?.()}>停止</button>
       </div>

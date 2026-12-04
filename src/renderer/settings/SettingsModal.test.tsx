@@ -54,3 +54,40 @@ describe('SettingsModal tab routing', () => {
     expect(screen.getByTestId('pane').textContent).toBe('computerUse')
   })
 })
+
+describe('SettingsModal move / resize', () => {
+  const pane = () => <div />
+  const box = () => document.querySelector('.settings') as HTMLElement
+  it('drags the header to move the window', () => {
+    render(<SettingsModal open onClose={() => {}} renderPane={pane} />)
+    const head = document.querySelector('.set-head') as HTMLElement
+    head.setPointerCapture = () => {}
+    fireEvent.pointerDown(head, { button: 0, clientX: 100, clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(head, { clientX: 160, clientY: 130, pointerId: 1 })
+    fireEvent.pointerUp(head, { pointerId: 1 })
+    expect(box().style.transform).toBe('translate(60px, 30px)')
+  })
+  it('does not start a drag from the header buttons', () => {
+    const onClose = vi.fn()
+    render(<SettingsModal open onClose={onClose} renderPane={pane} />)
+    const x = document.querySelector('.set-x') as HTMLElement
+    fireEvent.pointerDown(x, { button: 0, clientX: 100, clientY: 100, pointerId: 1 })
+    fireEvent.click(x)
+    expect(onClose).toHaveBeenCalled()
+    expect(box().style.transform).toBe('translate(0px, 0px)')
+  })
+  it('resizes from the corner and remembers the size', () => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) }, removeItem: (k: string) => { store.delete(k) } })
+    render(<SettingsModal open onClose={() => {}} renderPane={pane} />)
+    const se = document.querySelector('.set-resize-se') as HTMLElement
+    se.setPointerCapture = () => {}
+    fireEvent.pointerDown(se, { button: 0, clientX: 500, clientY: 500, pointerId: 1 })
+    fireEvent.pointerMove(se, { clientX: 600, clientY: 540, pointerId: 1 })
+    fireEvent.pointerUp(se, { pointerId: 1 })
+    expect(box().style.width).toBe('860px')
+    expect(box().style.height).toBe('600px')
+    expect(JSON.parse(store.get('settingsSize')!)).toEqual({ w: 860, h: 600 })
+    vi.unstubAllGlobals()
+  })
+})
