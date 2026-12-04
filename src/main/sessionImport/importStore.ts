@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import type { DiscoveredSession, ImportedIndex } from '@shared/types'
 import { sysFile } from '../config/paths'
 import { writeJsonAtomic } from '../util/atomicWrite'
@@ -22,11 +23,14 @@ export function upsertSessions(sessions: DiscoveredSession[], scannedAt: number,
   const map = new Map(idx.sessions.map(s => [key(s), s]))
   for (const s of sessions) map.set(key(s), s)
   const next: ImportedIndex = { version: 1, scannedAt, sessions: [...map.values()] }
+  mkdirSync(dirname(file), { recursive: true })
   writeJsonAtomic(file, next)
   return next
 }
 
 export function removeImportedCwd(cwd: string, file = importIndexFile()): void {
   const idx = readIndex(file)
-  writeJsonAtomic(file, { ...idx, sessions: idx.sessions.filter(s => s.cwd !== cwd) })
+  const kept = idx.sessions.filter(s => s.cwd !== cwd)
+  if (kept.length === idx.sessions.length) return // nothing imported from there: don't create / rewrite the file
+  writeJsonAtomic(file, { ...idx, sessions: kept })
 }

@@ -23,3 +23,15 @@ describe('importStore', () => {
     expect(idx.scannedAt).toBe(200)
   })
 })
+
+describe('importStore without a config dir yet', () => {
+  it('removeImportedCwd is a no-op when nothing was imported from that folder', async () => {
+    const { mkdtempSync, existsSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+    const file = join(mkdtempSync(join(tmpdir(), 'imp-')), 'missing', 'imported-sessions.json')
+    const { removeImportedCwd } = await import('./importStore')
+    expect(() => removeImportedCwd('/nowhere', file)).not.toThrow()
+    expect(existsSync(file)).toBe(false)
+  })
+})

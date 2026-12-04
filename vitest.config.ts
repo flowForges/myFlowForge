@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
+    globalSetup: ['./vitest.globalSetup.ts'],
     // Several provider tests spawn real `node` subprocesses (execa) and the renderer e2e tests do
     // heavy jsdom work. When all files run in parallel and saturate the CPU, the default 5s test /
     // 10s hook timeouts are occasionally too tight → intermittent flakes that pass in isolation.
