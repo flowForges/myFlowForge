@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeItem, ChangeType } from '@shared/types'
-import { FileIc } from './fileIcon'
 import { SearchModeToggle, ContentHits, useContentSearch, type SearchTarget } from './contentSearch'
 
 // 变更 (file changes) tab content — ports the prototype's #pane-changes
@@ -85,7 +84,7 @@ function countFiles(nodes: ChgNode[]): number {
 }
 
 const FolderIcon = () => (
-  <svg className="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" style={{ color: 'var(--accent)' }}>
+  <svg className="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
   </svg>
 )
@@ -128,6 +127,8 @@ export function ChangesPane({
   const adds = all.filter((c) => c.type === 'A').length
   const edits = all.filter((c) => c.type === 'M').length
   const dels = all.filter((c) => c.type === 'D').length
+  const addLines = all.reduce((n, c) => n + (c.add ?? 0), 0)
+  const delLines = all.reduce((n, c) => n + (c.del ?? 0), 0)
 
   // Build the folder tree(s). Single mode → one tree keyed by `cwd`; aggregate → one per group keyed
   // by that group's cwd. Keyed so the shared `closed` set never conflates same-named folders.
@@ -197,7 +198,6 @@ export function ChangesPane({
     >
       <ChevIcon hidden />
       <span className={`chg-tag ${item.type}`}>{item.type}</span>
-      <FileIc name={name} />
       <span className="chg-path">{name}</span>
       <span className="chg-delta">
         {item.add ? <span className="p">+{item.add}</span> : null}
@@ -229,20 +229,6 @@ export function ChangesPane({
 
   return (
     <>
-      <div className="chg-summary">
-        <div className="chg-stat add">
-          <div className="n">{adds}</div>
-          <div className="l">新建</div>
-        </div>
-        <div className="chg-stat edit">
-          <div className="n">{edits}</div>
-          <div className="l">编辑</div>
-        </div>
-        <div className="chg-stat del">
-          <div className="n">{dels}</div>
-          <div className="l">删除</div>
-        </div>
-      </div>
       <div className="tree-tools">
         <div className="tree-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -287,6 +273,27 @@ export function ChangesPane({
           </div>
         )}
       </div>
+      {/* C1:一行总数 + 增删行数,下面一条按 新建/编辑/删除 分段的细条和图例。没有改动时只剩「0 个文件」。 */}
+      <div className="chg-sum">
+        <span className={`n${all.length ? '' : ' zero'}`}>{all.length}</span>
+        <span className="u">个文件</span>
+        {addLines > 0 && <span className="p">+{addLines}</span>}
+        {delLines > 0 && <span className="m">−{delLines}</span>}
+      </div>
+      {all.length > 0 && (
+        <>
+          <div className="chg-bar" aria-hidden="true">
+            {adds > 0 && <i className="A" style={{ flexGrow: adds }} />}
+            {edits > 0 && <i className="M" style={{ flexGrow: edits }} />}
+            {dels > 0 && <i className="D" style={{ flexGrow: dels }} />}
+          </div>
+          <div className="chg-legend">
+            <span className="A">新建 {adds}</span>
+            <span className="M">编辑 {edits}</span>
+            <span className="D">删除 {dels}</span>
+          </div>
+        </>
+      )}
       {/* 与 FileTreePane 对齐:切到「内容」但搜索框为空时不要清空文件列表,
           等真正有关键词再换成 content-hits(否则读作「文件列表消失了」)。 */}
       {contentMode && q ? (
@@ -296,15 +303,14 @@ export function ChangesPane({
         />
       ) : (
         <>
-          <div className="chg-list-h">本次会话变更 · {all.length} 个文件</div>
           {groupTrees ? (
             groupTrees.map((g) => {
               const tree = q ? filterChgTree(g.tree, q) : g.tree
               if (q && !countFiles(tree)) return null
               return (
-                <div key={g.cwd}>
+                <div key={g.cwd} className="chg-card">
                   <div className="chg-group-h"><span>{g.name}</span><span className="n">{countFiles(tree)}</span></div>
-                  <div className="tree chg-tree">{renderNodes(tree, g.cwd, g.cwd, !!q)}</div>
+                  {tree.length > 0 && <div className="tree chg-tree">{renderNodes(tree, g.cwd, g.cwd, !!q)}</div>}
                 </div>
               )
             })

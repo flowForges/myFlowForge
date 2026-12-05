@@ -1,9 +1,6 @@
-// File-type badge (.fic) — maps a file extension to a short label glyph + brand color, ported 1:1
-// from the prototype's LANG map / ficFor(). The badge shape/size is constant; only the background
-// color + label vary by type ("不同类型文件展示的形态不一样"). Light-background types carry an
-// explicit dark text color so the glyph stays legible.
+// File-type mark (.fic) — maps a file extension to a short label + brand color (see FileIc).
 
-interface Lang { lab: string; c: string; lang: string; dark?: string }
+interface Lang { lab: string; c: string; lang: string; dark?: string }  // dark: 旧的实心徽标时代留下的,现在不用
 
 const LANG: Record<string, Lang> = {
   ts:   { lab: 'TS',   c: 'oklch(58% .14 250)', lang: 'ts' },
@@ -37,14 +34,18 @@ export function splitPath(path: string): { dir: string; file: string } {
   return i >= 0 ? { dir: path.slice(0, i + 1), file: path.slice(i + 1) } : { dir: '', file: path }
 }
 
+/**
+ * 文件类型标记:只把扩展名文字染成该类型的颜色,不再是实心色块(T1)。
+ * ★颜色和前景色混一点:浅色主题下往深里压、深色主题下往亮里提 —— JS/JSON 那种偏亮的黄在白底上也读得清。
+ *  不认识的类型、Markdown 用 --faint,不抢眼。
+ */
 export function FileIc({ name, big }: { name: string; big?: boolean }) {
-  const l = LANG[extOf(name)]
-  const bg = l ? l.c : 'oklch(50% .012 250)'           // unknown → neutral grey
-  const color = l?.dark ?? '#fff'
   const ext = extOf(name)
+  const l = LANG[ext]
   const lab = l ? l.lab : ext ? ext.slice(0, 3) : '·'  // unknown → first 3 chars (CSS uppercases)
+  const color = l && l.lang !== 'md' ? `color-mix(in oklab, ${l.c} 78%, var(--fg))` : 'var(--faint)'
   return (
-    <span className={`fic${big ? ' pv-fic' : ''}`} style={{ background: bg, color }}>
+    <span className={`fic${big ? ' pv-fic' : ''}`} style={{ color }}>
       {lab}
     </span>
   )

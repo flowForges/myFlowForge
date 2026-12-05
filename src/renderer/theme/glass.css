@@ -276,14 +276,12 @@ html[data-bg-scope="app"][data-glass="on"]:not([data-theme="light"]) :is(.titleb
    于是磨砂下它们仍是实色块 —— 浅色是纯白硬块(--surface 明度 99%),深色是近黑块。
    (壁纸开着时 global.css 的 [data-bg-scope=app] 那几条也会盖到同样的元素;两条都是半透明,谁赢都对。) */
 [data-glass="on"] .insp-proj .ipk-trigger,
-[data-glass="on"] .chg-group-h,
 [data-glass="on"] .tree-expand-tools { background: oklch(62% .03 262 / .14); }
 [data-glass="on"] .tree-search .search-mode button.on,
 [data-glass="on"] .tree-tool-btn:hover,
 [data-glass="on"] .tree-tool-btn.on { background: oklch(62% .03 262 / .22); }
 [data-theme="light"][data-glass="on"] .insp-proj .ipk-trigger,
-[data-theme="light"][data-glass="on"] .chg-group-h,
-[data-theme="light"][data-glass="on"] .tree-expand-tools { background: oklch(100% 0 0 / .38); }
+[data-theme="light"][data-theme="light"][data-glass="on"] .tree-expand-tools { background: oklch(100% 0 0 / .38); }
 [data-theme="light"][data-glass="on"] .tree-search .search-mode button.on,
 [data-theme="light"][data-glass="on"] .tree-tool-btn:hover,
 [data-theme="light"][data-glass="on"] .tree-tool-btn.on { background: oklch(100% 0 0 / .62); }

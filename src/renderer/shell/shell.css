@@ -399,12 +399,11 @@
 .window:not(.collapsed) .sb-head .sb-new { display: none; }
 .window.collapsed .sb-tools, .window.collapsed .sb-tabs { display: none; }
 
-.sb-tabs { display: flex; gap: 2px; padding: 2px; margin: 0 10px 6px; border-radius: 8px; background: color-mix(in oklab, var(--fg) 6%, transparent); }
-.sb-tabs button { flex: 1 1 0; height: 26px; border-radius: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); transition: background .14s, color .14s; }
+.sb-tabs { display: flex; gap: 16px; margin: 0 14px 6px; border-bottom: 1px solid color-mix(in oklab, var(--fg) 8%, transparent); }
+.sb-tabs button { flex: 0 0 auto; margin-bottom: -1px; padding: 3px 0 6px; font-size: 11.5px; font-weight: 500; color: var(--faint); box-shadow: inset 0 -2px transparent; transition: color .14s, box-shadow .14s; }
 .sb-tabs button:hover { color: var(--fg-2); }
-/* 选中的那一格:深色系是「提亮一点」的半透明,浅色系是近白 —— 都不用实色,磨砂 / 壁纸下不会冒出一块黑底 */
-.sb-tabs button.on { color: var(--fg); font-weight: 600; background: color-mix(in oklab, var(--fg) 11%, transparent); }
-[data-theme="light"] .sb-tabs button.on { background: color-mix(in oklab, #fff 82%, transparent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--fg) 8%, transparent); }
+/* 选中:文字加深 + 一条强调色下划线。没有底色块 —— 浅色 / 深色 / 磨砂 / 壁纸下都一样轻 */
+.sb-tabs button.on { color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
 
 .sb-sec { padding: 10px 8px 4px; font-size: 11px; font-weight: 600; color: var(--faint); }
 

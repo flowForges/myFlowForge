@@ -52,7 +52,7 @@ describe('FileBrowser', () => {
     expect(document.querySelector('.chg-item')).not.toBeNull()
     expect(screen.getByText('a.ts').closest('.chg-item')).not.toBeNull()
     expect(screen.getByText('a.ts').closest('.tree-row')).toBeNull()
-    expect(screen.getByText('本次会话变更 · 1 个文件')).toBeInTheDocument()
+    expect(document.querySelector('.chg-sum .n')?.textContent).toBe('1')
   })
 
   it('source="changes" opens a file via onOpenChange with its group cwd, and highlights the active row', () => {
