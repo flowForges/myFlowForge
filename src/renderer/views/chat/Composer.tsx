@@ -149,6 +149,8 @@ interface Props {
   onPickWorkflow?: (workflowId?: string) => void
   /** `/mcp`:打开 MCP 面板(不是发给模型的消息 —— 它是 app 自己的命令)。 */
   onOpenMcp?: () => void
+  /** 模型下拉底部「管理模型…」:打开设置 → 编码代理,定位到这一家 */
+  onManageModels?: (agentId: string) => void
   /** Identifies the current chat (e.g. `${wsPath}::${sessionId}`). The unsent draft (text + attachments)
       is kept PER key, so switching session/workspace hides this draft there and restores it on return —
       instead of one shared draft leaking across every session. */
@@ -167,7 +169,7 @@ interface Props {
   computerUse?: ComposerComputerUse
 }
 
-export function Composer({ providers, disabled, busy, readOnly, archived, running, onStop, turnHasOutput, onSend, onPaste, seedText, onSeedConsumed, selection, onSelectionChange, dynamicCommands, onPickWorkflow, onOpenMcp, draftKey, lockedReason, fast, onFastChange, council, computerUse }: Props) {
+export function Composer({ providers, disabled, busy, readOnly, archived, running, onStop, turnHasOutput, onSend, onPaste, seedText, onSeedConsumed, selection, onSelectionChange, dynamicCommands, onPickWorkflow, onOpenMcp, onManageModels, draftKey, lockedReason, fast, onFastChange, council, computerUse }: Props) {
   // Per-chat unsent draft, persisted in a module-level store keyed by draftKey. The parent remounts the
   // Composer per session (key={draftKey}), so draftKey is CONSTANT for this instance — no effect reacts
   // to it changing (that caused a re-render storm). We seed from the store on mount and write back on
@@ -905,6 +907,11 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
                   onClick={openCustomModel}
                 >
                   自定义模型…
+                </button>
+              )}
+              {onManageModels && (
+                <button className="menu-item menu-item-link" data-ver="__manage__" onClick={() => { setOpenMenu(null); onManageModels(agentId) }}>
+                  管理模型…
                 </button>
               )}
             </div>

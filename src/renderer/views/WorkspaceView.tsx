@@ -224,6 +224,7 @@ interface WorkspaceViewProps {
   runningSessionIds?: ReadonlySet<string>
   /** 电脑操作 chip 缺授权时:打开设置页「电脑操作」。 */
   onOpenComputerSettings?: () => void
+  onManageModels?: (agentId: string) => void
 }
 
 // A truncated overview value: an INSTANT (CSS) tooltip shows the full text on hover, and clicking
@@ -255,7 +256,7 @@ function Copyable({ text, className }: { text: string; className?: string }) {
   )
 }
 
-export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth, onInspectorHandleDown, inspectorCollapsed, searchSignal, composerSeed, onComposerSeedTaken, sessionsApi, onEditWorkspace, archived, createdAt, archivedAt, onViewAgentLog, onOpenLog, onOpenTargetChange, runningSessionIds, onOpenComputerSettings }: WorkspaceViewProps) {
+export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth, onInspectorHandleDown, inspectorCollapsed, searchSignal, composerSeed, onComposerSeedTaken, sessionsApi, onEditWorkspace, archived, createdAt, archivedAt, onViewAgentLog, onOpenLog, onOpenTargetChange, runningSessionIds, onOpenComputerSettings, onManageModels }: WorkspaceViewProps) {
   const { resolve, cancel } = engine
   const [activeTab, setActiveTab] = useState<TabId>('agents')
   const onViewChanges = useCallback(() => setActiveTab('changes'), [])
@@ -1932,6 +1933,7 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
           dynamicCommands={composerCommands}
           onPickWorkflow={onPickWorkflow}
           onOpenMcp={() => setMcpOpen(true)}
+          onManageModels={onManageModels}
           fast={activeSession?.fast === true}
           onFastChange={onFastChange}
           council={council}

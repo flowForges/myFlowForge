@@ -1225,3 +1225,6 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .cu-bundle { color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
 .cu-code { background: color-mix(in oklab, var(--warn) 18%, transparent); color: oklch(78% .14 40); }
 [data-theme="light"] .cu-code { color: oklch(46% .15 40); }
+
+/* 模型下拉底部「管理模型…」:去设置,和上面的模型项区分开 */
+.menu-item.menu-item-link { color: var(--accent); border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 4px; }

@@ -105,6 +105,8 @@ export function App() {
   const [wizardOpen, setWizardOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsPane, setSettingsPane] = useState('appearance')
+  // 从输入框「管理模型…」进来时,设置 → 编码代理要滚到哪一家
+  const [focusProvider, setFocusProvider] = useState<string | null>(null)
   const [unlockOpen, setUnlockOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   // Archive / remove-from-list ask for confirmation before firing (they used to run on a single click).
@@ -840,6 +842,7 @@ export function App() {
                 onOpenTargetChange={setOpenTarget}
                 runningSessionIds={runningSessionIds}
                 onOpenComputerSettings={() => { setSettingsPane('computerUse'); setSettingsOpen(true) }}
+                onManageModels={(agentId) => { setFocusProvider(agentId); setSettingsPane('providers'); setSettingsOpen(true) }}
               />}
         </div>
       </div>
@@ -980,7 +983,7 @@ export function App() {
           case 'project': return <ProjectPane projects={projects} onAdd={addProject} onDelete={deleteProject} onEditBranch={updateProjectBranch} onEditAlias={updateProjectAlias} />
           case 'hosts': return settings ? <HostsPane hostChip={settings.appearance.hostChip} onHostChipChange={(v) => update({ appearance: { hostChip: v } })} /> : null
           case 'phone': return <PhonePane />
-          case 'providers': return <AgentsPane onChanged={redetect} />
+          case 'providers': return <AgentsPane onChanged={redetect} focusProvider={focusProvider} onFocused={() => setFocusProvider(null)} />
           case 'agents': return <ProxyPane agentProxy={settings?.agentProxy ?? ''} appProxy={settings?.appProxy ?? ''} onChange={(p) => update(p)} />
           case 'workflow': return <WorkflowPane workflows={workflows} providers={providers} customStages={customStages} onCreate={addWorkflow} onDelete={deleteWorkflow} onUpdateWorkflow={updateWorkflow} onUpdateStagePrompts={updateStagePrompts} onUpdateStages={updateStages} onUpsertCustomStage={upsertCustomStage} />
           case 'customStages': return <CustomStagesPane customStages={customStages} workflows={workflows} providers={providers} onUpsert={upsertCustomStage} onDelete={deleteCustomStage} />

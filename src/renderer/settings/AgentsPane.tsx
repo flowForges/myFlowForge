@@ -71,7 +71,18 @@ function EnableToggle({ id, disabled, onToggle }: { id: string; disabled: boolea
   )
 }
 
-export function AgentsPane({ onChanged }: { onChanged?: () => void }) {
+export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?: () => void; focusProvider?: string | null; onFocused?: () => void }) {
+  // 从输入框「管理模型…」进来:滚到那一家并闪一下
+  const [flashId, setFlashId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!focusProvider) return
+    const t = setTimeout(() => {
+      document.querySelector(`[data-agent-row="${CSS.escape(focusProvider)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      setFlashId(focusProvider); onFocused?.()
+      setTimeout(() => setFlashId(null), 1600)
+    }, 60)
+    return () => clearTimeout(t)
+  }, [focusProvider])
   const { settings, update } = useSettings()
   // CLI 装在**那台机器**上,连着远程时要浏览的是它的文件系统。
   const { pick: pickPath } = usePathPicker()
@@ -315,7 +326,7 @@ export function AgentsPane({ onChanged }: { onChanged?: () => void }) {
       {mcpOpen && <McpPanel onClose={() => setMcpOpen(false)} />}
 
       {BUILTINS.map(b => (
-        <div className="agent-row" key={b.id}>
+        <div className={`agent-row${flashId === b.id ? ' flash' : ''}`} key={b.id} data-agent-row={b.id}>
           <div className="agent-row-h">
             <div className="agent-row-title">
               {badge(b.id)}

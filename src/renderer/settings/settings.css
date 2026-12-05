@@ -934,3 +934,7 @@
 .sbs-card.tree .m-mark { width: 10px; height: 8px; border-radius: 2px; border: 1.3px solid var(--muted); }
 .sbs-card.tree .m-ico { display: block; width: 6px; height: 6px; border-radius: 50%; border: 1.2px solid var(--faint); }
 .sbs-card.tree .sbs-sub { padding-left: 13px; }
+
+/* 从输入框「管理模型…」跳进来:那一家闪一下 */
+.agent-row.flash { animation: agentFlash 1.6s ease-out; border-radius: 10px; }
+@keyframes agentFlash { 0%, 30% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }

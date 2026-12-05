@@ -123,6 +123,16 @@ describe('Composer', () => {
     expect(screen.getByText('自定义模型…')).toBeInTheDocument()
   })
 
+  it('「管理模型…」opens settings for the selected agent (only when wired)', () => {
+    const onManageModels = vi.fn()
+    const { container, rerender } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} />)
+    fireEvent.click(container.querySelector('[data-menu="verMenu"]') as HTMLElement)
+    expect(screen.queryByText('管理模型…')).toBeNull()
+    rerender(<Composer providers={providers} disabled={false} onSend={vi.fn()} onManageModels={onManageModels} />)
+    fireEvent.click(screen.getByText('管理模型…'))
+    expect(onManageModels).toHaveBeenCalledWith(providers[0].id)
+  })
+
   it('clicking 「自定义模型…」reveals a text input for model id', () => {
     const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} />)
     fireEvent.click(container.querySelector('[data-menu="verMenu"]') as HTMLElement)
