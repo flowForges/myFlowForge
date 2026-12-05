@@ -12,4 +12,11 @@ describe('ModelSchema 保留 codex 快速档字段', () => {
     expect(pc.modelsCache[0]).toEqual({ id: 'gpt-6-astra', label: 'GPT-6 Astra', fastTier: true, fastTierDescription: '2x speed, increased usage' })
     expect(pc.modelsCache[1].fastTier).toBe(false)
   })
+  it('modelsCache 读回来 efforts(推理强度档位)还在', () => {
+    const pc = ProviderConfigSchema.parse({
+      id: 'codex',
+      modelsCache: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2-Sol', efforts: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] }],
+    })
+    expect(pc.modelsCache[0].efforts).toEqual(['low', 'medium', 'high', 'xhigh', 'max', 'ultra'])
+  })
 })
