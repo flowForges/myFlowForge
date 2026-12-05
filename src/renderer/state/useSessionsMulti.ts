@@ -33,9 +33,11 @@ export function useSessionsMulti(paths: string[], hostKey = 'local'): Record<str
     for (const p of paths) {
       if (!p || loaded.current.has(p) || !api.current.sessionList) continue
       loaded.current.add(p)
+      // ★读不了的工作区(iCloud 目录没权限、主机断了…)不能让它卡死:标回「没拉过」,下次再需要时重试;
+      //  这一回只是它的会话不出现,别的工作区照常。
       void api.current.sessionList(p).then((f: SessionsFile) => {
         if (live) setMap(prev => ({ ...prev, [p]: f.sessions }))
-      })
+      }, () => { loaded.current.delete(p) })
     }
     return () => { live = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -64,3 +64,17 @@ it('同一台主机内重复渲染不会重复拉(原来的懒加载还在)', as
   rerender({ paths: ['/w1'] })
   expect(list).toHaveBeenCalledTimes(1)
 })
+
+it('a workspace that fails to load does not break the others and is retried later', async () => {
+  const list = vi.fn(async (p: string) => {
+    if (p === '/bad' && list.mock.calls.filter(c => c[0] === '/bad').length === 1) throw new Error('EPERM')
+    return { sessions: [{ id: p + '-s1', title: 'a', mode: 'chat', createdAt: 0 }], activeSessionId: p + '-s1' }
+  })
+  ;(window as any).forge.sessionList = list
+  const { result, rerender } = renderHook(({ paths }) => useSessionsMulti(paths), { initialProps: { paths: ['/bad', '/ok'] } })
+  await waitFor(() => expect(result.current['/ok']?.[0]?.id).toBe('/ok-s1'))
+  expect(result.current['/bad']).toBeUndefined()
+  // the next time the set of paths changes, the failed one is asked for again
+  rerender({ paths: ['/bad', '/ok', '/new'] })
+  await waitFor(() => expect(result.current['/bad']?.[0]?.id).toBe('/bad-s1'))
+})
