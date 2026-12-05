@@ -7,6 +7,8 @@ export interface Model {
   id: string; label: string; description?: string
   /** codex:这个模型支持快速档(service tier "priority")。只有 codex 的 models_cache 会给。 */
   fastTier?: boolean
+  /** 这个模型支持的推理强度(codex 从 models_cache 的 supported_reasoning_levels 读;其余家不填) */
+  efforts?: string[]
   /** codex 自己对快速档的描述(如 "1.5x speed, increased usage"),只用作 chip 的 title。 */
   fastTierDescription?: string
 }
@@ -68,6 +70,8 @@ export interface AgentTask {
   // Permission shield inherited from the initiating chat session (dual-path design). Absent →
   // provider default (treated as 'auto' = workspace-write/acceptEdits, the historical run behavior).
   permissionMode?: import('@shared/permissions').PermissionMode
+  /** 推理强度(见 shared/effort.ts);缺省 = 不传,跟 CLI 的默认走 */
+  effort?: import('@shared/effort').Effort
 }
 export interface AgentCallbacks {
   onLog(line: LogLine): void
@@ -125,6 +129,8 @@ export interface ChatTask {
   origin?: import('@shared/types').ChatSendPayload['origin']
   /** 这一轮用快速档(codex service tier "priority")。缺省/false = 不覆盖,跟用户自己的 codex 配置走。 */
   fast?: boolean
+  /** 推理强度(会话级设置,见 shared/effort.ts)。缺省 = 不传,跟 CLI 的默认 / 用户配置走 */
+  effort?: import('@shared/effort').Effort
   /**
    * ACP 那几家(acp/acpProvider.ts)讲不了 ACP、要回落到 run() 之前问一次:run() 那条路没有逐操作的门
    * (gemini `--approval-mode yolo` / copilot `--allow-all-tools`),等于以「完全访问」跑。返回 false = 不跑。

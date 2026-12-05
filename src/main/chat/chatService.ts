@@ -585,7 +585,7 @@ export function sendTurn(payload: ChatSendPayload, deps: SendTurnDeps): Promise<
         flushPaced = paced.flushPaced
         // ★provider 同步抛错(起不来)时没有任何收尾路径会跑 —— 自己把「你的选择」入口关掉再抛。
         let session: AgentSession
-        try { session = deps.adopt ? deps.adopt(paced) : provider.chat!({ id: aid, prompt: promptText, model: payload.model, cwd: ws, sessionId, attachments: payload.attachments, permissionMode: payload.permissionMode, browserUse: payload.browserUse, fast: payload.fast, origin: payload.origin, beforeFallback: deps.beforeFallback, background: deps.background }, paced, env) }
+        try { session = deps.adopt ? deps.adopt(paced) : provider.chat!({ id: aid, prompt: promptText, model: payload.model, cwd: ws, sessionId, attachments: payload.attachments, permissionMode: payload.permissionMode, browserUse: payload.browserUse, fast: payload.fast, effort: payload.effort, origin: payload.origin, beforeFallback: deps.beforeFallback, background: deps.background }, paced, env) }
         catch (err) { closeAnswers(); throw err }
         deps.onSessionStart?.(wrapSession(session))
       })
@@ -596,7 +596,8 @@ export function sendTurn(payload: ChatSendPayload, deps: SendTurnDeps): Promise<
       try { session = provider.run(
         // ★只读要带到 run()(pi / trae / kimi 等的只读参数就挂在它上面);其余档照旧不传,保持各 CLI 原来的缺省行为。
         { stageKey: 'chat', agentId: aid, name: 'chat', prompt: promptText, cwd: ws, model: payload.model,
-          ...(payload.permissionMode === 'readonly' ? { permissionMode: 'readonly' as const } : {}) },
+          ...(payload.permissionMode === 'readonly' ? { permissionMode: 'readonly' as const } : {}),
+          ...(payload.effort ? { effort: payload.effort } : {}) },
         {
           onLog: (l) => { if (l.level === 'ok' || (l.level === 'accent' && (l.kind === 'output' || l.kind == null))) { dbgDelta('run', l.text); text += (text ? '\n' : '') + l.text; publishLive(); emit({ workspacePath: ws, sessionId: sid, type: 'assistant-delta', id: aid, text: l.text }) } },
           onState: () => {},

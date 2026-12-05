@@ -153,6 +153,7 @@ export const CH = {
   sessionSetBrowserUse: 'session:set-browser-use',
   // codex 快速档:同上,会话级设置(见 setSessionFast)。
   sessionSetFast: 'session:set-fast',
+  sessionSetEffort: 'session:set-effort',
   // AI 共商:多个(CLI+模型)席位围绕一个议题讨论。只能由用户在 UI 上显式发起。
   councilStart: 'council:start',
   councilPause: 'council:pause',

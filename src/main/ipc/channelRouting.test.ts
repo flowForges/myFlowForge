@@ -66,7 +66,8 @@ describe('频道分类', () => {
     // 183 → 184:session-import:continue(「在 myFlowForge 继续」接管官方会话)。读的是主机上的外部记录、建的是主机上的会话 ⇒ host。
     // 184 → 186:session:handoff-targets / session:handoff(「在 <App> 中继续」)。读主机上的绑定、在主机上开官方 App ⇒ host;handler 只认本机窗口。
     // 186 → 187:term:busy(那个终端前台在不在跑程序)。pty 在主机上 ⇒ host。
-    expect(host.length).toBe(187)
+    // 187 → 188:session:set-effort(推理强度存在主机的会话文件里,和 session:set-fast 一样) ⇒ host。
+    expect(host.length).toBe(188)
     expect(client.length + host.length).toBe(keys.length)
   })
 

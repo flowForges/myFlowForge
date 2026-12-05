@@ -100,6 +100,8 @@ export interface ModelInfo {
   id: string; label: string; description?: string; contextWindow?: number
   /** codex:这个模型有快速档(service tier "priority")。见 main/agents/providers/codexModels.ts。 */
   fastTier?: boolean
+  /** 这个模型支持的推理强度(codex);其余家按 shared/effort.ts 的固定表 */
+  efforts?: string[]
   /** codex 自己对快速档的描述(如 "1.5x speed, increased usage")。 */
   fastTierDescription?: string
 }
@@ -391,6 +393,8 @@ export interface ChatSession {
   browserUse?: import('./browserUse').BrowserUseMode
   /** codex 快速档(service tier "priority")开关。缺省 = 关 = 不覆盖用户自己的 codex 配置。 */
   fast?: boolean
+  /** 推理强度(见 shared/effort.ts)。缺省 = 默认 = 不传参数 */
+  effort?: import('./effort').Effort
   // 对话式工作流(2026-07-30):本 session 若在某个工作流里,记下轻量 WorkflowSessionState(阶段/进度/
   // provider 配置/执行尾段 runId)。缺省=普通会话,不在工作流里。见 shared/workflowSession.ts。
   workflowSession?: import('./workflowSession').WorkflowSessionState
@@ -455,6 +459,8 @@ export interface ChatSendPayload {
   browserUse?: import('./browserUse').BrowserUseMode
   /** 这一轮用 codex 快速档(会话级设置,一路带到 ChatTask.fast)。 */
   fast?: boolean
+  /** 这一轮的推理强度(会话级设置,一路带到 ChatTask.effort)。 */
+  effort?: import('./effort').Effort
   /**
    * 这一轮从哪来。只有主进程在入口处盖章,缺省按非本机 —— 电脑操作只对 'local' 的轮次开放(默认拒绝)。
    */

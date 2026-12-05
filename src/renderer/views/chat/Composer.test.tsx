@@ -133,6 +133,30 @@ describe('Composer', () => {
     expect(onManageModels).toHaveBeenCalledWith(providers[0].id)
   })
 
+  it('推理强度: shown for claude, sent with the message, and on the model chip when not default', () => {
+    const onSend = vi.fn(), onEffortChange = vi.fn()
+    const claude = [{ id: 'claude', displayName: 'Claude Code', installed: true, models: [{ id: 'opus', label: 'Opus' }] }] as never
+    const { container, rerender } = render(<Composer providers={claude} disabled={false} onSend={onSend} effort="high" onEffortChange={onEffortChange} />)
+    expect(container.querySelector('#verLabel')?.textContent).toBe('Opus · 高')
+    fireEvent.click(container.querySelector('[data-menu="verMenu"]') as HTMLElement)
+    expect([...container.querySelectorAll('[data-effort]')].map(b => b.textContent)).toEqual(['默认', '低', '中', '高', '极高', '最高'])
+    fireEvent.click(container.querySelector('[data-effort="default"]') as HTMLElement)
+    expect(onEffortChange).toHaveBeenCalledWith(undefined)
+    fireEvent.change(screen.getByPlaceholderText(/给主代理下达任务/), { target: { value: 'hi' } })
+    fireEvent.click(screen.getByTitle(/发送/))
+    expect(onSend.mock.calls[0][0]).toMatchObject({ effort: 'high' })
+    rerender(<Composer providers={claude} disabled={false} onSend={onSend} onEffortChange={onEffortChange} />)
+    expect(container.querySelector('#verLabel')?.textContent).toBe('Opus')
+  })
+
+  it('推理强度: hidden for agents that do not support it', () => {
+    const kimi = [{ id: 'kimi', displayName: 'Kimi', installed: true, models: [{ id: 'k2', label: 'k2' }] }] as never
+    const { container } = render(<Composer providers={kimi} disabled={false} onSend={vi.fn()} effort="high" onEffortChange={vi.fn()} />)
+    fireEvent.click(container.querySelector('[data-menu="verMenu"]') as HTMLElement)
+    expect(container.querySelector('[data-effort]')).toBeNull()
+    expect(container.querySelector('#verLabel')?.textContent).toBe('k2')
+  })
+
   it('clicking 「自定义模型…」reveals a text input for model id', () => {
     const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} />)
     fireEvent.click(container.querySelector('[data-menu="verMenu"]') as HTMLElement)

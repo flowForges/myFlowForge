@@ -35,6 +35,7 @@ export function makePiProvider(spec: PiSpec): AgentProvider {
       //  依据 research.md §7(本机 pi 0.83.0 --help),未真机探针。
       if (task.permissionMode === 'readonly') args.push('--tools', 'read,grep,find,ls', '--no-extensions', '--no-approve')
       if (task.model && task.model !== 'default') args.push('--model', task.model)
+      if (task.effort) args.push('--thinking', task.effort)
       const child: ResultPromise = spawnAgent(bin, args, { cwd: task.cwd, env, reject: false })
       let buf = ''
       const processLine = (raw: string) => {

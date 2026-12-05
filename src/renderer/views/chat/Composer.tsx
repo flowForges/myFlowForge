@@ -4,6 +4,7 @@ import { getBuiltinProvider } from '@shared/providerCatalog'
 import { PERMISSION_MODES, DEFAULT_PERMISSION_MODE, permissionModeLabel, providerSupportsPermissions, providerEnforcesReadonly, type PermissionMode } from '@shared/permissions'
 import { BROWSER_USE_MODES, DEFAULT_BROWSER_USE, browserUseLabel, providerSupportsBrowserUse, browserPermissionConflict, type BrowserUseMode } from '@shared/browserUse'
 import { usePhysicalPress, type IsPhysical } from './cuPhysical'
+import { EFFORT_LABEL, effortLevels, effectiveEffort, type Effort } from '@shared/effort'
 import { COMPUTER_USE_MODES, COMPUTER_USE_CHIP, CU_HELPER_LABEL, CU_SET_MODE_ERR, computerUseConflict, providerSupportsComputerUse, type ComputerUseMode, type CuSetModeCode, type CuStatus } from '@shared/computerUse'
 import { isSlashQuery, mergeCommands, type MenuCommand } from './slashCommands'
 import type { ContextUsage } from '@shared/types'
@@ -134,7 +135,7 @@ interface Props {
   /** True once the running turn has produced assistant output. Stopping BEFORE any output restores the
       sent message to the box (edit/resend); stopping AFTER output does not (changes may be irreversible). */
   turnHasOutput?: boolean
-  onSend: (m: { agent: string; agentLabel: string; model: string; text: string; attachments: Attachment[]; permissionMode: PermissionMode; browserUse: BrowserUseMode; fast: boolean }) => void
+  onSend: (m: { agent: string; agentLabel: string; model: string; text: string; attachments: Attachment[]; permissionMode: PermissionMode; browserUse: BrowserUseMode; fast: boolean; effort?: Effort }) => void
   onPaste?: (f: { name: string; dataBase64: string }) => Promise<Attachment | null>
   // When set (with a fresh nonce), fills the textarea with a starter prompt (快捷指令 chips / workflow
   // trigger phrase / supplement quote).
@@ -168,6 +169,9 @@ interface Props {
   lockedReason?: string
   /** codex 快速档(会话级,由父组件落盘)。chip 只在 codex + 模型报了快速档 + 给了 onFastChange 时出现。 */
   fast?: boolean
+  /** 推理强度(会话级)。undefined = 默认 */
+  effort?: Effort
+  onEffortChange?: (e: Effort | undefined) => void
   onFastChange?: (on: boolean) => void
   /** AI 共商(本会话)。给了才出「AI 共商」按钮;进行中时输入框改成插话。 */
   council?: CouncilApi
@@ -175,7 +179,7 @@ interface Props {
   computerUse?: ComposerComputerUse
 }
 
-export function Composer({ providers, disabled, busy, readOnly, archived, running, onStop, turnHasOutput, onSend, onPaste, seedText, onSeedConsumed, selection, onSelectionChange, dynamicCommands, onPickWorkflow, onOpenMcp, onManageModels, draftKey, lockedReason, fast, onFastChange, council, computerUse }: Props) {
+export function Composer({ providers, disabled, busy, readOnly, archived, running, onStop, turnHasOutput, onSend, onPaste, seedText, onSeedConsumed, selection, onSelectionChange, dynamicCommands, onPickWorkflow, onOpenMcp, onManageModels, draftKey, lockedReason, fast, onFastChange, effort, onEffortChange, council, computerUse }: Props) {
   // Per-chat unsent draft, persisted in a module-level store keyed by draftKey. The parent remounts the
   // Composer per session (key={draftKey}), so draftKey is CONSTANT for this instance — no effect reacts
   // to it changing (that caused a re-render storm). We seed from the store on mount and write back on
@@ -319,6 +323,9 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   // 「完全访问」+「每次询问」这组合下 CLI 不升门,「每次询问」是假的——这里只报,不自动降档(见 shared/browserUse.ts)。
   const browserConflict = browserUseSupported ? browserPermissionConflict(browserUse, permissionMode) : null
   // codex 快速档:只在 codex 且所选模型在 models_cache 里报了 priority 档时出现;没有档位信息就不出。
+  // 推理强度:这个代理 / 模型支持哪些档;会话里存的档在当前模型下不可用就按默认处理(不传参数)
+  const effortOpts = onEffortChange ? effortLevels(agentId, model) : null
+  const effortNow = effortOpts ? effectiveEffort(agentId, model, effort) : undefined
   const fastAvailable = agentId === 'codex' && model?.fastTier === true && !!onFastChange
   const fastOn = fastAvailable && fast === true
   // ★★设计 §4.3 的原话是「Forge **拒绝**这个组合」——所以不只是提示,这一轮**发不出去**:
@@ -487,7 +494,7 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
     if (!agent) return
     // 被拒绝的浏览器档 + 权限档组合:回车这条路也必须拦(按钮禁用只挡鼠标那一半)。
     if (browserBlocked || cuBlocked) return
-    onSend({ agent: agent.id, agentLabel: agent.displayName, model: modelId, text: t, attachments, permissionMode, browserUse, fast: fastOn })
+    onSend({ agent: agent.id, agentLabel: agent.displayName, model: modelId, text: t, attachments, permissionMode, browserUse, fast: fastOn, effort: effortNow })
     lastSentRef.current = t
     resetBox()
   }
@@ -996,7 +1003,7 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
           {/* 模型版本选择 */}
           <div className={'menu' + (openMenu === 'ver' ? ' open' : '')} id="verMenu">
             <button className="cb-btn" data-menu="verMenu" onClick={() => { setCustomModelMode(false); setOpenMenu(openMenu === 'ver' ? null : 'ver') }}>
-              <span id="verLabel">{model?.label ?? modelId}</span>
+              <span id="verLabel">{model?.label ?? modelId}{effortNow && <span className="ver-effort"> · {EFFORT_LABEL[effortNow]}</span>}</span>
               {CHEV_DD}
             </button>
             <div className="menu-pop" id="verPop">
@@ -1032,6 +1039,18 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
                 >
                   自定义模型…
                 </button>
+              )}
+              {effortOpts && (
+                <div className="effort-sec">
+                  <div className="menu-label">推理强度</div>
+                  <div className="effort-seg" role="radiogroup" aria-label="推理强度">
+                    {([undefined, ...effortOpts] as (Effort | undefined)[]).map(e => (
+                      <button key={e ?? 'default'} type="button" role="radio" aria-checked={effortNow === e}
+                        className={effortNow === e ? 'on' : undefined} data-effort={e ?? 'default'}
+                        onClick={() => onEffortChange!(e)}>{e ? EFFORT_LABEL[e] : '默认'}</button>
+                    ))}
+                  </div>
+                </div>
               )}
               {onManageModels && (
                 <button className="menu-item menu-item-link" data-ver="__manage__" onClick={() => { setOpenMenu(null); onManageModels(agentId) }}>

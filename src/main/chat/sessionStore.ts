@@ -143,6 +143,14 @@ export function setSessionBrowserUse(wsPath: string, sessionId: string, mode: im
   return data
 }
 
+// 推理强度:和快速档并排的会话级设置。undefined = 回到默认(不传参数)。
+export function setSessionEffort(wsPath: string, sessionId: string, effort: import('@shared/effort').Effort | undefined): SessionsFile {
+  const data = readSessions(wsPath)
+  const s = data.sessions.find(x => x.id === sessionId)
+  if (s) { if (effort) s.effort = effort; else delete s.effort; write(wsPath, data) }
+  return data
+}
+
 // codex 快速档开关:和 setSessionBrowserUse 并排,同一类的会话级设置。false 也落盘(=用户明确关掉)。
 export function setSessionFast(wsPath: string, sessionId: string, fast: boolean): SessionsFile {
   const data = readSessions(wsPath)

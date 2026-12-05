@@ -211,6 +211,8 @@ function codexModelConfigArgs(model: string): string[] { return model && model !
 // ★关/缺省 → **什么都不传**,不是传 "default":不覆盖就是让 codex 跟用户自己的配置走。
 // ★exec 传输带 --ignore-user-config,所以那条路上「关」= codex 内置的默认档,不是 config.toml 里写的档。
 function codexServiceTierArgs(fast: boolean | undefined): string[] { return fast ? ['-c', `service_tier="${CODEX_FAST_TIER}"`] : [] }
+// 推理强度:`-c model_reasoning_effort="…"`(exec 和 app-server 前都认)。不选 = 不传,跟用户配置 / 模型默认走。
+function codexEffortArgs(effort: string | undefined): string[] { return effort ? ['-c', `model_reasoning_effort="${effort}"`] : [] }
 
 /** codex's system-side channel (`developer_instructions`, codex 0.154) for the computer-use directive; [] without one. */
 export function codexInstructionArgs(env: NodeJS.ProcessEnv): string[] {
@@ -441,7 +443,7 @@ export function makeCodexProvider(spec: CodexSpec): AgentProvider {
       const head = task.sessionId ? ['exec', 'resume', task.sessionId] : ['exec']
       // 会话上的快速开关是存量设置:换到一个没有快速档的模型(含 'default')后不再带它 —— 只在模型自己
       // 在 models_cache 里报了 priority 档时才传。两条传输(exec / app-server)共用这一份。
-      const tierArgs = codexServiceTierArgs(task.fast === true && modelHasFastTier(task.model))
+      const tierArgs = [...codexServiceTierArgs(task.fast === true && modelHasFastTier(task.model)), ...codexEffortArgs(task.effort)]
       // computer use goes as developer_instructions (codexInstructionArgs), not into the transcript every turn
       const directive = forgeChatDirective(env, { computerUse: false })
       const instrArgs = codexInstructionArgs(env)

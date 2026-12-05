@@ -37,7 +37,11 @@ export function readCodexModelsCache(deps: CodexModelsDeps = {}): Model[] {
         ? (o.service_tiers as unknown[]).find((t): t is Record<string, unknown> => !!t && typeof t === 'object' && (t as Record<string, unknown>).id === CODEX_FAST_TIER)
         : undefined
       const fastTierDescription = priority && typeof priority.description === 'string' && priority.description ? priority.description : undefined
-      out.push({ id, label, ...(description ? { description } : {}), fastTier: !!priority, ...(fastTierDescription ? { fastTierDescription } : {}) })
+      // 推理强度:每个模型自己列了支持哪些档(supported_reasoning_levels: [{ effort: 'low', … }, …])
+      const efforts = Array.isArray(o.supported_reasoning_levels)
+        ? (o.supported_reasoning_levels as unknown[]).map(l => (l && typeof l === 'object' ? (l as Record<string, unknown>).effort : undefined)).filter((e): e is string => typeof e === 'string')
+        : []
+      out.push({ id, label, ...(description ? { description } : {}), fastTier: !!priority, ...(fastTierDescription ? { fastTierDescription } : {}), ...(efforts.length ? { efforts } : {}) })
     }
     return out
   } catch {

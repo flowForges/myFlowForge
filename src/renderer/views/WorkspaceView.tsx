@@ -988,6 +988,11 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
     const sid = sessions.activeSessionId
     if (wsPath && sid) void window.forge.sessionSetFast?.({ workspacePath: wsPath, sessionId: sid, fast: on })
   }, [wsPath, sessions.activeSessionId])
+  // 推理强度:同样是会话级设置,直接落盘;undefined = 回到默认(不传参数)
+  const onEffortChange = useCallback((e: import('@shared/effort').Effort | undefined) => {
+    const sid = sessions.activeSessionId
+    if (wsPath && sid) void window.forge.sessionSetEffort?.({ workspacePath: wsPath, sessionId: sid, effort: e ?? null })
+  }, [wsPath, sessions.activeSessionId])
   // D1(图2修复):执行阶段把 run2 的 liveLanes 镜像到对话区(下方 WorkflowExecBlock)。
   const execLanes = useMemo(() => {
     const st = run2.state
@@ -1935,6 +1940,8 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
           onOpenMcp={() => setMcpOpen(true)}
           onManageModels={onManageModels}
           fast={activeSession?.fast === true}
+          effort={activeSession?.effort}
+          onEffortChange={onEffortChange}
           onFastChange={onFastChange}
           council={council}
           computerUse={{

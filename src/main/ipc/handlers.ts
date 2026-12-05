@@ -8,6 +8,7 @@ import { readSettings, writeSettings, readProjects, writeProjects, readWorkflows
 import { providerSupportsPermissions, providerEnforcesReadonly, providerUsesCommandShim, permissionAppliesMidRun, permissionModeLabel, stricterPermissionMode, DEFAULT_PERMISSION_MODE } from '@shared/permissions'
 import { acpKnownUnavailable, withAcpAvailability } from '../agents/acp/acpAvailability'
 import { isAcpUnavailable } from '../agents/acp/acpChat'
+import { isEffort } from '@shared/effort'
 import { browserPermissionConflict, providerSupportsBrowserUse, DEFAULT_BROWSER_USE, BROWSER_TOOL_PREFIX } from '@shared/browserUse'
 import { cuPreflight, cuBeginTurn, withoutCuEnv } from '../computerUse/chatTurn'
 import { mainEntryPath } from '../agents/mainEntry'
@@ -62,7 +63,7 @@ import { validateCouncilConfig, type CouncilConfig, type CouncilSeat } from '@sh
 import { modelVisibleHistory } from '../chat/contextRebuild'
 import { withLastMessageAt } from '../chat/sessionsView'
 import { mergeLive } from '../chat/liveTurns'
-import { readSessions, newSession, switchSession, closeSession, renameSession, setSessionMode, setSessionPermission, setSessionModel, setSessionBrowserUse, setSessionFast, continueFrom, getSession, setSessionWorkflow, autoNameIfDefault } from '../chat/sessionStore'
+import { readSessions, newSession, switchSession, closeSession, renameSession, setSessionMode, setSessionPermission, setSessionModel, setSessionBrowserUse, setSessionFast, setSessionEffort, continueFrom, getSession, setSessionWorkflow, autoNameIfDefault } from '../chat/sessionStore'
 import { buildLaunchPlan, buildLaunchProjects, hasRequirement, type LaunchStartConfig } from '../run/launch'
 import { buildWorkflowSession, tailLaunchConfig, stageDocRelPath, extractProjectBriefs } from '../run/workflowEnter'
 import { advanceWorkflow, type WorkflowSessionState } from '../../shared/workflowSession'
@@ -1578,6 +1579,11 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     broadcastSessions(a.workspacePath, file)
     return sessionsOut(a.workspacePath, file)
   })
+  on(CH.sessionSetEffort, (_e, a: { workspacePath: string; sessionId: string; effort: string | null }) => {
+    const file = setSessionEffort(a.workspacePath, a.sessionId, isEffort(a.effort) ? a.effort : undefined)
+    broadcastSessions(a.workspacePath, file)
+    return sessionsOut(a.workspacePath, file)
+  })
   on(CH.sessionSetModel, (_e, a: { workspacePath: string; sessionId: string; agentId: string; modelId: string }) => {
     const file = setSessionModel(a.workspacePath, a.sessionId, a.agentId, a.modelId)
     broadcastSessions(a.workspacePath, file)
@@ -1612,6 +1618,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
       browserUse: getSession(workspacePath, sessionId)?.browserUse,
       // 快速档同理是会话级的(codex.ts 会再按模型有没有快速档兜一层)。
       fast: getSession(workspacePath, sessionId)?.fast,
+      effort: getSession(workspacePath, sessionId)?.effort,
       origin: 'workflow',
     }, '工作流')
   }
@@ -1819,6 +1826,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
       ...(payload as ChatSendPayload),
       browserUse: getSession(payload.workspacePath, payload.sessionId)?.browserUse,
       fast: getSession(payload.workspacePath, payload.sessionId)?.fast,
+      effort: getSession(payload.workspacePath, payload.sessionId)?.effort,
       origin: 'bot',   // 覆盖桥带来的任何值:机器人发起的轮次永远拿不到电脑工具
     }, source),
     resolveChatGate: resolveChatGateById,

@@ -15,8 +15,8 @@ export interface CopilotSpec { bin?: string; defaultModels: Model[]; acp?: AcpPr
  * ★**不带** `--allow-all-tools` / `--allow-all` / `--yolo`:带了工具就不再经 session/request_permission 问,
  *  门形同虚设。run() 那条无头路才需要它(没人能回答 TUI 里的确认)。
  */
-export function copilotAcpArgs(model: string): string[] {
-  return ['--acp', ...(model && model !== 'default' ? ['--model', model] : [])]
+export function copilotAcpArgs(model: string, effort?: string): string[] {
+  return ['--acp', ...(model && model !== 'default' ? ['--model', model] : []), ...(effort ? ['--reasoning-effort', effort] : [])]
 }
 
 /** ★`COPILOT_ALLOW_ALL` 等价于 `--allow-all-tools`(见 `copilot --help`)—— 用户 shell 里设了它,ACP 这条路的门就被绕过了。 */
@@ -56,6 +56,7 @@ export function makeCopilotProvider(spec: CopilotSpec): AgentProvider {
       // falling back to it only when nothing was injected.
       const args = ['-p', prompt, ...(prov.extraArgs.length ? prov.extraArgs : ['--allow-all-tools'])]
       if (task.model && task.model !== 'default') args.push('--model', task.model)
+      if (task.effort) args.push('--reasoning-effort', task.effort)
       const child: ResultPromise = spawnAgent(bin, args, { cwd: task.cwd, env, reject: false })
       let buf = ''
       const processLine = (raw: string) => {
@@ -87,6 +88,6 @@ export function makeCopilotProvider(spec: CopilotSpec): AgentProvider {
     }
   }
   // 聊天走 ACP;forge MCP 由 session/new 带过去,这条路不拼 --additional-mcp-config。
-  provider.chat = acpProviderChat({ bin, args: (t) => copilotAcpArgs(t.model), env: copilotAcpEnv, run: (t, c, e) => provider.run(t, c, e), acp: spec.acp })
+  provider.chat = acpProviderChat({ bin, args: (t) => copilotAcpArgs(t.model, t.effort), env: copilotAcpEnv, run: (t, c, e) => provider.run(t, c, e), acp: spec.acp })
   return provider
 }

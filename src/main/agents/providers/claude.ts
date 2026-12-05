@@ -128,6 +128,8 @@ export function buildClaudeArgs(task: AgentTask, env: NodeJS.ProcessEnv): string
     //  `--no-chrome`,等 run() 真的接上这个功能那天再改成按 task 的档位决定。
     '--no-chrome',
     '--model', cliModel(task.model),
+    // 推理强度:进了 argv 就进了 spawn 签名,换档会像换模型一样在下一轮重启常驻进程
+    ...(task.effort ? ['--effort', task.effort] : []),
     ...forgeMcpArgs(env),
   ]
 }
@@ -153,6 +155,7 @@ export function buildClaudeChatArgs(task: ChatTask, env: NodeJS.ProcessEnv, chat
     ...chromeArgs,
     ...systemArgs,
     '--model', cliModel(task.model),
+    ...(task.effort ? ['--effort', task.effort] : []),
     ...forgeMcpArgs(env),
   ]
 }

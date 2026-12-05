@@ -123,6 +123,7 @@ const api = {
   sessionSetBrowserUse: (a: { workspacePath: string; sessionId: string; mode: import('@shared/browserUse').BrowserUseMode }) => ipcRenderer.invoke(CH.sessionSetBrowserUse, a),
   // codex 快速档:同上(见 sessionStore.ts 的 setSessionFast)。
   sessionSetFast: (a: { workspacePath: string; sessionId: string; fast: boolean }) => ipcRenderer.invoke(CH.sessionSetFast, a),
+  sessionSetEffort: (a: { workspacePath: string; sessionId: string; effort: import('@shared/effort').Effort | null }) => ipcRenderer.invoke(CH.sessionSetEffort, a),
   chatSwitchSummary: (a: { workspacePath: string; sessionId: string; toAgent: string; model: string }) => ipcRenderer.invoke(CH.chatSwitchSummary, a),
   chatSummarizeRequirement: (a: { workspacePath: string; sessionId: string; agent: string; model: string }): Promise<string> => ipcRenderer.invoke(CH.chatSummarizeRequirement, a),
   // P1-5: persist a confirmed launch-gate's frozen record onto the session (see WorkspaceView's

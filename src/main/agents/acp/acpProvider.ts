@@ -72,7 +72,8 @@ export function runAsChat(run: AcpProviderChatSpec['run'], task: ChatTask, cb: C
   const session = run(
     // ★权限档要带过去:kimi 只读聊天 / 没有 chat() 的共商席位都走这里,丢了档就成了不受限的 run()。
     { stageKey: 'chat', agentId: task.id, name: 'chat', prompt: task.prompt, cwd: task.cwd, model: task.model,
-      ...(task.permissionMode ? { permissionMode: task.permissionMode } : {}) },
+      ...(task.permissionMode ? { permissionMode: task.permissionMode } : {}),
+      ...(task.effort ? { effort: task.effort } : {}) },
     {
       onLog: (l) => {
         if (!(l.level === 'ok' || (l.level === 'accent' && (l.kind === 'output' || l.kind == null)))) return
