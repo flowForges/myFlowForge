@@ -23,7 +23,9 @@ describe('浏览器开关的入口', () => {
         onSelectionChange={() => {}}
       />,
     )
-    expect(screen.getByTitle(/浏览器操作/)).toBeTruthy()
+    // 关着时不占工具栏,入口在「+」菜单里
+    fireEvent.click(document.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+    expect(document.querySelector('[data-tool="browser"]')).toBeTruthy()
   })
 
   it('不支持的 provider(codex)上不显示 —— 显示一个点了没用的开关比没有更糟', () => {
@@ -35,6 +37,8 @@ describe('浏览器开关的入口', () => {
       />,
     )
     expect(screen.queryByTitle(/浏览器操作/)).toBeNull()
+    fireEvent.click(document.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+    expect(document.querySelector('[data-tool="browser"]')).toBeNull()
   })
 
   it('「完全访问」+「每次询问」要当场给出冲突提示,说清后果和怎么办', () => {
@@ -135,7 +139,8 @@ describe('浏览器开关的入口', () => {
         onSelectionChange={onSelectionChange}
       />,
     )
-    fireEvent.click(container.querySelector('[data-menu="browserMenu"]') as HTMLElement)
+    fireEvent.click(container.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+    fireEvent.click(container.querySelector('[data-tool="browser"]') as HTMLElement)
     fireEvent.click(container.querySelector('[data-browser="ask"]') as HTMLElement)
     expect(onSelectionChange).toHaveBeenCalledWith(expect.objectContaining({ browserUse: 'ask' }))
   })

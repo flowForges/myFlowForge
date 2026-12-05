@@ -31,7 +31,13 @@ function renderComposer(council: CouncilApi, onSend = vi.fn(), busy = false, loc
   return { ...r, onSend, ta: r.container.querySelector('textarea')! }
 }
 const panel = () => document.querySelector('.council-setup:not([hidden])')
-const toggle = () => screen.getByRole('button', { name: 'AI 共商' })
+/** 打开 / 关闭共商:面板开着或在讨论时 chip 留在工具栏;否则从「+」菜单里点 */
+const toggle = (): HTMLElement => {
+  const chip = screen.queryByRole('button', { name: 'AI 共商' })
+  if (chip) return chip
+  if (!document.querySelector('#toolsMenu.open')) fireEvent.click(document.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+  return document.querySelector('[data-tool="council"]') as HTMLElement
+}
 
 function addSeat(provider: string, model: string) {
   fireEvent.click(screen.getByRole('button', { name: '添加讨论方' }))
@@ -43,6 +49,8 @@ describe('Composer · AI 共商', () => {
   it('no council prop → no button', () => {
     render(<Composer providers={providers} disabled={false} onSend={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'AI 共商' })).toBeNull()
+    fireEvent.click(document.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+    expect(document.querySelector('[data-tool="council"]')).toBeNull()
   })
 
   it('panel is absent until the button is clicked; clicking again closes it', () => {

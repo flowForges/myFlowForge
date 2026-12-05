@@ -23,6 +23,12 @@ const CHEV_DD = (
 const CHECK = (
   <svg className="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
 )
+const PLUS_TOOLS = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" /></svg>
+)
+const PEOPLE_IC = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.5" /><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4" /></svg>
+)
 const PAPERCLIP = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
 )
@@ -268,7 +274,7 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   const setModelId = (id: string) => { if (controlled) onSelectionChange?.({ agentId, modelId: id, permissionMode, browserUse }); else setLocalModelId(id) }
   const setPermissionMode = (m: PermissionMode) => { if (controlled) onSelectionChange?.({ agentId, modelId, permissionMode: m, browserUse }); else setLocalPerm(m) }
   const setBrowserUse = (m: BrowserUseMode) => { if (controlled) onSelectionChange?.({ agentId, modelId, permissionMode, browserUse: m }); else setLocalBrowserUse(m) }
-  const [openMenu, setOpenMenu] = useState<'agent' | 'ver' | 'perm' | 'browser' | 'computer' | null>(null)
+  const [openMenu, setOpenMenu] = useState<'agent' | 'ver' | 'perm' | 'browser' | 'computer' | 'tools' | null>(null)
   // Slash-command menu: shown while typing a "/token" (before any space). slashSel = highlighted row;
   // slashDismissed lets Esc close it until the query changes.
   const [slashSel, setSlashSel] = useState(0)
@@ -843,6 +849,124 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
           <div className="composer-queue-hint">当前回合仍在进行 · 这条会排队,结束后自动发送</div>
         )}
         <div className="composer-bar">
+          {/* 「+」:附件、电脑操作、浏览器、AI 共商都收在这里。开着的工具以 chip 留在「+」右边(下面各自的条件),
+              关着就不占工具栏 —— 平时只剩代理 / 模型 / 权限三个。各工具自己的菜单和检查逻辑原样复用。 */}
+          <div className={'menu' + (openMenu === 'tools' ? ' open' : '')} id="toolsMenu">
+            <button className="cb-btn cb-tools" data-menu="toolsMenu" title="添加文件和工具" aria-label="添加文件和工具"
+              onClick={() => setOpenMenu(openMenu === 'tools' ? null : 'tools')}>{PLUS_TOOLS}</button>
+            <div className="menu-pop tools-pop">
+              <button className="menu-item tools-item" data-tool="attach" onClick={() => { setOpenMenu(null); pickFiles() }}>
+                <span className="ti-ic">{PAPERCLIP}</span><span className="ti-t">添加图片或文件</span>
+              </button>
+              {(cuShown || browserUseSupported) && <div className="tools-sep" />}
+              {cuShown && (
+                <button className="menu-item tools-item" data-tool="computer" disabled={cuDisabled}
+                  onClick={() => { setOpenMenu(null); void onCuChip() }}>
+                  <span className="ti-ic">{COMPUTER_IC}</span><span className="ti-t">电脑操作</span>
+                  <span className={'ti-st' + (computerUse!.mode !== 'off' ? ' on' : '')}>{cuLabel.replace(/^电脑 · /, '')}</span>
+                </button>
+              )}
+              {browserUseSupported && (
+                <button className="menu-item tools-item" data-tool="browser" onClick={() => setOpenMenu('browser')}>
+                  <span className="ti-ic">{BROWSER_IC}</span><span className="ti-t">浏览器</span>
+                  <span className={'ti-st' + (browserUse !== 'off' ? ' on' : '')}>{browserUseLabel(browserUse)}</span>
+                </button>
+              )}
+              {council && !readOnly && !archived && (
+                <>
+                  <div className="tools-sep" />
+                  <button className="menu-item tools-item" data-tool="council" disabled={councilLive}
+                    onClick={() => { setOpenMenu(null); setCouncilMounted(true); setCouncilOpen(o => !o) }}>
+                    <span className="ti-ic">{PEOPLE_IC}</span><span className="ti-t">AI 共商</span>
+                    <span className={'ti-st' + (councilOpen ? ' on' : '')}>{councilOpen ? '已打开' : '多个模型讨论'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          {/* 浏览器开关 — agent 能不能操作用户已登录的那个 Chrome(照权限 chip 的结构来,只在支持的
+              provider 上渲染:显示一个点了没用的开关比没有更糟,见 shared/browserUse.ts 的 BROWSER_USE_PROVIDERS)。 */}
+          {browserUseSupported && (browserUse !== 'off' || openMenu === 'browser' || !!browserConflict) && (
+            <div className={'menu' + (openMenu === 'browser' ? ' open' : '')} id="browserMenu">
+              <button
+                className={'cb-btn cb-browser browser-' + browserUse}
+                data-menu="browserMenu"
+                title={`浏览器操作:${browserUseLabel(browserUse)} · 操作的是你已登录的浏览器,请谨慎开启`}
+                onClick={() => setOpenMenu(openMenu === 'browser' ? null : 'browser')}
+              >
+                {BROWSER_IC}
+                <span>{browserUseLabel(browserUse)}</span>
+                {CHEV_DD}
+              </button>
+              <div className="menu-pop browser-pop">
+                <div className="menu-label">浏览器操作</div>
+                {BROWSER_USE_MODES.map(bm => (
+                  <button
+                    className={'menu-item' + (bm.id === browserUse ? ' on' : '')}
+                    data-browser={bm.id}
+                    key={bm.id}
+                    onClick={() => { setBrowserUse(bm.id); setOpenMenu(null) }}
+                  >
+                    <div className="pm-main">
+                      <div className="pm-t">{bm.label}</div>
+                      <div className="pm-d">{bm.desc}</div>
+                    </div>
+                    {CHECK}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {cuShown && (computerUse!.mode !== 'off' || openMenu === 'computer' || cuRestart || cuHelperBad || !!computerUse!.busyBy || !!cuConflict) && (
+            <div className={'menu' + (openMenu === 'computer' ? ' open' : '')} id="computerMenu">
+              <button
+                type="button"
+                className={'cb-btn cb-computer computer-' + computerUse!.mode}
+                data-menu="computerMenu"
+                disabled={cuDisabled}
+                onClick={() => { void onCuChip() }}
+              >
+                {COMPUTER_IC}
+                <span>{cuLabel}</span>
+                {CHEV_DD}
+              </button>
+              <div className="menu-pop computer-pop">
+                {COMPUTER_USE_MODES.map(cm => (
+                  <button
+                    type="button"
+                    className={'menu-item' + (cm.id === computerUse!.mode ? ' on' : '')}
+                    data-computer={cm.id}
+                    key={cm.id}
+                    tabIndex={cuWidens(cm.id) ? -1 : undefined}
+                    onMouseDown={cuPress.down(`cu-mode:${cm.id}`)}
+                    onClick={(e) => {
+                      if (!cuPress.check(`cu-mode:${cm.id}`, e) && cuWidens(cm.id)) return
+                      void pickCuMode(cm.id)
+                    }}
+                  >
+                    <div className="pm-main"><div className="pm-t">{cm.label}</div></div>
+                    {CHECK}
+                  </button>
+                ))}
+                {computerUse!.mode !== 'off' && (
+                  <button type="button" className="menu-item cu-stop-item" onClick={() => { computerUse!.stop(); setOpenMenu(null) }}>
+                    <div className="pm-main"><div className="pm-t">停止</div></div>
+                  </button>
+                )}
+                {cuErr && <div className="menu-label cu-err">{CU_SET_MODE_ERR[cuErr]}</div>}
+              </div>
+            </div>
+          )}
+          {council && !readOnly && !archived && (councilOpen || councilLive) && (
+            <button
+              className={'cb-btn cb-council' + (councilOpen ? ' on' : '')}
+              aria-pressed={councilOpen}
+              disabled={councilLive}
+              onClick={() => { setCouncilMounted(true); setCouncilOpen(o => !o) }}
+            >
+              <span>AI 共商</span>
+            </button>
+          )}
           {/* 模型选择 */}
           <div className={'menu' + (openMenu === 'agent' ? ' open' : '')} id="agentMenu">
             <button className="cb-btn" data-menu="agentMenu" onClick={() => setOpenMenu(openMenu === 'agent' ? null : 'agent')}>
@@ -946,79 +1070,6 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
               ))}
             </div>
           </div>
-          {/* 浏览器开关 — agent 能不能操作用户已登录的那个 Chrome(照权限 chip 的结构来,只在支持的
-              provider 上渲染:显示一个点了没用的开关比没有更糟,见 shared/browserUse.ts 的 BROWSER_USE_PROVIDERS)。 */}
-          {browserUseSupported && (
-            <div className={'menu' + (openMenu === 'browser' ? ' open' : '')} id="browserMenu">
-              <button
-                className={'cb-btn cb-browser browser-' + browserUse}
-                data-menu="browserMenu"
-                title={`浏览器操作:${browserUseLabel(browserUse)} · 操作的是你已登录的浏览器,请谨慎开启`}
-                onClick={() => setOpenMenu(openMenu === 'browser' ? null : 'browser')}
-              >
-                {BROWSER_IC}
-                <span>{browserUseLabel(browserUse)}</span>
-                {CHEV_DD}
-              </button>
-              <div className="menu-pop browser-pop">
-                <div className="menu-label">浏览器操作</div>
-                {BROWSER_USE_MODES.map(bm => (
-                  <button
-                    className={'menu-item' + (bm.id === browserUse ? ' on' : '')}
-                    data-browser={bm.id}
-                    key={bm.id}
-                    onClick={() => { setBrowserUse(bm.id); setOpenMenu(null) }}
-                  >
-                    <div className="pm-main">
-                      <div className="pm-t">{bm.label}</div>
-                      <div className="pm-d">{bm.desc}</div>
-                    </div>
-                    {CHECK}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {cuShown && (
-            <div className={'menu' + (openMenu === 'computer' ? ' open' : '')} id="computerMenu">
-              <button
-                type="button"
-                className={'cb-btn cb-computer computer-' + computerUse!.mode}
-                data-menu="computerMenu"
-                disabled={cuDisabled}
-                onClick={() => { void onCuChip() }}
-              >
-                {COMPUTER_IC}
-                <span>{cuLabel}</span>
-                {CHEV_DD}
-              </button>
-              <div className="menu-pop computer-pop">
-                {COMPUTER_USE_MODES.map(cm => (
-                  <button
-                    type="button"
-                    className={'menu-item' + (cm.id === computerUse!.mode ? ' on' : '')}
-                    data-computer={cm.id}
-                    key={cm.id}
-                    tabIndex={cuWidens(cm.id) ? -1 : undefined}
-                    onMouseDown={cuPress.down(`cu-mode:${cm.id}`)}
-                    onClick={(e) => {
-                      if (!cuPress.check(`cu-mode:${cm.id}`, e) && cuWidens(cm.id)) return
-                      void pickCuMode(cm.id)
-                    }}
-                  >
-                    <div className="pm-main"><div className="pm-t">{cm.label}</div></div>
-                    {CHECK}
-                  </button>
-                ))}
-                {computerUse!.mode !== 'off' && (
-                  <button type="button" className="menu-item cu-stop-item" onClick={() => { computerUse!.stop(); setOpenMenu(null) }}>
-                    <div className="pm-main"><div className="pm-t">停止</div></div>
-                  </button>
-                )}
-                {cuErr && <div className="menu-label cu-err">{CU_SET_MODE_ERR[cuErr]}</div>}
-              </div>
-            </div>
-          )}
           {fastAvailable && (
             <button
               className={'cb-btn cb-fast' + (fastOn ? ' on' : '')}
@@ -1031,19 +1082,6 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
           )}
           {/* P4.1(2026-07-30):删除「⚡自动/⚙手动」工作流自动启动开关 —— 提案门已废除,该开关失去意义,
               且与权限档的「自动(工作区)」撞名造成混淆。启动统一进对话式工作流(见 confirmLaunchGate)。 */}
-          {council && !readOnly && !archived && (
-            <button
-              className={'cb-btn cb-council' + (councilOpen ? ' on' : '')}
-              aria-pressed={councilOpen}
-              disabled={councilLive}
-              onClick={() => { setCouncilMounted(true); setCouncilOpen(o => !o) }}
-            >
-              <span>AI 共商</span>
-            </button>
-          )}
-          <button className="cb-btn" id="attachBtn" title="附加文件" onClick={pickFiles}>
-            {PAPERCLIP}
-          </button>
           <button className="cb-btn" title={expanded ? '收起输入框' : '放大输入框'} onClick={() => setExpanded(e => !e)}>
             {expanded ? COLLAPSE_ICON : EXPAND_ICON}
           </button>

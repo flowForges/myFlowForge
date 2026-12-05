@@ -1228,3 +1228,17 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 
 /* 模型下拉底部「管理模型…」:去设置,和上面的模型项区分开 */
 .menu-item.menu-item-link { color: var(--accent); border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 4px; }
+
+/* —— 「+」工具菜单:附件、电脑操作、浏览器、AI 共商。开着的工具以 chip 留在「+」右边 —— */
+.cb-btn.cb-tools { width: 30px; padding: 0; justify-content: center; border-radius: 50%; border-color: var(--border-2); color: var(--fg-2); }
+.cb-btn.cb-tools svg { width: 15px; height: 15px; }
+#toolsMenu.open .cb-tools { background: var(--surface-2); color: var(--fg); }
+.tools-pop { min-width: 248px; }
+.menu-item.tools-item { display: flex; align-items: center; gap: 10px; width: 100%; }
+.menu-item.tools-item:disabled { opacity: .45; cursor: default; }
+.tools-item .ti-ic { flex: 0 0 16px; width: 16px; height: 16px; display: inline-flex; color: var(--muted); }
+.tools-item .ti-ic svg { width: 16px; height: 16px; }
+.tools-item .ti-t { flex: 1 1 auto; text-align: left; }
+.tools-item .ti-st { flex: 0 0 auto; font-size: 11.5px; color: var(--faint); }
+.tools-item .ti-st.on { color: var(--accent); }
+.tools-sep { height: 1px; margin: 4px 6px; background: var(--border); }

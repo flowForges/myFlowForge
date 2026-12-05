@@ -18,7 +18,8 @@ function setup(atts: { name: string; path: string; size: number }[]) {
 }
 
 async function attach(container: HTMLElement) {
-  await act(async () => { fireEvent.click(container.querySelector('#attachBtn') as HTMLElement) })
+  fireEvent.click(container.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+  await act(async () => { fireEvent.click(container.querySelector('[data-tool="attach"]') as HTMLElement) })
 }
 
 beforeEach(() => { imageFile.mockClear() })
