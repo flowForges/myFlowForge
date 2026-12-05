@@ -241,25 +241,23 @@
   position: relative; overflow: hidden;
   flex: 0 0 auto; font-size: 10px; font-weight: 650;
   border-radius: 99px; padding: 1px 7px; white-space: nowrap;
-  animation: wsBadgeBreath 2.1s ease-in-out infinite;
+  box-shadow: 0 0 5px 0 color-mix(in oklab, currentColor 22%, transparent);
 }
 .ws-status-badge.run     { color: var(--run);  background: color-mix(in oklab, var(--run) 16%, transparent); }
 .ws-status-badge.confirm { color: var(--warn); background: color-mix(in oklab, var(--warn) 16%, transparent); }
 .ws-status-badge.input   { color: var(--accent); background: var(--accent-dim); }
-/* 「执行效果」= 徽章本身活起来:一道顺着徽章自身颜色(currentColor)扫过的高光(流光)+ 极轻的辉光呼吸。
+/* 「执行效果」= 徽章本身活起来:一道顺着徽章自身颜色(currentColor)扫过的高光(流光)+ 一圈静态辉光。
    动效跟徽章自带颜色走,所以 执行中/待确认/待输入 各自是绿/橙/蓝,无需分别写。纯视觉、零布局影响。 */
+/* ★循环动画只动 transform / opacity:改阴影、背景位置的动画每一帧都要渲染进程重绘、显卡重新合成,
+   屏幕上挂着一个就一直不停(开机时 Helper + 渲染进程吃掉大半个核)。由 cssAnimations.test.ts 守着。 */
 .ws-status-badge::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(100deg, transparent 32%, color-mix(in oklab, currentColor 30%, transparent) 50%, transparent 68%);
-  background-size: 220% 100%; background-repeat: no-repeat;
+  content: ""; position: absolute; pointer-events: none;
+  inset: 0 auto 0 0; width: 60%;
+  background: linear-gradient(100deg, transparent, color-mix(in oklab, currentColor 30%, transparent) 50%, transparent);
+  transform: translateX(-100%); will-change: transform;
   animation: wsBadgeSweep 2.1s linear infinite;
 }
-@keyframes wsBadgeSweep { 0% { background-position: 160% 0; } 100% { background-position: -160% 0; } }
-/* 固定辉光半径,只让亮度轻微起伏 —— 不再「一大一小」地长大缩小,只随流光呼吸明暗。 */
-@keyframes wsBadgeBreath {
-  0%, 100% { box-shadow: 0 0 5px 0 color-mix(in oklab, currentColor 12%, transparent); }
-  50%      { box-shadow: 0 0 5px 0 color-mix(in oklab, currentColor 34%, transparent); }
-}
+@keyframes wsBadgeSweep { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
 /* 本机导入工作区：名字旁的小图标（替代突兀的「导入」徽章） */
 .ws-imp-ico { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--faint); }
 .ws-imp-ico svg { width: 12px; height: 12px; }
@@ -856,3 +854,7 @@
 .hs-item.plain .nm { color: var(--fg-2); }
 .hs-sep { height: 1px; margin: 5px 7px; background: var(--border); }
 .hs-item .ico { width: 16px; flex: 0 0 auto; font-size: 13px; line-height: 1; text-align: center; }
+
+/* 运行中小圆点的扩散圈:圆点本身不动,外圈是 ::after 用 transform 放大 + 淡出(sessionTabs.css 等处用) */
+@keyframes ff-ring { from { transform: scale(1); opacity: .55; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes ff-fade { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }

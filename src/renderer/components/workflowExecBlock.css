@@ -19,12 +19,9 @@
 @keyframes wf-exec-spin { to { transform: rotate(360deg); } }
 .wf-exec-lane-dot.run {
   background: var(--accent);
-  animation: wf-exec-pulse 1.3s ease-in-out infinite;
 }
-@keyframes wf-exec-pulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in oklch, var(--accent) 45%, transparent); }
-  50%      { opacity: .55; box-shadow: 0 0 0 4px transparent; }
-}
+.wf-exec-lane-dot.run { position: relative; }
+.wf-exec-lane-dot.run::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); pointer-events: none; will-change: transform, opacity; animation: ff-ring 1.3s ease-out infinite; }
 .wf-exec-title { font-weight: 600; font-size: 13px; }
 .wf-exec-count { margin-left: auto; font-size: 12px; opacity: .65; }
 .wf-exec-lanes { display: flex; flex-direction: column; }

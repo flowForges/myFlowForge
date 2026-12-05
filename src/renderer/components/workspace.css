@@ -338,9 +338,8 @@
   opacity: 1;
   background: linear-gradient(var(--run) 0 42%, transparent 42% 100%);
   background-size: 100% 14px;
-  animation: concflow 1s linear infinite;
+  animation: ff-fade 1s ease-in-out infinite;
 }
-@keyframes concflow { to { background-position: 0 14px; } }
 /* 分叉连接线着色,并发时用强调色而非灰边 */
 .stage-agents.parallel > .agent-node::before { background: color-mix(in oklch, var(--run), transparent 50%); height: 2px; }
 .stage.run .stage-agents.parallel > .agent-node::before { background: var(--run); opacity: .85; }

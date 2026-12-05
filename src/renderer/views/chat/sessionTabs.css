@@ -16,8 +16,10 @@
 .sess-tab.on { background: var(--surface); color: var(--fg); border-color: var(--border-2); }
 .sess-tab .sd { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; background: var(--faint); }
 .sess-tab .sd.workflow { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
-.sess-tab .sd.run { background: var(--run); animation: sess-sd-pulse 1.5s ease-in-out infinite; }
-@keyframes sess-sd-pulse { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--run) 55%, transparent); } 50% { opacity: .5; box-shadow: 0 0 0 3px transparent; } }
+/* ★循环动画只动 transform / opacity(见 shell.css .ws-status-badge 上的说明) */
+.sess-tab .sd.run { background: var(--run); }
+.sess-tab .sd.run { position: relative; }
+.sess-tab .sd.run::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--run); pointer-events: none; will-change: transform, opacity; animation: ff-ring 1.5s ease-out infinite; }
 .sess-tab .st-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sess-tab .st-edit {
   width: 128px; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg);
@@ -94,12 +96,8 @@
 /* Running rows read as live at a glance: accent-tinted border + a pulsing provider dot. Without this a
    still-running agent was visually identical to a finished one (both fell back to the neutral pill). */
 .sid-card-run { border-color: color-mix(in oklab, var(--accent) 42%, var(--border)); }
-.sid-card-run .sid-provider { animation: sid-run-pulse 1.5s ease-in-out infinite; }
-@keyframes sid-run-pulse {
-  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent); }
-  70%  { box-shadow: 0 0 0 5px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
+.sid-card-run .sid-provider { position: relative; }
+.sid-card-run .sid-provider::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); pointer-events: none; will-change: transform, opacity; animation: ff-ring 1.5s ease-out infinite; }
 .sid-code { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .sid-code code { flex: 1; padding: 6px 9px; border-radius: 7px; background: var(--surface); font-size: 12px; overflow-wrap: anywhere; }
 .sid-copy { flex: 0 0 auto; padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; cursor: pointer; }
@@ -117,8 +115,9 @@
 
 /* #3: a session tab whose off-screen workflow is waiting on a permission gate — a warm pulsing dot so
    the user knows to switch to that tab (the gate no longer steals the tab in front). */
-.sess-attn { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 0 var(--warn); animation: sess-attn-pulse 1.6s ease-out infinite; }
-@keyframes sess-attn-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 55%, transparent); } 70% { box-shadow: 0 0 0 5px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.sess-attn { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+.sess-attn { position: relative; }
+.sess-attn::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--warn); pointer-events: none; will-change: transform, opacity; animation: ff-ring 1.6s ease-out infinite; }
 
 /* 「在 <App> 中继续」:右键会话标签的菜单(复用 .ws-menu-pop / .ws-menu-item)+ 交接后的短暂 chip。 */
 .sess-ho-pop:focus { outline: none; }

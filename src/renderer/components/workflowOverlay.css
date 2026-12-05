@@ -118,8 +118,8 @@
 /* The stage in flight: a live segment with a light stripe flowing left→right — reads instantly as
    "this step is executing now". */
 .wfo-prog .bar .seg { position: absolute; top: 0; height: 100%; border-radius: 99px; overflow: hidden; z-index: 2; background: color-mix(in oklch, var(--run) 26%, var(--surface-2)); }
-.wfo-prog .bar .seg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0%, color-mix(in oklch, var(--run) 90%, transparent) 50%, transparent 100%); background-size: 45% 100%; background-repeat: no-repeat; animation: wfo-seg-flow 1.15s linear infinite; }
-@keyframes wfo-seg-flow { 0% { background-position: -45% 0; } 100% { background-position: 145% 0; } }
+.wfo-prog .bar .seg::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(90deg, transparent 0%, color-mix(in oklch, var(--run) 90%, transparent) 50%, transparent 100%); will-change: transform; animation: wfo-seg-flow 1.15s linear infinite; }
+@keyframes wfo-seg-flow { from { transform: translateX(-100%); } to { transform: translateX(225%); } }
 /* Parked between stages (advanced but next not started / paused / at a gate): a blinking text-caret at
    the frontier says "we're right here, waiting to move on". */
 .wfo-prog .bar .pcursor { position: absolute; top: 50%; width: 2px; height: 12px; border-radius: 2px; transform: translate(-50%, -50%); z-index: 3; background: var(--accent); box-shadow: 0 0 6px color-mix(in oklch, var(--accent) 70%, transparent); animation: wfo-cursor-blink 1.05s step-end infinite; }
@@ -143,9 +143,8 @@
 .wfo-conn .ar { width: 0; height: 0; margin-top: -1px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--border-2); }
 .wfo-conn.done .ln { background: color-mix(in oklch, var(--ok) 55%, var(--border)); }
 .wfo-conn.done .ar { border-top-color: color-mix(in oklch, var(--ok) 55%, var(--border)); }
-.wfo-conn.run .ln { background: linear-gradient(var(--run), color-mix(in oklch, var(--run) 25%, var(--border))); animation: wfoFlow 1.1s linear infinite; background-size: 100% 200%; }
+.wfo-conn.run .ln { background: linear-gradient(var(--run), color-mix(in oklch, var(--run) 25%, var(--border))); animation: ff-fade 1.1s ease-in-out infinite; }
 .wfo-conn.run .ar { border-top-color: var(--run); }
-@keyframes wfoFlow { from { background-position: 0 -12px; } to { background-position: 0 12px; } }
 
 /* 流程节点(盒子) */
 .wfo-node { position: relative; align-self: stretch; }
@@ -262,7 +261,7 @@
 /* 并行分支:左侧汇入/分出的连接轨 */
 .wfo-glanes { position: relative; padding: 13px 13px 14px 32px; }
 .wfo-glanes::before { content: ""; position: absolute; left: 17px; top: -2px; bottom: 24px; width: 2px; background: var(--border-2); border-radius: 2px; }
-.wfo-glanes.run::before { background: linear-gradient(var(--run), color-mix(in oklch, var(--run) 25%, var(--border))); background-size: 100% 200%; animation: wfoFlow 1.1s linear infinite; }
+.wfo-glanes.run::before { background: linear-gradient(var(--run), color-mix(in oklch, var(--run) 25%, var(--border))); animation: ff-fade 1.1s ease-in-out infinite; }
 .wfo-glanes.done::before { background: color-mix(in oklch, var(--ok) 55%, var(--border)); }
 .wfo-lane { position: relative; margin-bottom: 9px; }
 .wfo-lane:last-child { margin-bottom: 0; }

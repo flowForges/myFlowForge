@@ -64,8 +64,9 @@ html:is([data-bg-scope="app"], [data-home-bg="on"]) .wl-row:hover { background: 
   background: color-mix(in oklab, var(--accent) 9%, transparent); color: var(--muted); font-weight: 500; }
 .home-clock .hc-time { color: var(--fg-2); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .home-clock .hc-sep { color: var(--faint); margin: 0 1px; }
-.home-clock .hc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: home-clock-pulse 1.6s ease-in-out infinite; }
-@keyframes home-clock-pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 45%, transparent); } 50% { opacity: .55; box-shadow: 0 0 0 4px transparent; } }
+.home-clock .hc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.home-clock .hc-dot { position: relative; }
+.home-clock .hc-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); pointer-events: none; will-change: transform, opacity; animation: ff-ring 1.6s ease-out infinite; }
 /* 标题:fg→accent 的渐变文字 + 缓慢流光(背景位移),压出层次又不喧宾夺主。浅深两色都保持可读。 */
 .home-h1 { font-size: 30px; font-weight: 730; letter-spacing: -.022em; margin-top: 8px;
   background: linear-gradient(100deg, var(--fg) 38%, color-mix(in oklab, var(--accent) 82%, var(--fg)) 62%, var(--fg) 88%);
@@ -73,7 +74,7 @@ html:is([data-bg-scope="app"], [data-home-bg="on"]) .wl-row:hover { background: 
   -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: home-hi-in .5s cubic-bezier(.2,.7,.2,1) .06s both, home-shine 7s ease-in-out 1.2s infinite; }
 @keyframes home-shine { 0%, 100% { background-position: 0% center; } 50% { background-position: 120% center; } }
-@media (prefers-reduced-motion: reduce) { .home-hi, .home-h1, .home-hi-wave, .home-clock .hc-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .home-hi, .home-h1, .home-hi-wave, .home-clock .hc-dot, .home-clock .hc-dot::after { animation: none; } }
 .home-actions { display: flex; gap: 10px; flex: 0 0 auto; }
 .home-cta {
   height: 38px; padding: 0 17px; border-radius: 10px; font-size: 13px; font-weight: 600;

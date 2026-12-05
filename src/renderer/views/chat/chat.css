@@ -281,11 +281,9 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .think-h .spin { width: 16px; height: 16px; flex: 0 0 auto; }
 .think-h .label { font-weight: 600; }
 .think.live .think-h .label {
-  background: linear-gradient(90deg, var(--muted) 32%, var(--fg) 50%, var(--muted) 68%);
-  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent; animation: think-shimmer 1.5s linear infinite;
+  /* 原来是文字上扫过的渐变(background-clip: text + background-position),每帧重绘;改成整行明暗呼吸 */
+  color: var(--fg-2); animation: ff-fade 1.5s ease-in-out infinite;
 }
-@keyframes think-shimmer { to { background-position: -220% 0; } }
 .think-h .t { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--faint); text-transform: none; letter-spacing: 0; }
 .think-h .chev { width: 12px; height: 12px; transition: transform .18s; color: var(--faint); flex: 0 0 auto; }
 .think.open .chev { transform: rotate(90deg); }
