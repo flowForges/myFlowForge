@@ -1,5 +1,7 @@
 import type { AgentProvider, Model } from './types'
 import { readAgentsConfig, writeAgentsConfig } from '../config/store'
+import { describeModelsFailure } from './modelsCli'
+import { getBuiltinProvider } from '@shared/providerCatalog'
 
 /**
  * Persist a user-supplied model list for a provider (overwrites modelsCache).
@@ -59,11 +61,13 @@ export async function refreshProviderModels(
   }
 
   let live: Model[] = []
+  let reason = ''
   try {
     live = await p.listModelsLive(env)
-  } catch {
-    // treat thrown errors the same as an empty result
+  } catch (e) {
+    // 原因要带回去:未登录 / 超时 / 找不到 CLI —— 以前一律只说「空结果」,用户不知道该做什么
     live = []
+    reason = describeModelsFailure(e, getBuiltinProvider(providerId)?.authCmd)
   }
 
   const cfg = readAgentsConfig()
@@ -86,6 +90,6 @@ export async function refreshProviderModels(
     // Keep existing cache, do NOT overwrite with empty
     const existing = cfg.providers.find(c => c.id === providerId)
     const oldCache = existing?.modelsCache ?? []
-    return { models: oldCache, error: '刷新失败(空结果)' }
+    return { models: oldCache, error: reason || '没有返回模型列表' }
   }
 }

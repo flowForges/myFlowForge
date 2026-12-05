@@ -193,18 +193,31 @@ describe('AgentsPane 刷新模型 button', () => {
     expect(await screen.findByText('刷新失败(空结果)')).toBeInTheDocument()
   })
 
-  it('triggers re-detect after successful refresh', async () => {
+  it('a successful refresh updates only that agent, without re-detecting every CLI', async () => {
     ;(window as any).forge.detectProviders = vi.fn(async () =>
       makeDetected([{ id: 'qoder', installed: true, liveModels: true }])
     )
+    ;(window as any).forge.refreshModels = vi.fn(async () => ({ models: [{ id: 'q-new', label: 'Q New' }] }))
+    const onChanged = vi.fn()
+    render(<AgentsPane onChanged={onChanged} />)
+    await screen.findByText('Qoder')
+    // mount: the cached probe + one background force re-probe
+    await waitFor(() => expect((window as any).forge.detectProviders).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByText('刷新模型'))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect((window as any).forge.detectProviders).toHaveBeenCalledTimes(2)
+    expect(screen.getByDisplayValue('q-new')).toBeInTheDocument()
+  })
+
+  it('a failed refresh shows the reason', async () => {
+    ;(window as any).forge.detectProviders = vi.fn(async () =>
+      makeDetected([{ id: 'qoder', installed: true, liveModels: true }])
+    )
+    ;(window as any).forge.refreshModels = vi.fn(async () => ({ models: [], error: '未登录,先在终端运行 qodercli login' }))
     render(<AgentsPane />)
     await screen.findByText('Qoder')
     fireEvent.click(screen.getByText('刷新模型'))
-    await waitFor(() =>
-      // detectProviders on mount fires twice — the cached probe (instant render) + one background
-      // force re-probe (self-heals a stale 有新版 pill after `npm i -g`) — then once more after refresh.
-      expect((window as any).forge.detectProviders).toHaveBeenCalledTimes(3)
-    )
+    expect(await screen.findByText('未登录,先在终端运行 qodercli login')).toBeInTheDocument()
   })
 
   it('only shows 刷新模型 for liveModels:true in mixed scenario', async () => {

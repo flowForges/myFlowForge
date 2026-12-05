@@ -35,6 +35,17 @@ export function invalidateDetectCache(): void {
   state = { promise: null, resolvedAt: 0 }
 }
 
+/**
+ * One provider's model list changed (「刷新模型」 / 手动编辑): update that entry in the cached result
+ * instead of dropping the whole cache. Dropping it made the next detect re-probe all ~14 CLIs, which is
+ * why refreshing one agent felt like a global refresh. No cached result → nothing to patch.
+ */
+export function patchDetectCache(providerId: string, patch: Partial<ProviderInfo>): void {
+  if (!state.promise || state.resolvedAt === 0) { invalidateDetectCache(); return }
+  const prev = state.promise
+  state = { ...state, promise: prev.then(list => list.map(p => (p.id === providerId ? { ...p, ...patch } : p))) }
+}
+
 export function cachedDetectProviders(
   registry: Record<string, AgentProvider>,
   env: NodeJS.ProcessEnv,

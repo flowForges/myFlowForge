@@ -51,24 +51,21 @@ describe('qoder listModelsLive()', () => {
     expect(models[1]).toMatchObject({ id: 'model-b', label: 'Fast model' })
   })
 
-  it('returns [] when stdout is an auth/login error message', async () => {
+  it('reports 未登录 (auth) when stdout is a login error', async () => {
     const stdout = 'Not logged in. Please run: qodercli login'
     const bin = fakeBin(stdout, 1)
     const provider = makeQoderProvider({ bin, defaultModels: [] })
-    const models = await provider.listModelsLive!(process.env)
-    expect(models).toEqual([])
+    await expect(provider.listModelsLive!(process.env)).rejects.toMatchObject({ kind: 'auth' })
   })
 
-  it('returns [] when execa rejects (bin not found)', async () => {
+  it('reports a missing CLI when the bin does not exist', async () => {
     const provider = makeQoderProvider({ bin: '/nonexistent/does-not-exist', defaultModels: [] })
-    const models = await provider.listModelsLive!(process.env)
-    expect(models).toEqual([])
+    await expect(provider.listModelsLive!(process.env)).rejects.toMatchObject({ kind: 'missing' })
   })
 
-  it('returns [] when stdout is empty', async () => {
+  it('reports an empty result when stdout is empty', async () => {
     const bin = fakeBin('', 0)
     const provider = makeQoderProvider({ bin, defaultModels: [] })
-    const models = await provider.listModelsLive!(process.env)
-    expect(models).toEqual([])
+    await expect(provider.listModelsLive!(process.env)).rejects.toMatchObject({ kind: 'empty' })
   })
 })

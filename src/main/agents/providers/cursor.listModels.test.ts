@@ -47,24 +47,21 @@ describe('cursor listModelsLive()', () => {
     expect(models[0]).toMatchObject({ id: 'm1', label: 'Model 1' })
   })
 
-  it('returns [] when stdout is an auth error', async () => {
+  it('reports 未登录 (auth) when stdout is a login error', async () => {
     const stdout = 'Authentication required. Please login first.'
     const bin = fakeBin(stdout, 1)
     const provider = makeCursorProvider({ bin, defaultModels: [] })
-    const models = await provider.listModelsLive!(process.env)
-    expect(models).toEqual([])
+    await expect(provider.listModelsLive!(process.env)).rejects.toMatchObject({ kind: 'auth' })
   })
 
-  it('returns [] when execa rejects (bin not found)', async () => {
+  it('reports a missing CLI when the bin does not exist', async () => {
     const provider = makeCursorProvider({ bin: '/nonexistent/cursor-agent', defaultModels: [] })
-    const models = await provider.listModelsLive!(process.env)
-    expect(models).toEqual([])
+    await expect(provider.listModelsLive!(process.env)).rejects.toMatchObject({ kind: 'missing' })
   })
 
-  it('returns [] when stdout is empty', async () => {
+  it('reports an empty result when stdout is empty', async () => {
     const bin = fakeBin('', 0)
     const provider = makeCursorProvider({ bin, defaultModels: [] })
-    const models = await provider.listModelsLive!(process.env)
-    expect(models).toEqual([])
+    await expect(provider.listModelsLive!(process.env)).rejects.toMatchObject({ kind: 'empty' })
   })
 })

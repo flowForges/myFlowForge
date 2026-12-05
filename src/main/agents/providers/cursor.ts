@@ -7,6 +7,7 @@ import { buildChatPrompt } from '../chatStream'
 import { parseModelsList } from '../parseModelsList'
 import { provisionForgeMcp } from '../forgeMcpProvision'
 import { forgeChatDirective } from '../forgeChatDirective'
+import { listModelsFromCli, ModelsUnavailableError } from '../modelsCli'
 
 function now() { return new Date().toISOString().slice(11, 19) }
 
@@ -27,14 +28,9 @@ export function makeCursorProvider(spec: CursorSpec): AgentProvider {
     async detect() { try { await execa(bin, ['--version']); return true } catch { return false } },
     async listModels() { return defaultModels },
     async listModelsLive(env: NodeJS.ProcessEnv): Promise<Model[]> {
-      try {
-        // `cursor-agent models` reports the account's available models with a reliable exit code;
-        // parseModelsList bails out on the auth-error string when not logged in.
-        const { stdout } = await execa(bin, ['models'], { env, reject: false })
-        return parseModelsList(stdout)
-      } catch {
-        return []
-      }
+      // `cursor-agent models` reports the account's available models; when not logged in it prints an
+      // auth error, which listModelsFromCli turns into a 「未登录」 reason for 「刷新模型」.
+      return listModelsFromCli(bin, ['models'], env, parseModelsList)
     },
     run(task: AgentTask, cb: AgentCallbacks, env): AgentSession {
       cb.onState('run')

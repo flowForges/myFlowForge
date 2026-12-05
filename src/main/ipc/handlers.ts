@@ -15,7 +15,7 @@ import { computerUseHandlers } from '../computerUse/ipc'
 import { userMessageOf } from '../chat/userMessage'
 import { expandTilde } from '../config/paths'
 import { buildWorkflow } from '../config/buildWorkflow'
-import { cachedDetectProviders, invalidateDetectCache } from '../agents/detectCache'
+import { cachedDetectProviders, invalidateDetectCache, patchDetectCache } from '../agents/detectCache'
 import { rebuildProviderRegistry } from '../agents/registry'
 import { refreshProviderModels, setProviderModels, setProviderTimezone } from '../agents/refreshModels'
 import { checkExitIp } from '../net/exitIp'
@@ -501,12 +501,14 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   })
   on(CH.agentsRefreshModels, async (_e, providerId: string) => {
     const r = await refreshProviderModels(providerId, providers, buildAgentEnv({ proxy: readSettings().agentProxy }))
-    invalidateDetectCache()   // models cache changed on disk — cached ProviderInfo[] is stale
+    // 只更新这一家:整份作废会让下一次检测把所有 CLI 重新跑一遍(「刷一家像全局刷新」的原因)
+    if (!r.error) patchDetectCache(providerId, { models: r.models })
     return r
   })
   on(CH.agentsSetModels, (_e, a: { id: string; models: { id: string; label: string; description?: string }[] }) => {
     const r = setProviderModels(a.id, a.models)
-    invalidateDetectCache()   // ditto: edited model list must show up on the next detect
+    // 改了列表:只更新这一家;清空(恢复默认)要回落到内置目录,那得真检测一次
+    if (r.length) patchDetectCache(a.id, { models: r }); else invalidateDetectCache()
     return r
   })
   on(CH.agentsSetTimezone, (_e, a: { id: string; timezone: string }) => {

@@ -104,7 +104,7 @@ describe('refreshProviderModels', () => {
     const result = await refreshProviderModels('qoder', { qoder: p }, {})
 
     expect(result.models).toEqual(oldCache)
-    expect(result.error).toBe('刷新失败(空结果)')
+    expect(result.error).toBe('没有返回模型列表')
     expect(mockedWrite).not.toHaveBeenCalled()
   })
 
@@ -119,8 +119,16 @@ describe('refreshProviderModels', () => {
     const result = await refreshProviderModels('cursor', { cursor: p }, {})
 
     expect(result.models).toEqual(oldCache)
-    expect(result.error).toBe('刷新失败(空结果)')
+    expect(result.error).toBe('network error')
     expect(mockedWrite).not.toHaveBeenCalled()
+  })
+
+  it('a not-logged-in CLI says which command to run', async () => {
+    mockedRead.mockReturnValue({ providers: [], custom: [] })
+    const { ModelsUnavailableError } = await import('./modelsCli')
+    const p = makeProvider('qoder', async () => { throw new ModelsUnavailableError('auth', 'Not logged in') })
+    const result = await refreshProviderModels('qoder', { qoder: p }, {})
+    expect(result.error).toBe('未登录,先在终端运行 qodercli login')
   })
 
   it('returns empty models (no error on cache) when provider not in registry and live returns empty', async () => {
@@ -131,7 +139,7 @@ describe('refreshProviderModels', () => {
     const result = await refreshProviderModels('qoder', { qoder: p }, {})
 
     expect(result.models).toHaveLength(0)
-    expect(result.error).toBe('刷新失败(空结果)')
+    expect(result.error).toBe('没有返回模型列表')
     expect(mockedWrite).not.toHaveBeenCalled()
   })
 })

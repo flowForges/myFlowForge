@@ -93,3 +93,20 @@ describe('cachedDetectProviders — invalidation & errors', () => {
     expect(ok).toEqual([info('claude')])
   })
 })
+
+describe('patchDetectCache', () => {
+  it('updates one provider in the cached result without re-probing', async () => {
+    const { cachedDetectProviders, patchDetectCache, invalidateDetectCache } = await import('./detectCache')
+    const detect = await import('./detect')
+    invalidateDetectCache()
+    const spy = vi.spyOn(detect, 'detectProviders').mockResolvedValue([
+      { id: 'a', models: [{ id: 'old' }] }, { id: 'b', models: [{ id: 'keep' }] },
+    ] as never)
+    await cachedDetectProviders({}, {})
+    patchDetectCache('a', { models: [{ id: 'new', label: 'New' }] })
+    const list = await cachedDetectProviders({}, {})
+    expect(list.map(p => [p.id, p.models.map(m => m.id)])).toEqual([['a', ['new']], ['b', ['keep']]])
+    expect(spy).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+  })
+})

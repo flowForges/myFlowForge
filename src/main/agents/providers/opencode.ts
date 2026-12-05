@@ -8,6 +8,7 @@ import { provisionForgeMcp, type ForgeProvision } from '../forgeMcpProvision'
 import { forgeServerSpec, forgeAllowedToolNames } from '../mcpConfig'
 import { logError } from '../../log/appLog'
 import { makeIdleWatchdog, CHAT_IDLE_MS, CHAT_STALL_KILL_MS } from '../idleWatchdog'
+import { listModelsFromCli, ModelsUnavailableError } from '../modelsCli'
 
 function now() { return new Date().toISOString().slice(11, 19) }
 function clipArgs(bin: string, args: string[]): string {
@@ -126,9 +127,8 @@ export interface OpencodeSpec { bin?: string; defaultModels: Model[] }
 export function makeOpencodeProvider(spec: OpencodeSpec): AgentProvider {
   const bin = spec.bin ?? 'opencode'
   const defaultModels: Model[] = spec.defaultModels ?? []
-  const modelsFromCli = async (): Promise<Model[]> => {
-    try { const { stdout } = await execa(bin, ['models']); return parseOpencodeModels(stdout) } catch { return [] }
-  }
+  const modelsFromCli = async (env?: NodeJS.ProcessEnv): Promise<Model[]> =>
+    listModelsFromCli(bin, ['models'], env ?? process.env, parseOpencodeModels)
   // model id is "provider/model"; only pass -m for a real one (else opencode uses its default).
   const modelArgs = (model: string) => (model && model.includes('/') ? ['-m', model] : [])
   const readonlyArgs = (mode: AgentTask['permissionMode']) => (mode === 'readonly' ? ['--agent', OPENCODE_READONLY_AGENT] : [])
@@ -144,8 +144,8 @@ export function makeOpencodeProvider(spec: OpencodeSpec): AgentProvider {
     bin,
     capabilities: { structuredOutput: true, permissionHook: false, pty: false, mcpTools: true, liveModels: true },
     async detect() { try { await execa(bin, ['--version']); return true } catch { return false } },
-    async listModels() { const m = await modelsFromCli(); return m.length ? m : defaultModels },
-    async listModelsLive() { return modelsFromCli() },
+    async listModels() { const m = await modelsFromCli().catch(() => []); return m.length ? m : defaultModels },
+    async listModelsLive(env: NodeJS.ProcessEnv) { return modelsFromCli(env) },
 
     run(task: AgentTask, cb: AgentCallbacks, env): AgentSession {
       cb.onState('run')

@@ -15,6 +15,7 @@ import { makeIdleWatchdog, CHAT_IDLE_MS, CHAT_STALL_KILL_MS, type IdleWatchdog }
 import { makeHookWatch, HOOK_SLOW_MS } from './claudeHooks'
 import { makeBackgroundGate, parseTaskNotification, isReplayedNotificationResult, INTERJECT_SETTLE_MS } from './claudeBackground'
 import { CLAUDE_CONTROL_FLAGS, controlInitLine, userMessageLine, parseCanUseTool, toolTarget, controlAllowLine, controlDenyLine, parseAskQuestions, controlAnswerLine, askGateTitle, gateTitle, unhandledControlRequest, controlErrorLine, setModelLine, setPermissionModeLine, parseControlResponse, type CanUseTool } from './claudeControl'
+import { ModelsUnavailableError } from '../modelsCli'
 
 // The claude CLI's `--model` only accepts an alias ('opus'/'sonnet'/'haiku'/'fable') or a
 // full name ('claude-opus-4-8'). Our friendly ids ('opus-4.8') are display labels and are
@@ -179,7 +180,11 @@ export function makeClaudeProvider(spec: ClaudeSpec): AgentProvider {
     async listModels() { return defaultModels },
     // claude has no --list-models; recover the real alias→version map by scanning its compiled
     // bundle (fail-open to []). Wired through the standard liveModels cache/refresh path in detect.ts.
-    async listModelsLive(env: NodeJS.ProcessEnv): Promise<Model[]> { return readClaudeModelsLive(bin, env) },
+    async listModelsLive(env: NodeJS.ProcessEnv): Promise<Model[]> {
+      const ms = await readClaudeModelsLive(bin, env)
+      if (!ms.length) throw new ModelsUnavailableError('other', '没在 claude 安装包里找到模型表(可能是新版本改了格式),先用手动添加')
+      return ms
+    },
     run(task: AgentTask, cb: AgentCallbacks, env): AgentSession {
       cb.onState('run')
       let args: string[]

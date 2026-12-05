@@ -240,16 +240,15 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
         setRefreshState(s => ({ ...s, [providerId]: result.error! }))
       } else {
         setRefreshState(s => ({ ...s, [providerId]: 'idle' }))
-        // Re-detect so updated models propagate
-        const det = await window.forge.detectProviders() as ProviderInfo[]
-        setDetected(det)
-        // Sync model drafts from refreshed detection
-        setModelDrafts(prev => ({ ...prev, [providerId]: det.find(d => d.id === providerId)?.models.map(m => ({ id: m.id, label: m.label, description: m.description })) ?? prev[providerId] ?? [] }))
+        // 只更新这一家 —— 不再重新检测全部代理(那会把每个 CLI 都跑一遍,看起来像全局刷新)
+        setDetected(prev => prev.map(d => (d.id === providerId ? { ...d, models: result.models as ModelInfo[] } : d)))
+        setModelDrafts(prev => ({ ...prev, [providerId]: (result.models as ModelInfo[]).map((m: ModelInfo) => ({ id: m.id, label: m.label, description: m.description })) }))
+        onChanged?.()   // 输入框的模型下拉跟着更新(主进程只改了检测缓存里这一家,秒回)
       }
     } catch (err) {
       setRefreshState(s => ({ ...s, [providerId]: String(err) }))
     }
-  }, [])
+  }, [onChanged])
 
   // Model draft helpers
   const setModelRow = (providerId: string, idx: number, field: keyof ModelRow, value: string) => {

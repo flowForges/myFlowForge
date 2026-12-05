@@ -8,6 +8,7 @@ import { permissionArgs } from '../permissionArgs'
 import { forgeChatDirective } from '../forgeChatDirective'
 import { parseModelsList } from '../parseModelsList'
 import { logError, logWarn } from '../../log/appLog'
+import { listModelsFromCli, ModelsUnavailableError } from '../modelsCli'
 
 function now() { return new Date().toISOString().slice(11, 19) }
 
@@ -43,12 +44,8 @@ export function makeQoderProvider(spec: QoderSpec): AgentProvider {
     async detect() { try { await execa(bin, ['--version']); return true } catch { return false } },
     async listModels() { return defaultModels },
     async listModelsLive(env: NodeJS.ProcessEnv): Promise<Model[]> {
-      try {
-        const { stdout } = await execa(bin, ['--list-models'], { env, reject: false })
-        return parseModelsList(stdout)
-      } catch {
-        return []
-      }
+      // 拿不到时抛出原因(未登录 / 超时 / 找不到 CLI),「刷新模型」会把它显示出来
+      return listModelsFromCli(bin, ['--list-models'], env, parseModelsList)
     },
     run(task: AgentTask, cb: AgentCallbacks, env): AgentSession {
       cb.onState('run')

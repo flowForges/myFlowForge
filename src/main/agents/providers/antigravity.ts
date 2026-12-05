@@ -9,6 +9,7 @@ import { parseModelsList } from '../parseModelsList'
 import { makeIdleWatchdog, CHAT_IDLE_MS, CHAT_STALL_KILL_MS } from '../idleWatchdog'
 import { logError, appLog } from '../../log/appLog'
 import { parseAgyActions, agyTurnTokens, agyContextTokens } from './antigravityStream'
+import { listModelsFromCli, ModelsUnavailableError } from '../modelsCli'
 
 function now() { return new Date().toISOString().slice(11, 19) }
 
@@ -51,10 +52,7 @@ export function makeAntigravityProvider(spec: AntigravitySpec): AgentProvider {
     // `agy models` 需要登录;没登录时它打的是一句 "Please sign in…",parseModelsList 认得出这是错误文案
     // 并返回 [] → 上层回退到静态目录。fail-open,绝不因为拿不到模型就让 provider 不可用。
     async listModelsLive(env: NodeJS.ProcessEnv): Promise<Model[]> {
-      try {
-        const res = await execa(bin, ['models'], { env, reject: false })
-        return parseModelsList(stripModelsProgress(`${res.stdout ?? ''}\n${res.stderr ?? ''}`))
-      } catch { return [] }
+      return listModelsFromCli(bin, ['models'], env, out => parseModelsList(stripModelsProgress(out)), { combined: true })
     },
 
     run(task: AgentTask, cb: AgentCallbacks, env): AgentSession {

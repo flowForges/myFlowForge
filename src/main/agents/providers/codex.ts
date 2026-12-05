@@ -18,6 +18,7 @@ import { codexAppServerIsolationArgs } from './codexUserConfig'
 import { codexSandboxApproval, codexGateReq } from './codexApproval'
 import { readSettings } from '../../config/store'
 import { isCodexWarning } from './codexErrorMeaning'
+import { ModelsUnavailableError } from '../modelsCli'
 
 // codex (Rust) emits internal engine logs on stderr — either bare, e.g.
 //   `codex_models_manager::manager::failed to refresh available models: …`
@@ -255,7 +256,11 @@ export function makeCodexProvider(spec: CodexSpec): AgentProvider {
     // Read real local models from ~/.codex/models_cache.json; fall back to the static defaults
     // only when the cache is missing (so the list is never empty on a fresh install).
     async listModels() { const local = readCodexModelsCache(); return local.length ? withCodexDefault(local) : defaultModels },
-    async listModelsLive() { const local = readCodexModelsCache(); return local.length ? withCodexDefault(local) : [] },
+    async listModelsLive() {
+      const local = readCodexModelsCache()
+      if (!local.length) throw new ModelsUnavailableError('other', '本机还没有 ~/.codex/models_cache.json,先用 Codex 聊一次再刷新')
+      return withCodexDefault(local)
+    },
     run(task: AgentTask, cb: AgentCallbacks, env): AgentSession {
       cb.onState('run')
       const scanner = createFenceScanner(p => cb.onHandoff?.(p))
