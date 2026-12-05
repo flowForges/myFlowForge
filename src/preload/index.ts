@@ -111,6 +111,8 @@ const api = {
     cap?: { toolOutputLines?: number; toolOutputBytes?: number; toolOutputOmitOver?: number },
   ) => ipcRenderer.invoke(CH.chatHistory, { workspacePath, sessionId, ...cap }),
   /** 一条工具调用的完整输出。★不带上限 —— 用户专门点开要看的那一段必须是全的。 */
+  chatSearchContent: (a: { workspacePaths: string[]; query: string }): Promise<import('../main/chat/contentSearch').ContentSearchHit[]> =>
+    ipcRenderer.invoke(CH.chatSearchContent, a),
   chatToolOutput: (a: { workspacePath: string; sessionId: string; messageId: string; toolId: string }):
     Promise<{ output: string; outputLines?: number }> => ipcRenderer.invoke(CH.chatToolOutput, a),
   sessionList: (wsPath: string) => ipcRenderer.invoke(CH.sessionList, wsPath),

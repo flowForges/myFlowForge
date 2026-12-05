@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { Titlebar } from './shell/Titlebar'
 import { FOCUS_SIDEBAR_SEARCH, Sidebar } from './shell/Sidebar'
+import { openFindInSession } from './views/chat/FindBar'
 import { useUnread } from './state/useUnread'
 import { ResizeHandle } from './shell/ResizeHandle'
 import { LiveLogConsole, LiveLogStatusBar } from './shell/LiveLog'
@@ -673,6 +674,21 @@ export function App() {
     const i = list.indexOf(current)
     return i === -1 ? list[0] : list[(i + dir + list.length) % list.length]
   }
+  // 侧栏搜「对话内容」。换主机时换一个函数,侧栏就会对新主机重搜一遍。
+  const searchContent = useCallback(
+    (workspacePaths: string[], query: string) => window.forge.chatSearchContent({ workspacePaths, query }),
+    [hostKey], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  const switchSessionAnywhere = (wsId: string, sessionId: string) => {
+    // Clicking a session in a non-active (but expanded) workspace must switch to THAT
+    // workspace — sessions.switchSession is scoped to the active ws, so route by wsId.
+    if (wsId === activeWsId) { void sessions.switchSession(sessionId); return }
+    void switchToSessionInOtherWorkspace(wsId, sessionId, {
+      remember: rememberPick,
+      sessionSwitch: window.forge.sessionSwitch,
+      openWorkspace: (id) => { setActiveId(id); setView('ws') },
+    })
+  }
   const kbHandlers: Record<string, () => void> = {
     'new-workspace': openWizard,
     'new-session': () => { void sessions.newSession() },
@@ -686,6 +702,7 @@ export function App() {
     'toggle-inspector': () => setInspCollapsed(c => !c),
     // ⌘K:聚焦侧栏搜索框(侧栏折叠着就先展开)
     'search-sidebar': () => { if (collapsed) setCollapsed(false); requestAnimationFrame(() => window.dispatchEvent(new Event(FOCUS_SIDEBAR_SEARCH))) },
+    'find-in-session': () => { if (view === 'ws') openFindInSession() },
     'search-global': () => { if (view === 'ws') { setInspCollapsed(false); setSearchSignal(n => n + 1) } },
     'toggle-settings': () => { if (settingsOpen) setSettingsOpen(false); else { setSettingsPane('appearance'); setSettingsOpen(true) } },
     'open-plugins': () => { setSettingsPane('plugins'); setSettingsOpen(true) },
@@ -768,15 +785,12 @@ export function App() {
           width={view === 'home' ? undefined : sidebar.width}
           sessions={sessions.sessions}
           activeSessionId={sessions.activeSessionId}
-          onSwitchSession={(wsId, sessionId) => {
-            // Clicking a session in a non-active (but expanded) workspace must switch to THAT
-            // workspace — sessions.switchSession is scoped to the active ws, so route by wsId.
-            if (wsId === activeWsId) { void sessions.switchSession(sessionId); return }
-            void switchToSessionInOtherWorkspace(wsId, sessionId, {
-              remember: rememberPick,
-              sessionSwitch: window.forge.sessionSwitch,
-              openWorkspace: (id) => { setActiveId(id); setView('ws') },
-            })
+          onSwitchSession={switchSessionAnywhere}
+          searchContent={searchContent}
+          onOpenContentHit={(wsId, sessionId, q) => {
+            // 先记下「在那个会话里查 q」,再切过去 —— 切换是异步的,查找栏换到那个会话时自己取走
+            openFindInSession(q, `${wsId}::${sessionId}`)
+            switchSessionAnywhere(wsId, sessionId)
           }}
           onCloseSession={sessions.closeSession}
           onRenameSession={sessions.renameSession}

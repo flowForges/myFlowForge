@@ -71,7 +71,7 @@ function MessageImpl({ msg, streaming, index, onViewChanges, onOpenDoc }: Props)
     }).catch(() => { /* clipboard unavailable */ })
   }
   return (
-    <div className={`msg ${msg.who}`} {...(isUser ? { 'data-user-msg': index } : {})}>
+    <div className={`msg ${msg.who}`} data-msg-id={msg.id} {...(isUser ? { 'data-user-msg': index } : {})}>
       {/* Only two roles (you vs the agent) and the layout already distinguishes them — drop the
          「你」/「主代理」avatar + label. Keep just the model tag on AI replies. The real-time log
          still attributes each line to its agent. */}

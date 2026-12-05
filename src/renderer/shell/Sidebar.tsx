@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useHost } from '../state/useHostKey'
-import type { AgentState, ChatSession } from '@shared/types'
+import type { AgentState, ChatSession, ContentSearchHit } from '@shared/types'
 import { fmtShortTime } from '@shared/relTime'
 import { WS_HUES, wsHue, wsInitials, isEmojiLabel } from '@shared/wsTile'
-import { bucketRecent, recentRows, searchSidebar, type RecentRow } from './sidebarLists'
+import { bucketRecent, contentRows, recentRows, searchSidebar, type ContentRow, type RecentRow } from './sidebarLists'
 import { sessionBadge } from './sessionBadge'
 import { reorder } from './reorder'
 import { WsMenu, type WsMenuItem, type WsMenuSwatches } from './WsMenu'
@@ -81,6 +81,10 @@ export interface SidebarProps {
   onOpenDir?: () => void
   /** 搜索框里有没有字 —— 有字时上层要把所有工作区的会话都拉下来才搜得到 */
   onSearchChange?: (active: boolean) => void
+  /** 搜对话内容(主进程扫会话文件)。不给就不显示「对话内容」那一段。 */
+  searchContent?: (workspacePaths: string[], query: string) => Promise<ContentSearchHit[]>
+  /** 点了一条「对话内容」:打开那个会话,并在里面查这个词。 */
+  onOpenContentHit?: (workspaceId: string, sessionId: string, query: string) => void
 }
 
 export type SidebarStyle = 'tile' | 'bar' | 'tree'
@@ -539,6 +543,62 @@ function RecentList({ rows, grouped, activeId, activeSessionId, runningSessionId
   )
 }
 
+const CONTENT_PAGE = 20
+const CONTENT_DEBOUNCE_MS = 300
+
+/**
+ * 搜索框停手 0.3 秒、且至少 2 个字才去搜对话内容 —— 每敲一个字都扫一遍会话文件没有意义。
+ * ★只认最后一次的结果:慢的旧请求晚回来不能盖掉新的。
+ */
+function useContentSearch(query: string, wsIds: string[], search: SidebarProps['searchContent']): { hits: ContentSearchHit[] | null; pending: boolean } {
+  const q = query.trim()
+  const key = wsIds.join('\n')
+  const [state, setState] = useState<{ q: string; hits: ContentSearchHit[] | null }>({ q: '', hits: null })
+  useEffect(() => {
+    if (!search || q.length < 2) { setState({ q, hits: null }); return }
+    let alive = true
+    const t = setTimeout(() => {
+      search(key ? key.split('\n') : [], q).then(
+        hits => { if (alive) setState({ q, hits }) },
+        () => { if (alive) setState({ q, hits: [] }) },
+      )
+    }, CONTENT_DEBOUNCE_MS)
+    return () => { alive = false; clearTimeout(t) }
+  }, [q, key, search])
+  const fresh = state.q === q
+  return { hits: fresh ? state.hits : null, pending: !!search && q.length >= 2 && !fresh }
+}
+
+/** 「对话内容」结果:标题 + 几处,命中的那一句(你 / AI),所属工作区和时间。 */
+function ContentList({ rows, activeId, activeSessionId, workspaceHues, onOpen }: {
+  rows: ContentRow[]; activeId: string; activeSessionId?: string; workspaceHues?: Record<string, number>; onOpen: (r: ContentRow) => void
+}) {
+  const now = Date.now()
+  return (
+    <>
+      {rows.map(r => {
+        const on = r.wsId === activeId && r.session.id === activeSessionId
+        return (
+          <button key={`${r.wsId}::${r.session.id}`} className={`sb-recent sb-hit${on ? ' on' : ''}`} title={r.session.title} onClick={() => onOpen(r)}>
+            <span className="sb-recent-l1">
+              <span className="sb-recent-title">{r.session.title}</span>
+              <span className="sb-hit-n">{r.hit.count} 处</span>
+            </span>
+            <span className="sb-hit-snip">
+              <span className={`sb-hit-who ${r.hit.who}`}>{r.hit.who === 'user' ? '你' : 'AI'}</span>
+              {r.hit.pre}<mark>{r.hit.match}</mark>{r.hit.post}
+            </span>
+            <span className="sb-recent-l2">
+              <span className="sb-recent-ws"><i style={hueStyle(wsHue(r.wsName, workspaceHues?.[r.wsId]))} />{r.wsName}</span>
+              <span className="sb-recent-time">{fmtShortTime(r.hit.mtime, now)}</span>
+            </span>
+          </button>
+        )
+      })}
+    </>
+  )
+}
+
 /** 「+」右键 / 长按出来的小菜单:新建工作区 / 打开本地目录。 */
 function NewMenu({ onNew, onOpenDir, onClose }: { onNew: () => void; onOpenDir?: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -557,7 +617,7 @@ function NewMenu({ onNew, onOpenDir, onClose }: { onNew: () => void; onOpenDir?:
   )
 }
 
-export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange }: SidebarProps) {
+export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange, searchContent, onOpenContentHit }: SidebarProps) {
   const [query, setQuery] = useState('')
   const [newMenu, setNewMenu] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -570,6 +630,10 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
   }, [])
   const allWs = groups.flatMap(g => g.items).filter(i => !i.archived).map(i => ({ id: i.id, name: i.name }))
   const results = searching ? searchSidebar(query, allWs, sessionsByWs) : null
+  const content = useContentSearch(query, allWs.map(w => w.id), searchContent)
+  const [contentShown, setContentShown] = useState(CONTENT_PAGE)
+  useEffect(() => { setContentShown(CONTENT_PAGE) }, [query])
+  const cRows = content.hits ? contentRows(content.hits, allWs, sessionsByWs) : []
   const { key: hostKey, label: hostLabel } = useHost()
   const sbStyleAttr = sbStyleProp
   const sidebarStyle = (!collapsed && width !== undefined)
@@ -647,7 +711,13 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
             {results.sessions.length > 0 && <div className="sb-sec">会话</div>}
             <RecentList rows={results.sessions} grouped={false} activeId={activeId} activeSessionId={activeSessionId}
               runningSessionIds={runningSessionIds} unread={unread ?? EMPTY_UNREAD} workspaceHues={workspaceHues} onSwitchSession={onSwitchSession} />
-            {!results.workspaces.length && !results.sessions.length && <div className="sb-state">没有找到「{query.trim()}」</div>}
+            {cRows.length > 0 && <div className="sb-sec">对话内容</div>}
+            <ContentList rows={cRows.slice(0, contentShown)} activeId={activeId} activeSessionId={activeSessionId} workspaceHues={workspaceHues}
+              onOpen={r => onOpenContentHit?.(r.wsId, r.session.id, query.trim())} />
+            {cRows.length > contentShown && (
+              <button className="sb-more" onClick={() => setContentShown(n => n + CONTENT_PAGE)}>再显示 {Math.min(CONTENT_PAGE, cRows.length - contentShown)} 个</button>
+            )}
+            {!results.workspaces.length && !results.sessions.length && !cRows.length && !content.pending && <div className="sb-state">没有找到「{query.trim()}」</div>}
           </div>
         ) : view === 'recent' && !collapsed ? (
           <RecentList rows={recentRows(allWs, sessionsByWs)} grouped activeId={activeId} activeSessionId={activeSessionId}

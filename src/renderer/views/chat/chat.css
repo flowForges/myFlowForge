@@ -1264,3 +1264,33 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .effort-seg button.on { color: var(--fg); font-weight: 600; background: color-mix(in oklab, var(--fg) 11%, transparent); }
 [data-theme="light"] .effort-seg button.on { background: color-mix(in oklab, #fff 85%, transparent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--fg) 9%, transparent); }
 .ver-effort { color: var(--muted); }
+
+/* ⌘F 会话内查找:贴在对话区右上角,随滚动停在顶上。
+   ★背景用半透明的 --bg + 模糊,浮在消息上面也读得清;主题 / 皮肤 / 壁纸 / 玻璃下都不是一块实心色。 */
+.find-anchor { position: sticky; top: 0; height: 0; margin: -24px 0 24px; z-index: 6; }
+.find-bar {
+  position: absolute; top: 8px; right: 20px;
+  display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 4px 0 10px;
+  border-radius: 10px; border: 1px solid color-mix(in oklab, var(--fg) 12%, transparent);
+  background: color-mix(in oklab, var(--bg) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 6px 20px color-mix(in oklab, #000 14%, transparent);
+  color: var(--muted);
+}
+.find-ico { width: 13px; height: 13px; flex: 0 0 13px; color: var(--faint); }
+.find-input { width: 190px; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 12.5px; }
+.find-input::placeholder { color: var(--faint); }
+.find-count { min-width: 38px; text-align: right; font: 11px/1 var(--mono); color: var(--faint); padding-right: 4px; }
+.find-count.none { color: var(--err); }
+.find-tools {
+  height: 22px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; color: var(--faint);
+  border: 1px solid color-mix(in oklab, var(--fg) 12%, transparent); background: transparent; white-space: nowrap;
+}
+.find-tools:hover { color: var(--fg); }
+.find-tools.on { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 45%, transparent); background: color-mix(in oklab, var(--accent) 10%, transparent); }
+.find-btn { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); background: transparent; border: none; }
+.find-btn:hover:not(:disabled) { color: var(--fg); background: color-mix(in oklab, var(--fg) 8%, transparent); }
+.find-btn:disabled { opacity: .35; }
+.find-btn svg { width: 14px; height: 14px; }
+::highlight(ff-find) { background-color: color-mix(in oklab, var(--warn) 30%, transparent); color: inherit; }
+::highlight(ff-find-cur) { background-color: color-mix(in oklab, var(--warn) 75%, transparent); color: var(--fg); }

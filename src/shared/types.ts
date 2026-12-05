@@ -655,3 +655,18 @@ export interface PendingGateView {
 export type GateEventView =
   | { type: 'raised'; gate: PendingGateView }
   | { type: 'resolved'; id: string; origin: string; workspacePath: string; sessionId?: string; decision: unknown }
+
+/** 侧栏搜索「对话内容」的一条结果(一个会话一条)。见 main/chat/contentSearch.ts。 */
+export interface ContentSearchHit {
+  workspacePath: string
+  sessionId: string
+  /** 这个会话里一共几处。 */
+  count: number
+  /** 摘要取自最近一条命中的消息。 */
+  who: 'user' | 'ai'
+  pre: string
+  match: string
+  post: string
+  /** 会话文件的 mtime,排序和显示时间用。 */
+  mtime: number
+}

@@ -1,4 +1,4 @@
-import type { ChatSession } from '@shared/types'
+import type { ChatSession, ContentSearchHit } from '@shared/types'
 
 // Pure helpers for the sidebar's 「最近」 view and search. No React, no IPC.
 
@@ -41,4 +41,23 @@ export function searchSidebar(query: string, workspaces: WsRef[], sessionsByWs: 
     workspaces: workspaces.filter(w => norm(w.name).includes(q)),
     sessions: recentRows(workspaces, sessionsByWs).filter(r => norm(r.session.title).includes(q)),
   }
+}
+
+export interface ContentRow { wsId: string; wsName: string; session: ChatSession; hit: ContentSearchHit }
+
+/**
+ * 「对话内容」结果对上侧栏里的会话。对不上的丢掉(会话已删、工作区已归档或不在列表里)——
+ * 点了也打不开的行不该出现。顺序沿用主进程给的(会话文件从新到旧)。
+ */
+export function contentRows(hits: readonly ContentSearchHit[], workspaces: WsRef[], sessionsByWs: Record<string, ChatSession[]> | undefined): ContentRow[] {
+  const names = new Map(workspaces.map(w => [w.id, w.name]))
+  const out: ContentRow[] = []
+  for (const h of hits) {
+    const wsName = names.get(h.workspacePath)
+    if (wsName === undefined) continue
+    const session = sessionsByWs?.[h.workspacePath]?.find(s => s.id === h.sessionId)
+    if (!session) continue
+    out.push({ wsId: h.workspacePath, wsName, session, hit: h })
+  }
+  return out
 }

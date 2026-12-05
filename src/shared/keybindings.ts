@@ -32,6 +32,7 @@ export const KEYBINDING_ACTIONS: ActionDef[] = [
   { id: 'next-workspace', scope: 'app', group: '工作区与会话', label: '下一个工作区', desc: '切换到侧栏中的下一个工作区', defaultAccel: 'CommandOrControl+Alt+Right' },
   { id: 'toggle-terminal', scope: 'app', group: '面板', label: '开关终端', desc: '展开 / 收起底部终端面板', defaultAccel: 'Control+`' },
   { id: 'toggle-log', scope: 'app', group: '面板', label: '开关实时日志', desc: '展开 / 收起底部实时日志台', defaultAccel: 'CommandOrControl+Shift+J' },
+  { id: 'find-in-session', scope: 'app', group: '面板', label: '在会话中查找', desc: '在当前会话的对话内容里查找', defaultAccel: 'CommandOrControl+F' },
   { id: 'search-sidebar', scope: 'app', group: '面板', label: '搜索会话和工作区', desc: '聚焦左侧列表顶部的搜索框', defaultAccel: 'CommandOrControl+K' },
   { id: 'toggle-sidebar', scope: 'app', group: '面板', label: '折叠 / 展开侧栏', desc: '收起或展开左侧工作区侧栏', defaultAccel: 'CommandOrControl+B' },
   { id: 'toggle-inspector', scope: 'app', group: '面板', label: '折叠 / 展开检查器', desc: '收起或展开右侧检查器', defaultAccel: 'CommandOrControl+Alt+B' },

@@ -422,6 +422,18 @@
 .sb-recent-ws i { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 2px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h)); }
 .sb-recent-time { margin-left: auto; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
 .sb-recent-time.run { color: var(--run); font-weight: 600; }
+.sb-hit-n { flex: 0 0 auto; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.sb-hit-snip {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  margin-top: 3px; font-size: 11.5px; line-height: 1.45; color: var(--muted); word-break: break-word;
+}
+.sb-hit-snip mark { background: color-mix(in oklab, var(--warn) 32%, transparent); color: var(--fg); border-radius: 2px; padding: 0 1px; }
+.sb-hit-who { display: inline-block; margin-right: 5px; padding: 0 4px; border-radius: 4px; font-size: 10px; line-height: 15px; font-weight: 600; vertical-align: 1px;
+  color: var(--faint); background: color-mix(in oklab, var(--fg) 7%, transparent); }
+.sb-hit-who.ai { color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.sb-hit .sb-recent-l2 { margin-top: 3px; }
+.sb-more { width: 100%; padding: 6px 8px; border-radius: 8px; text-align: left; font-size: 11.5px; color: var(--faint); }
+.sb-more:hover { color: var(--fg); background: color-mix(in oklab, var(--fg) 5%, transparent); }
 .sb-result-ws { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 8px; border-radius: 8px; text-align: left; font-size: 13px; font-weight: 550; color: var(--fg-2); }
 .sb-result-ws:hover { background: color-mix(in oklab, var(--fg) 5%, transparent); }
 .sb-result-ws.on { color: var(--fg); }

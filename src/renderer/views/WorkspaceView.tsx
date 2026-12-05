@@ -42,6 +42,8 @@ import { useHost } from '../state/useHostKey'
 import { workflowMenuCommands } from './chat/slashCommands'
 import { SessionTabs } from './chat/SessionTabs'
 import { ChatJumpRail } from './chat/ChatJumpRail'
+import { FindBar } from './chat/FindBar'
+import { shownCountFor } from './chat/findInSession'
 import { suggestedReplies } from './chat/suggestedReplies'
 import { ArchiveNote } from './ArchiveNote'
 import { ChangesPane } from './inspector/ChangesPane'
@@ -1141,7 +1143,10 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
   const isContinuedSession = !!activeSession?.continuedFrom
   const importedHistory = (isReadOnlySession || isContinuedSession) ? roMessages : []
   const liveMessages = isReadOnlySession ? EMPTY_MESSAGES : chat.messages
-  const visibleMessages = importedHistory.length ? [...importedHistory, ...liveMessages] : liveMessages
+  const visibleMessages = useMemo(
+    () => (importedHistory.length ? [...importedHistory, ...liveMessages] : liveMessages),
+    [importedHistory, liveMessages],
+  )
 
   /**
    * 当前这条对话一次渲染多少条。★★这里原来是**整条时间线一次性 map 出来** —— 用户 2026-10-03
@@ -1152,6 +1157,13 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
    */
   const [shownCount, setShownCount] = useState(LIVE_WINDOW)
   useEffect(() => { setShownCount(LIVE_WINDOW) }, [sessions.activeSessionId, wsPath])
+  // ⌘F 跳到一条还没渲染的旧消息:把窗口放大到包含它。下标是 visibleMessages 的(导入段在前)。
+  const importedLen = importedHistory.length
+  const liveLen = liveMessages.length
+  const ensureShown = useCallback((index: number) => {
+    const live = index - importedLen
+    if (live >= 0) setShownCount(n => shownCountFor(liveLen, live, n))
+  }, [importedLen, liveLen])
   /**
    * 大段工具输出点开时去哪儿取(见 chat/toolOutput.ts)。★按当前工作区 + 当前会话取 ——
    * 所以必须在这里提供,ToolBlock 自己不知道这两件事。
@@ -1617,6 +1629,9 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
             就是错开的(既有问题,不在这次改动范围内)——那种情况下给 0 = 和改动前逐字一致,不新增失灵的锚点。 */}
         <ChatJumpRail messages={visibleMessages} scrollRef={scrollRef} fromIndex={importedHistory.length ? 0 : liveWindow.fromIndex} />
         <div className="chat-scroll" ref={scrollRef} onScroll={onChatScroll}>
+          <div className="find-anchor">
+            <FindBar messages={visibleMessages} scrollRef={scrollRef} ensureShown={ensureShown} resetKey={`${wsPath}::${sessions.activeSessionId ?? ''}`} />
+          </div>
           {archived && <ArchiveNote createdAt={createdAt ?? 0} archivedAt={archivedAt ?? null} />}
           {willUseTextFallback && (
             <div className="ws-archive-note">

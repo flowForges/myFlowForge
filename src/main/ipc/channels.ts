@@ -120,6 +120,7 @@ export const CH = {
    *  整份下发等于「下载下来只为了藏起来」。实测最大会话 389KB → 85KB。
    */
   chatToolOutput: 'chat:tool-output',
+  chatSearchContent: 'chat:search-content',
   chatEvent: 'chat:event',
   chatResolve: 'chat:resolve',
   chatQueueEvent: 'chat:queue-event',

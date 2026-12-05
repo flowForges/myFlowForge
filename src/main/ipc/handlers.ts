@@ -54,6 +54,7 @@ import { defaultHandoffDeps, handOff, handoffTargets, type AppHandoffDeps } from
 import { codexThreadReaped } from '../agents/providers/codexAppServer'
 import { ChatQueue } from '../chat/chatQueue'
 import { appendMessage, readMessages, readSession as readChatSession } from '../chat/chatStore'
+import { searchSessionContent } from '../chat/contentSearch'
 import { CouncilRegistry } from '../council/registry'
 import { CouncilEngine } from '../council/engine'
 import { runSeat, seatResumeKey } from '../council/seatRunner'
@@ -2075,6 +2076,12 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     const capped = cap ? capToolOutput(tool, cap) : tool
     return { output: capped.output ?? '', outputLines: capped.outputLines ?? tool.output.split('\n').length }
   })
+  /**
+   * 侧栏搜索「对话内容」:在给定工作区的会话文件里找用户 / AI 说过的话(不含工具输出)。
+   * ★host:会话文件在主机上,连着远程主机时搜的是那台机器。
+   */
+  on(CH.chatSearchContent, (_e, a: { workspacePaths: string[]; query: string }) =>
+    searchSessionContent(Array.isArray(a?.workspacePaths) ? a.workspacePaths : [], String(a?.query ?? '')))
   on(CH.dialogOpenFiles, async (): Promise<Attachment[]> => {
     const paths = await caps.pickPaths({ kind: 'file', multi: true })
     return paths.map(p => ({ name: basename(p), path: p, size: statSync(p).size }))

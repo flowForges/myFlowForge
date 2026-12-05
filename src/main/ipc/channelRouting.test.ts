@@ -67,7 +67,8 @@ describe('频道分类', () => {
     // 184 → 186:session:handoff-targets / session:handoff(「在 <App> 中继续」)。读主机上的绑定、在主机上开官方 App ⇒ host;handler 只认本机窗口。
     // 186 → 187:term:busy(那个终端前台在不在跑程序)。pty 在主机上 ⇒ host。
     // 187 → 188:session:set-effort(推理强度存在主机的会话文件里,和 session:set-fast 一样) ⇒ host。
-    expect(host.length).toBe(188)
+    // 188 → 189:chat:search-content。搜的是主机上的会话文件 ⇒ host。
+    expect(host.length).toBe(189)
     expect(client.length + host.length).toBe(keys.length)
   })
 
