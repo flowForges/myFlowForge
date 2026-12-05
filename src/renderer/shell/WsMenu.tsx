@@ -9,6 +9,15 @@ export interface WsMenuItem {
   onClick: () => void
 }
 
+/** 菜单顶部的一排色块:给工作区换颜色。current = 用户挑过的色相,null = 按名字自动。 */
+export interface WsMenuSwatches {
+  hues: readonly number[]
+  current: number | null
+  /** 当前实际显示的色相(自动时也有值),用来点亮对应的那颗 */
+  shown: number
+  onPick: (hue: number | null) => void
+}
+
 const DOTS_ICON = (
   <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
 )
@@ -22,7 +31,7 @@ interface Pos { right: number; top?: number; bottom?: number; maxHeight: number 
 // 复用 UsagePopover 的「点击外部关闭」惯用法。菜单项点击后先关闭再执行,确认弹层由上层负责。
 // `open`/`onOpenChange` optionally control the menu from the parent (e.g. a right-click on the row
 // opens it). Uncontrolled (own state) when omitted.
-export function WsMenu({ items, open: openProp, onOpenChange }: { items: WsMenuItem[]; open?: boolean; onOpenChange?: (o: boolean) => void }) {
+export function WsMenu({ items, open: openProp, onOpenChange, swatches }: { items: WsMenuItem[]; open?: boolean; onOpenChange?: (o: boolean) => void; swatches?: WsMenuSwatches }) {
   const [openLocal, setOpenLocal] = useState(false)
   const open = openProp ?? openLocal
   const setOpen = (o: boolean | ((p: boolean) => boolean)) => {
@@ -100,6 +109,28 @@ export function WsMenu({ items, open: openProp, onOpenChange }: { items: WsMenuI
             : { visibility: 'hidden' }}
           onClick={e => e.stopPropagation()}
         >
+          {swatches && (
+            <div className="ws-menu-swatches" role="group" aria-label="工作区颜色">
+              {swatches.hues.map(h => (
+                <span
+                  key={h}
+                  role="menuitemradio"
+                  aria-checked={swatches.shown === h}
+                  tabIndex={0}
+                  className={`ws-sw${swatches.shown === h ? ' on' : ''}`}
+                  style={{ ['--ws-h' as string]: h }}
+                  title="换成这个颜色"
+                  onClick={e => { e.stopPropagation(); swatches.onPick(h) }}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); swatches.onPick(h) } }}
+                />
+              ))}
+              {swatches.current !== null && (
+                <span role="menuitem" tabIndex={0} className="ws-sw-auto" title="按名字自动配色"
+                  onClick={e => { e.stopPropagation(); swatches.onPick(null) }}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); swatches.onPick(null) } }}>自动</span>
+              )}
+            </div>
+          )}
           {items.map(it => (
             // role="button" span (not <button>) — 保持与 ws-act 一致的无嵌套按钮写法。
             <span

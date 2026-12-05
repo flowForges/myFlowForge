@@ -142,3 +142,8 @@
 [data-theme="light"][data-accent="rose"]    { --accent: oklch(56% .2 14);   --accent-dim: oklch(56% .2 14/.12);   --run: oklch(56% .19 14); }
 [data-theme="light"][data-accent="cyan"]    { --accent: oklch(54% .12 215); --accent-dim: oklch(54% .12 215/.12); --run: oklch(54% .12 215); }
 [data-theme="light"][data-accent="graphite"]{ --accent: oklch(42% .02 250); --accent-dim: oklch(42% .02 250/.1);  --run: oklch(42% .02 250); }
+
+/* 工作区彩色方块 / 竖条 / 色块(侧栏)。色相是每个工作区自己的(--ws-h,见 src/shared/wsTile.ts),
+   明度和饱和度在这里按深浅主题各给一套 —— 所有浅色主题和浅色皮肤都会把 data-theme 设成 light。 */
+:root { --ws-l: 70%; --ws-c: .13; --ws-fg-l: 84%; --ws-tint: .2; --ws-on-fg: oklch(18% .02 250); }
+[data-theme="light"] { --ws-l: 60%; --ws-c: .15; --ws-fg-l: 45%; --ws-tint: .15; --ws-on-fg: #fff; }

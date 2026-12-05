@@ -96,3 +96,22 @@ export function fmtRelTime(ms: number, now: number): string {
     ? `${d.getMonth() + 1}月${d.getDate()}日`
     : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
 }
+
+// Compact "last activity" for the sidebar, where the column is narrow and every row's time should line
+// up: 刚刚 / N分钟 / N小时 / 昨天 / 前天 / M/D / YYYY/M/D.
+export function fmtShortTime(ms: number, now: number): string {
+  if (!ms || ms <= 0) return ''
+  const diff = now - ms
+  if (diff < 60_000) return '刚刚'
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}分钟`
+  const d = new Date(ms)
+  const n = new Date(now)
+  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const dayDiff = Math.round((startOfDay(n) - startOfDay(d)) / 86_400_000)
+  if (dayDiff <= 0) return `${Math.floor(diff / 3_600_000)}小时`
+  if (dayDiff === 1) return '昨天'
+  if (dayDiff === 2) return '前天'
+  return d.getFullYear() === n.getFullYear()
+    ? `${d.getMonth() + 1}/${d.getDate()}`
+    : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
+}

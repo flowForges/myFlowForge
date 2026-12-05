@@ -136,6 +136,12 @@ export const AppearanceSchema = z.object({
   // HTML 片段;(2)渲染端把片段按白名单重建成真元素,配色映射到本应用的 token,于是卡片跟随皮肤和壁纸
   // 自动配色。默认关 —— 它会显著增加输出 token,且收益随对话内容而定,由用户自己决定要不要常开。
   chatInlineHtml: z.boolean().catch(false).default(false),
+  // 左侧列表的样式(tile = 彩色首字母方块,默认;bar = 彩色竖条;tree = 紧凑树)与视图(按工作区 / 最近)。
+  // 刻意 optional:缺省即 tile / workspaces,老配置和各处 Appearance 字面量都不用动。
+  sidebarStyle: z.enum(['tile', 'bar', 'tree']).optional().catch(undefined),
+  sidebarView: z.enum(['workspaces', 'recent']).optional().catch(undefined),
+  // 用户手动给工作区挑的颜色(oklch 色相),键是工作区路径。没挑的按名字算(src/shared/wsTile.ts)。
+  workspaceHues: z.record(z.string(), z.number()).optional().catch(undefined),
   // 应用整体字体族(逗号分隔备选)。'' = 跟随系统栈。作用于 --font,不影响终端字体。
   fontFamily: z.string().catch('').default(''),
   // 正文基础字重(数值,300–600,步进 25)。只作用于 body 基础字重(--app-fw),不动已显式加重的

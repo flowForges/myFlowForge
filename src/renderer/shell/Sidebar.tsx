@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useHost } from '../state/useHostKey'
 import type { AgentState, ChatSession } from '@shared/types'
-import { fmtRelTime } from '@shared/relTime'
+import { fmtShortTime } from '@shared/relTime'
+import { WS_HUES, wsHue, wsInitials, isEmojiLabel } from '@shared/wsTile'
+import { bucketRecent, recentRows, searchSidebar, type RecentRow } from './sidebarLists'
 import { sessionBadge } from './sessionBadge'
 import { reorder } from './reorder'
-import { WsMenu, type WsMenuItem } from './WsMenu'
+import { WsMenu, type WsMenuItem, type WsMenuSwatches } from './WsMenu'
 import { workspaceHasUnread, isSessionUnread } from '@shared/chat/unread'
 import { type WsBadge } from './wsBadge'
 import './shell.css'
@@ -68,7 +70,23 @@ export interface SidebarProps {
   // Sessions that finished while unviewed — drives the unread dot (workspace-level when the session
   // list is collapsed, per-session when expanded).
   unread?: ReadonlySet<string>
+  /** 列表样式:tile 彩色首字母方块(默认)/ bar 彩色竖条 / tree 紧凑树 */
+  sidebarStyle?: SidebarStyle
+  /** 按工作区 / 最近 */
+  view?: SidebarView
+  onViewChange?: (v: SidebarView) => void
+  /** 用户手动挑的颜色(色相),键是工作区 id(路径) */
+  workspaceHues?: Record<string, number>
+  onSetHue?: (id: string, hue: number | null) => void
+  onOpenDir?: () => void
+  /** 搜索框里有没有字 —— 有字时上层要把所有工作区的会话都拉下来才搜得到 */
+  onSearchChange?: (active: boolean) => void
 }
+
+export type SidebarStyle = 'tile' | 'bar' | 'tree'
+export type SidebarView = 'workspaces' | 'recent'
+/** ⌘K 等快捷键派发这个事件,侧栏收到后聚焦搜索框。 */
+export const FOCUS_SIDEBAR_SEARCH = 'forge:focus-sidebar-search'
 
 const EMPTY_UNREAD: ReadonlySet<string> = new Set()
 
@@ -97,6 +115,15 @@ const REVEAL_LABEL = /Mac/i.test(navigator.userAgent) ? '在 Finder 中显示'
 const PLUS_ICON = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
 )
+const SEARCH_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+)
+const CHEV_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polyline points="9 6 15 12 9 18" /></svg>
+)
+const BUBBLE_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z" /></svg>
+)
 const IMPORT_ICON = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
 )
@@ -122,8 +149,24 @@ function avaStClass(status: AgentState): string {
   return 'st idle'
 }
 
-function avaInitial(name: string): string {
-  return name.charAt(0).toUpperCase()
+/** 「🚀 launch-site」→ ['🚀', 'launch-site']:方块样式下 emoji 已经画在方块里,名字里那个就藏起来。 */
+function splitLeadingEmoji(name: string): [string, string] | null {
+  const m = /^\s*(\p{Extended_Pictographic}(?:\uFE0F)?)\s*(.+)$/u.exec(name)
+  return m ? [m[1], m[2]] : null
+}
+
+/** 工作区方块 / 竖条 / 最近视图小色块共用:颜色走 --ws-h,明度和饱和度由 CSS 按深浅主题给。 */
+function hueStyle(h: number): CSSProperties { return { ['--ws-h' as string]: h } }
+
+function WsTile({ name, hue, status }: { name: string; hue: number; status?: AgentState }) {
+  const label = wsInitials(name)
+  const emoji = isEmojiLabel(label)
+  return (
+    <span className={`ws-ava${emoji ? ' emoji' : ''}${!emoji && label.length > 1 ? ' two' : ''}`} style={hueStyle(hue)}>
+      {label}
+      {status && <i className={avaStClass(status)} />}
+    </span>
+  )
 }
 
 interface GroupSectionProps {
@@ -154,9 +197,11 @@ interface GroupSectionProps {
   runningSessionIds?: Set<string>
   onToggleExpand?: (id: string) => void
   unread?: ReadonlySet<string>
+  workspaceHues?: Record<string, number>
+  onSetHue?: (id: string, hue: number | null) => void
 }
 
-function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSelect, onPin, onArchive, onRestore, onDelete, onReveal, onRemove, onEdit, onRename, sessions = [], activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread = EMPTY_UNREAD }: GroupSectionProps) {
+function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSelect, onPin, onArchive, onRestore, onDelete, onReveal, onRemove, onEdit, onRename, sessions = [], activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread = EMPTY_UNREAD, workspaceHues, onSetHue }: GroupSectionProps) {
   const [open, setOpen] = useState(true)
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
@@ -215,6 +260,7 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
               <button
                 className={`ws-item${isOn ? ' on' : ''}${item.archived ? ' archived' : ''}${running ? ' is-running' : ''}${expandedIds?.has(item.id) ? ' expanded' : ''}${draggable && dragId === item.id ? ' dragging' : ''}${draggable && overId === item.id && dragId !== item.id ? ' drag-over' : ''}`}
                 onClick={() => { onSelect(item.id); onToggleExpand?.(item.id) }}
+                title={item.sub ? `${item.name} · ${item.sub}` : item.name}
                 onContextMenu={e => { e.preventDefault(); setMenuForId(item.id) }}
                 draggable={draggable || undefined}
                 onDragStart={draggable ? e => { setDragId(item.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.id) } : undefined}
@@ -223,11 +269,12 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                 onDragEnd={draggable ? () => { setDragId(null); setOverId(null) } : undefined}
               >
                 <span className={`ws-grip${draggable ? '' : ' inert'}`} aria-hidden="true">{GRIP_ICON}</span>
-                {/* avatar initial (visible only in collapsed mode via CSS); its .st dot marks run state */}
-                <span className="ws-ava">
-                  {avaInitial(item.name)}
-                  <i className={avaStClass(dotStatus)} />
-                </span>
+                {/* 三种列表样式共用一份结构,由 .sidebar[data-sb-style] 决定显示哪些:
+                    tile = 彩色首字母方块(窄轨里也是它);bar = 彩色竖条;tree = 折叠三角 + 文件夹。 */}
+                <span className="ws-chev" aria-hidden="true">{CHEV_ICON}</span>
+                <span className="ws-folder" aria-hidden="true">{FOLDER_ICON}</span>
+                <span className="ws-bar" aria-hidden="true" style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))} />
+                <WsTile name={item.name} hue={wsHue(item.name, workspaceHues?.[item.id])} status={dotStatus} />
                 {/* meta */}
                 <span className="ws-meta">
                   <span className="ws-name">
@@ -245,7 +292,9 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                         }}
                       />
                     ) : (
-                      <span className="ws-name-txt" onDoubleClick={e => { e.stopPropagation(); if (!item.archived && onRename) beginWsRename(item.id, item.name) }}>{item.name}</span>
+                      <span className="ws-name-txt" onDoubleClick={e => { e.stopPropagation(); if (!item.archived && onRename) beginWsRename(item.id, item.name) }}>
+                        {(() => { const sp = splitLeadingEmoji(item.name); return sp ? <><span className="ws-name-emoji">{sp[0]}</span>{sp[1]}</> : item.name })()}
+                      </span>
                     )}
                     {item.imported && <span className="ws-imp-ico" title="本机导入的工作区">{IMPORT_ICON}</span>}
                     {/* unread dot at the workspace level, only while its session list is collapsed */}
@@ -267,9 +316,9 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                       ——「正在执行」比「有几个会话」重要得多)。 */}
                   {item.statusBadge ? (
                     <span className={`ws-status-badge ${item.statusBadge.kind}`}>
-                      {item.statusBadge.kind === 'run' ? '⚡ 执行中'
-                        : item.statusBadge.kind === 'confirm' ? '❓ 待确认'
-                        : '✏️ 待输入'}
+                      {item.statusBadge.kind === 'run' ? '执行中'
+                        : item.statusBadge.kind === 'confirm' ? '待确认'
+                        : '待输入'}
                       {item.statusBadge.count > 1 ? ` ×${item.statusBadge.count}` : ''}
                     </span>
                   ) : (sessionsByWs?.[item.id]?.length ?? 0) > 1 && (
@@ -294,7 +343,13 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                     if (item.archived && onRestore) menu.push({ key: 'restore', label: '恢复工作区', icon: RESTORE_ICON, onClick: () => onRestore(item.id) })
                     if (!item.archived && onRemove) menu.push({ key: 'remove', label: '从列表移除(保留文件)', icon: REMOVE_ICON, onClick: () => onRemove(item.id) })
                     if (onDelete) menu.push({ key: 'delete', label: '永久删除(连同文件)', icon: TRASH_ICON, danger: true, onClick: () => onDelete(item.id) })
-                    return menu.length ? <WsMenu items={menu} open={menuForId === item.id} onOpenChange={o => setMenuForId(o ? item.id : null)} /> : null
+                    const swatches: WsMenuSwatches | undefined = !item.archived && onSetHue ? {
+                      hues: WS_HUES,
+                      current: workspaceHues?.[item.id] ?? null,
+                      shown: wsHue(item.name, workspaceHues?.[item.id]),
+                      onPick: (h) => onSetHue(item.id, h),
+                    } : undefined
+                    return menu.length ? <WsMenu items={menu} swatches={swatches} open={menuForId === item.id} onOpenChange={o => setMenuForId(o ? item.id : null)} /> : null
                   })()}
                 </span>
                 {!item.archived && onNewSession && (
@@ -329,6 +384,7 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                           <span className={'sd ' + s.mode
                             + (runningSessionIds?.has(s.id) ? ' run'
                               : isSessionUnread(unread, item.id, s.id) ? ' unread' : '')} />
+                          <span className="ws-sess-ico" aria-hidden="true">{BUBBLE_ICON}</span>
                           {editing ? (
                             <input
                               className="ws-sess-edit"
@@ -347,8 +403,10 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                           )}
                           {/* #2: accent(focus) 与 run(running) 在所有主题里几乎同色,单靠底色/左条分不清「当前查看」与
                               「正在跑 agent」。用正交通道:焦点=实心左条(CSS),运行=脉冲点 + 这个「运行中」标签(动效+文字)。 */}
-                          {!editing && runningSessionIds?.has(s.id) && <span className="ws-sess-run" title="该会话正在运行 agent">运行中</span>}
-                          {!editing && <span className="ws-sess-time" title="最后对话时间">{fmtRelTime(s.lastMessageAt ?? s.createdAt, Date.now())}</span>}
+                          {/* 运行中时,时间那一格换成「运行中」(同一位置、运行色),不再另挂一个胶囊。 */}
+                          {!editing && (runningSessionIds?.has(s.id)
+                            ? <span className="ws-sess-time run" title="该会话正在运行 agent">运行中</span>
+                            : <span className="ws-sess-time" title="最后对话时间">{fmtShortTime(s.lastMessageAt ?? s.createdAt, Date.now())}</span>)}
                           {(() => { const b = sessionBadge(s); return b.kind !== 'new'
                             ? <span className={`ws-sess-badge ${b.kind}`}>{b.label}</span> : null })()}
                           {multi && (
@@ -434,26 +492,139 @@ function ArchiveDock({ items, activeId, onSelect, onRestore, onDelete }: Archive
   )
 }
 
-export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread }: SidebarProps) {
+interface RecentListProps {
+  rows: RecentRow[]
+  /** 不分组时(搜索结果)传 false */
+  grouped: boolean
+  activeId: string
+  activeSessionId?: string
+  runningSessionIds?: Set<string>
+  unread: ReadonlySet<string>
+  workspaceHues?: Record<string, number>
+  onSwitchSession?: (workspaceId: string, sessionId: string) => void
+}
+
+/** 「最近」视图和搜索结果里的会话:两行,第二行是所属工作区(彩色小方块 + 名字)和时间。 */
+function RecentList({ rows, grouped, activeId, activeSessionId, runningSessionIds, unread, workspaceHues, onSwitchSession }: RecentListProps) {
+  const now = Date.now()
+  const buckets = grouped ? bucketRecent(rows, now) : [{ label: '', rows }]
+  return (
+    <>
+      {buckets.map(b => (
+        <div key={b.label || 'all'} className="sb-recent-group">
+          {b.label && <div className="sb-sec">{b.label}</div>}
+          {b.rows.map(r => {
+            const running = runningSessionIds?.has(r.session.id)
+            const isUnread = !running && isSessionUnread(unread, r.wsId, r.session.id)
+            const on = r.wsId === activeId && r.session.id === activeSessionId
+            return (
+              <button key={`${r.wsId}::${r.session.id}`} className={`sb-recent${on ? ' on' : ''}`} title={r.session.title}
+                onClick={() => onSwitchSession?.(r.wsId, r.session.id)}>
+                <span className="sb-recent-l1">
+                  <span className="sb-recent-title">{r.session.title}</span>
+                  {isUnread && <span className="sb-recent-unread" aria-label="未读" />}
+                </span>
+                <span className="sb-recent-l2">
+                  <span className="sb-recent-ws"><i style={hueStyle(wsHue(r.wsName, workspaceHues?.[r.wsId]))} />{r.wsName}</span>
+                  {running
+                    ? <span className="sb-recent-time run">运行中</span>
+                    : <span className="sb-recent-time">{fmtShortTime(r.at, now)}</span>}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** 「+」右键 / 长按出来的小菜单:新建工作区 / 打开本地目录。 */
+function NewMenu({ onNew, onOpenDir, onClose }: { onNew: () => void; onOpenDir?: () => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
+  }, [onClose])
+  return (
+    <div ref={ref} className="sb-new-menu ws-menu-pop" role="menu">
+      <span className="ws-menu-item" role="menuitem" tabIndex={0} onClick={() => { onClose(); onNew() }}><span className="wm-ico">{PLUS_ICON}</span>新建工作区</span>
+      {onOpenDir && <span className="ws-menu-item" role="menuitem" tabIndex={0} onClick={() => { onClose(); onOpenDir() }}><span className="wm-ico">{FOLDER_ICON}</span>打开本地目录</span>}
+    </div>
+  )
+}
+
+export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange }: SidebarProps) {
+  const [query, setQuery] = useState('')
+  const [newMenu, setNewMenu] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const searching = query.trim().length > 0
+  useEffect(() => { onSearchChange?.(searching) }, [searching]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const focus = () => { searchRef.current?.focus(); searchRef.current?.select() }
+    window.addEventListener(FOCUS_SIDEBAR_SEARCH, focus)
+    return () => window.removeEventListener(FOCUS_SIDEBAR_SEARCH, focus)
+  }, [])
+  const allWs = groups.flatMap(g => g.items).filter(i => !i.archived).map(i => ({ id: i.id, name: i.name }))
+  const results = searching ? searchSidebar(query, allWs, sessionsByWs) : null
   const { key: hostKey, label: hostLabel } = useHost()
+  const sbStyleAttr = sbStyleProp
   const sidebarStyle = (!collapsed && width !== undefined)
     ? { flex: `0 0 ${width}px`, width }
     : undefined
   return (
-    <aside className="sidebar" style={sidebarStyle}>
+    <aside className="sidebar" style={sidebarStyle} data-sb-style={sbStyleAttr}>
       {/* Header */}
       <div className="sb-head">
         <h2>工作区</h2>
         {/* ★这一列工作区/会话属于哪台机器。连着远程时,内容可能和本机长得一模一样
             (自测时甚至就是同一台机器),没有这个标签就完全分不清自己在跟谁说话。 */}
         {hostKey !== 'local' && <span className="sb-host-tag" title={`这些工作区来自「${hostLabel}」`}>{hostLabel}</span>}
-        <button className="sb-new" onClick={onNew} title="新建工作区" aria-label="新建工作区">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-        </button>
+        {/* 窄轨里只剩这一颗;展开时由下面工具行里的大号「+」代替 */}
+        {collapsed && (
+          <button className="sb-new" onClick={onNew} title="新建工作区" aria-label="新建工作区">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          </button>
+        )}
       </div>
+      <div className="sb-tools">
+        <label className="sb-search">
+          {SEARCH_ICON}
+          <input
+            ref={searchRef}
+            value={query}
+            placeholder="搜索会话、工作区"
+            aria-label="搜索会话、工作区"
+            onChange={e => setQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setQuery(''); searchRef.current?.blur() } }}
+          />
+          {searching
+            ? <button className="sb-search-x" aria-label="清空搜索" onClick={() => { setQuery(''); searchRef.current?.focus() }}>{X_ICON}</button>
+            : <kbd className="sb-kbd">{/Mac/i.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}</kbd>}
+        </label>
+        <span className="sb-new-wrap">
+          <button
+            className="sb-new-big"
+            onClick={onNew}
+            onContextMenu={e => { e.preventDefault(); setNewMenu(true) }}
+            title="新建工作区"
+            aria-label="新建工作区"
+          >{PLUS_ICON}</button>
+          {newMenu && <NewMenu onNew={onNew} onOpenDir={onOpenDir} onClose={() => setNewMenu(false)} />}
+        </span>
+      </div>
+      {!searching && (
+        <div className="sb-tabs" role="tablist">
+          <button role="tab" aria-selected={view === 'recent'} className={view === 'recent' ? 'on' : undefined} onClick={() => onViewChange?.('recent')}>最近</button>
+          <button role="tab" aria-selected={view === 'workspaces'} className={view === 'workspaces' ? 'on' : undefined} onClick={() => onViewChange?.('workspaces')}>按工作区</button>
+        </div>
+      )}
 
       {/* Scrollable workspace list */}
       <div className="sb-scroll">
@@ -464,7 +635,24 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
           : groups.length === 0 && listLoading
             ? <div className="sb-state">正在读取{hostKey === 'local' ? '' : `「${hostLabel}」`}的工作区…</div>
             : null}
-        {groups.map(group => (
+        {results && !collapsed ? (
+          <div className="sb-results">
+            {results.workspaces.length > 0 && <div className="sb-sec">工作区</div>}
+            {results.workspaces.map(w => (
+              <button key={w.id} className={`sb-result-ws${w.id === activeId ? ' on' : ''}`} onClick={() => { setQuery(''); onSelect(w.id); if (!expandedIds?.has(w.id)) onToggleExpand?.(w.id) }}>
+                <WsTile name={w.name} hue={wsHue(w.name, workspaceHues?.[w.id])} />
+                <span className="sb-result-name">{w.name}</span>
+              </button>
+            ))}
+            {results.sessions.length > 0 && <div className="sb-sec">会话</div>}
+            <RecentList rows={results.sessions} grouped={false} activeId={activeId} activeSessionId={activeSessionId}
+              runningSessionIds={runningSessionIds} unread={unread ?? EMPTY_UNREAD} workspaceHues={workspaceHues} onSwitchSession={onSwitchSession} />
+            {!results.workspaces.length && !results.sessions.length && <div className="sb-state">没有找到「{query.trim()}」</div>}
+          </div>
+        ) : view === 'recent' && !collapsed ? (
+          <RecentList rows={recentRows(allWs, sessionsByWs)} grouped activeId={activeId} activeSessionId={activeSessionId}
+            runningSessionIds={runningSessionIds} unread={unread ?? EMPTY_UNREAD} workspaceHues={workspaceHues} onSwitchSession={onSwitchSession} />
+        ) : groups.map(group => (
           <GroupSection
             key={group.key}
             group={group}
@@ -494,6 +682,8 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
             runningSessionIds={runningSessionIds}
             onToggleExpand={onToggleExpand}
             unread={unread}
+            workspaceHues={workspaceHues}
+            onSetHue={onSetHue}
           />
         ))}
       </div>

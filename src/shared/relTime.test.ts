@@ -93,3 +93,18 @@ describe('fmtMsgTimeFull', () => {
     expect(fmtMsgTimeFull('')).toBe('')
   })
 })
+
+describe('fmtShortTime', () => {
+  const now = new Date(2026, 11, 5, 15, 0, 0).getTime()
+  it('compact buckets for the sidebar', async () => {
+    const { fmtShortTime } = await import('./relTime')
+    expect(fmtShortTime(0, now)).toBe('')
+    expect(fmtShortTime(now - 20_000, now)).toBe('刚刚')
+    expect(fmtShortTime(now - 49 * 60_000, now)).toBe('49分钟')
+    expect(fmtShortTime(now - 3 * 3_600_000, now)).toBe('3小时')
+    expect(fmtShortTime(new Date(2026, 11, 4, 9).getTime(), now)).toBe('昨天')
+    expect(fmtShortTime(new Date(2026, 11, 3, 9).getTime(), now)).toBe('前天')
+    expect(fmtShortTime(new Date(2026, 10, 12, 9).getTime(), now)).toBe('11/12')
+    expect(fmtShortTime(new Date(2025, 5, 1, 9).getTime(), now)).toBe('2025/6/1')
+  })
+})

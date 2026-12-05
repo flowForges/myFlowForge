@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { Titlebar } from './shell/Titlebar'
-import { Sidebar } from './shell/Sidebar'
+import { FOCUS_SIDEBAR_SEARCH, Sidebar } from './shell/Sidebar'
 import { useUnread } from './state/useUnread'
 import { ResizeHandle } from './shell/ResizeHandle'
 import { LiveLogConsole, LiveLogStatusBar } from './shell/LiveLog'
@@ -358,7 +358,15 @@ export function App() {
   const expandedPaths = useMemo(() => Array.from(expandedWs), [expandedWs])
   // ★带上 hostKey:两台机器上的工作区路径可以一模一样,不带的话切过去之后侧栏里展开的
   //  还是上一台的会话(缓存按 path 记「拉过了」)。
-  const sessionsByWs = useSessionsMulti(expandedPaths, hostKey)
+  // 「最近」视图和侧栏搜索要看所有工作区的会话;平时只拉展开了的那几个。每个工作区只拉一次,之后靠推送更新。
+  const [sidebarSearching, setSidebarSearching] = useState(false)
+  const sidebarView = settings?.appearance.sidebarView ?? 'workspaces'
+  const allLivePaths = useMemo(() => home.workspaces.filter(w => !w.archived).map(w => w.path), [home.workspaces])
+  const sessionPaths = useMemo(
+    () => (sidebarView === 'recent' || sidebarSearching ? Array.from(new Set([...expandedPaths, ...allLivePaths])) : expandedPaths),
+    [sidebarView, sidebarSearching, expandedPaths, allLivePaths],
+  )
+  const sessionsByWs = useSessionsMulti(sessionPaths, hostKey)
   // Merge active workspace's live sessions (from useSessions) so active-ws session ops remain instant.
   // 空的实时列表不覆盖缓存 —— 切换工作区那一帧会话行不能整段消失,见 sessionsMap.ts。
   const sessionsMap = mergeActiveSessions(sessionsByWs, activeWsId, sessions.sessions)
@@ -662,6 +670,8 @@ export function App() {
     'toggle-log': () => setLogOpen(o => !o),
     'toggle-sidebar': () => setCollapsed(c => !c),
     'toggle-inspector': () => setInspCollapsed(c => !c),
+    // ⌘K:聚焦侧栏搜索框(侧栏折叠着就先展开)
+    'search-sidebar': () => { if (collapsed) setCollapsed(false); requestAnimationFrame(() => window.dispatchEvent(new Event(FOCUS_SIDEBAR_SEARCH))) },
     'search-global': () => { if (view === 'ws') { setInspCollapsed(false); setSearchSignal(n => n + 1) } },
     'toggle-settings': () => { if (settingsOpen) setSettingsOpen(false); else { setSettingsPane('appearance'); setSettingsOpen(true) } },
     'open-plugins': () => { setSettingsPane('plugins'); setSettingsOpen(true) },
@@ -768,6 +778,17 @@ export function App() {
           runningSessionIds={runningSessionIds}
           onToggleExpand={onToggleExpand}
           unread={unread}
+          sidebarStyle={settings?.appearance.sidebarStyle ?? 'tile'}
+          view={sidebarView}
+          onViewChange={(v) => update({ appearance: { sidebarView: v } })}
+          workspaceHues={settings?.appearance.workspaceHues}
+          onSetHue={(id, hue) => {
+            const next = { ...(settings?.appearance.workspaceHues ?? {}) }
+            if (hue === null) delete next[id]; else next[id] = hue
+            update({ appearance: { workspaceHues: next } })
+          }}
+          onOpenDir={() => { void home.openDir() }}
+          onSearchChange={setSidebarSearching}
         />
         {!collapsed && view !== 'home' && <ResizeHandle onPointerDown={sidebar.onHandleDown} />}
         <div className="content">

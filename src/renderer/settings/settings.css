@@ -912,3 +912,25 @@
 .cu-apps, .cu-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .cu-app { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 9px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); color: var(--fg-2); }
 .cu-app.builtin { opacity: .6; }
+
+/* 外观 → 侧栏样式:三张卡片,缩略图只用色块画,跟着当前主题 */
+.sbs-cards { display: flex; flex-wrap: wrap; gap: 12px; }
+.sbs-card { flex: 1 1 150px; min-width: 140px; border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; text-align: left; transition: .14s; }
+.sbs-card.on { border-color: var(--accent); }
+.sbs-card .tc-foot { padding: 9px 11px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; }
+.sbs-card .tc-foot .check { width: 15px; height: 15px; color: var(--accent); margin-left: auto; opacity: 0; }
+.sbs-card.on .tc-foot .check { opacity: 1; }
+.sbs-mini { display: flex; flex-direction: column; gap: 5px; height: 76px; padding: 9px 10px; background: color-mix(in oklab, var(--fg) 4%, transparent); }
+.sbs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.sbs-sub { flex: 0 0 100%; display: flex; align-items: center; gap: 4px; padding-left: 15px; margin-top: 4px; }
+.sbs-mini i { display: block; flex: 0 0 auto; }
+.sbs-mini .m-line { height: 5px; border-radius: 3px; background: color-mix(in oklab, var(--fg) 20%, transparent); }
+.sbs-sub .m-line { background: color-mix(in oklab, var(--fg) 13%, transparent); }
+.sbs-mini .m-chev, .sbs-mini .m-ico { display: none; }
+.sbs-card.tile .m-mark { width: 10px; height: 10px; border-radius: 3px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h) / .55); }
+.sbs-card.bar .m-mark { width: 3px; height: 10px; border-radius: 2px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h)); }
+.sbs-card.bar .sbs-sub { padding-left: 8px; }
+.sbs-card.tree .m-chev { display: block; width: 0; height: 0; border-left: 4px solid var(--faint); border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
+.sbs-card.tree .m-mark { width: 10px; height: 8px; border-radius: 2px; border: 1.3px solid var(--muted); }
+.sbs-card.tree .m-ico { display: block; width: 6px; height: 6px; border-radius: 50%; border: 1.2px solid var(--faint); }
+.sbs-card.tree .sbs-sub { padding-left: 13px; }

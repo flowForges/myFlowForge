@@ -63,6 +63,12 @@ const WEIGHT_SUGGESTED = 450
 // 会话区行距建议值(偏舒展,接近 codex 观感)。
 const CHAT_LH_SUGGESTED = CHAT_LINE_HEIGHT_DEFAULT
 
+const SIDEBAR_STYLES: { key: 'tile' | 'bar' | 'tree'; label: string }[] = [
+  { key: 'tile', label: '彩色方块' },
+  { key: 'bar', label: '彩色竖条' },
+  { key: 'tree', label: '紧凑树' },
+]
+
 export function AppearancePane({ appearance, onChange, terminal, onTerminalChange }: AppearancePaneProps) {
   const opacity = appearance.windowOpacity ?? 1
   const skinActive = !!appearance.activeSkin   // 套了皮肤 → 基础主题(明暗/配色)被接管,下面那段变灰提示
@@ -223,6 +229,29 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
             aria-label="紧凑密度"
             onClick={() => onChange({ density: appearance.density === 'compact' ? 'comfortable' : 'compact' })}
           />
+        </div>
+      </div>
+      <div className="set-group">
+        <h4>侧栏样式</h4>
+        <div className="sbs-cards" role="radiogroup" aria-label="侧栏样式">
+          {SIDEBAR_STYLES.map(({ key, label }) => {
+            const on = (appearance.sidebarStyle ?? 'tile') === key
+            return (
+              <button key={key} role="radio" aria-checked={on} className={`sbs-card ${key}${on ? ' on' : ''}`} onClick={() => onChange({ sidebarStyle: key })}>
+                {/* 缩略图:三行工作区 + 两行会话,只用色块画,跟着主题配色 */}
+                <span className="sbs-mini" aria-hidden="true">
+                  {[25, 185, 265].map((h, i) => (
+                    <span key={h} className="sbs-row" style={{ ['--ws-h' as string]: h }}>
+                      <i className="m-chev" /><i className="m-mark" /><i className="m-line" style={{ width: `${[58, 44, 52][i]}%` }} />
+                      {i === 0 && <span className="sbs-sub"><i className="m-ico" /><i className="m-line" style={{ width: '62%' }} /></span>}
+                      {i === 0 && <span className="sbs-sub"><i className="m-ico" /><i className="m-line" style={{ width: '48%' }} /></span>}
+                    </span>
+                  ))}
+                </span>
+                <span className="tc-foot">{label}{CHECK}</span>
+              </button>
+            )
+          })}
         </div>
       </div>
       <div className="set-group">

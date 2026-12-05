@@ -1,0 +1,113 @@
+import { render, screen, fireEvent, act } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { Sidebar, FOCUS_SIDEBAR_SEARCH } from './Sidebar'
+import type { AgentState, ChatSession } from '@shared/types'
+import { wsHue } from '@shared/wsTile'
+
+const now = Date.now()
+const sess = (id: string, title: string, ago: number): ChatSession => ({ id, title, mode: 'chat', createdAt: now - ago, lastMessageAt: now - ago } as ChatSession)
+const groups = [{ key: 'all', label: '全部', items: [
+  { id: '/a', name: 'new_go_interview', sub: '1 个项目', status: 'idle' as AgentState },
+  { id: '/b', name: '知识库笔记', sub: '1 个项目', status: 'idle' as AgentState },
+] }]
+const sessionsByWs = { '/a': [sess('a1', '修复登录', 60_000)], '/b': [sess('b1', '整理笔记', 30_000), sess('b2', '旧的', 9 * 86_400_000)] }
+const base = { groups, activeId: '/a', onSelect: vi.fn(), onNew: vi.fn(), collapsed: false, sessionsByWs }
+
+describe('Sidebar · 样式', () => {
+  it('marks the style on the sidebar (default tile)', () => {
+    const { container, rerender } = render(<Sidebar {...base} />)
+    expect(container.querySelector('.sidebar')?.getAttribute('data-sb-style')).toBe('tile')
+    rerender(<Sidebar {...base} sidebarStyle="tree" />)
+    expect(container.querySelector('.sidebar')?.getAttribute('data-sb-style')).toBe('tree')
+  })
+  it('tiles show initials and carry the workspace hue (an override wins)', () => {
+    const { container } = render(<Sidebar {...base} workspaceHues={{ '/b': 300 }} />)
+    const tiles = [...container.querySelectorAll('.ws-item .ws-ava')] as HTMLElement[]
+    expect(tiles.map(t => t.childNodes[0].textContent)).toEqual(['NG', '知'])
+    expect(tiles[0].style.getPropertyValue('--ws-h')).toBe(String(wsHue('new_go_interview')))
+    expect(tiles[1].style.getPropertyValue('--ws-h')).toBe('300')
+  })
+  it('status badges have no emoji', () => {
+    const g = [{ key: 'all', label: '全部', items: [{ ...groups[0].items[0], statusBadge: { kind: 'run' as const, count: 1 } }] }]
+    const { container } = render(<Sidebar {...base} groups={g} />)
+    expect(container.querySelector('.ws-status-badge')?.textContent).toBe('执行中')
+  })
+})
+
+describe('Sidebar · 最近', () => {
+  it('lists every workspace’s sessions newest first, with the workspace name; click switches', () => {
+    const onSwitchSession = vi.fn()
+    const { container } = render(<Sidebar {...base} view="recent" onSwitchSession={onSwitchSession} />)
+    const rows = [...container.querySelectorAll('.sb-recent')]
+    expect(rows.map(r => r.querySelector('.sb-recent-title')?.textContent)).toEqual(['整理笔记', '修复登录', '旧的'])
+    expect(rows[0].querySelector('.sb-recent-ws')?.textContent).toBe('知识库笔记')
+    expect(screen.getByText('今天')).toBeInTheDocument()
+    expect(screen.getByText('更早')).toBeInTheDocument()
+    fireEvent.click(rows[1])
+    expect(onSwitchSession).toHaveBeenCalledWith('/a', 'a1')
+  })
+  it('the tabs ask the parent to switch view', () => {
+    const onViewChange = vi.fn()
+    render(<Sidebar {...base} onViewChange={onViewChange} />)
+    fireEvent.click(screen.getByRole('tab', { name: '最近' }))
+    expect(onViewChange).toHaveBeenCalledWith('recent')
+  })
+  it('a running session shows 运行中 instead of its time', () => {
+    const { container } = render(<Sidebar {...base} view="recent" runningSessionIds={new Set(['a1'])} />)
+    const row = [...container.querySelectorAll('.sb-recent')].find(r => r.textContent?.includes('修复登录'))!
+    expect(row.querySelector('.sb-recent-time')?.textContent).toBe('运行中')
+  })
+})
+
+describe('Sidebar · 搜索与新建', () => {
+  it('search matches workspaces and sessions, reports activity, Escape clears', () => {
+    const onSearchChange = vi.fn()
+    const { container } = render(<Sidebar {...base} onSearchChange={onSearchChange} />)
+    const input = screen.getByRole('textbox', { name: '搜索会话、工作区' })
+    fireEvent.change(input, { target: { value: '笔记' } })
+    expect(onSearchChange).toHaveBeenLastCalledWith(true)
+    expect([...container.querySelectorAll('.sb-result-ws')].map(e => e.textContent)).toEqual(['知知识库笔记'])
+    expect([...container.querySelectorAll('.sb-recent-title')].map(e => e.textContent)).toEqual(['整理笔记'])
+    expect(screen.queryByRole('tab', { name: '最近' })).toBeNull()
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect((input as HTMLInputElement).value).toBe('')
+    expect(onSearchChange).toHaveBeenLastCalledWith(false)
+  })
+  it('says so when nothing matches', () => {
+    render(<Sidebar {...base} />)
+    fireEvent.change(screen.getByRole('textbox', { name: '搜索会话、工作区' }), { target: { value: 'zzz' } })
+    expect(screen.getByText('没有找到「zzz」')).toBeInTheDocument()
+  })
+  it('the focus event focuses the search box', () => {
+    render(<Sidebar {...base} />)
+    act(() => { window.dispatchEvent(new Event(FOCUS_SIDEBAR_SEARCH)) })
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '搜索会话、工作区' }))
+  })
+  it('the big + creates; right-click offers 打开本地目录', () => {
+    const onNew = vi.fn(), onOpenDir = vi.fn()
+    const { container } = render(<Sidebar {...base} onNew={onNew} onOpenDir={onOpenDir} />)
+    const plus = container.querySelector('.sb-new-big')!
+    fireEvent.click(plus)
+    expect(onNew).toHaveBeenCalledTimes(1)
+    fireEvent.contextMenu(plus)
+    fireEvent.click(screen.getByText('打开本地目录'))
+    expect(onOpenDir).toHaveBeenCalled()
+  })
+})
+
+describe('Sidebar · 换颜色', () => {
+  it('the workspace menu offers colours and 自动 once one is picked', () => {
+    const onSetHue = vi.fn()
+    const { container, rerender } = render(<Sidebar {...base} onSetHue={onSetHue} onPin={vi.fn()} />)
+    fireEvent.contextMenu(container.querySelector('.ws-item')!)
+    const sws = document.querySelectorAll('.ws-sw')
+    expect(sws.length).toBe(9)
+    fireEvent.click(sws[7])
+    expect(onSetHue).toHaveBeenCalledWith('/a', 300)
+    expect(document.querySelector('.ws-sw-auto')).toBeNull()
+    rerender(<Sidebar {...base} onSetHue={onSetHue} onPin={vi.fn()} workspaceHues={{ '/a': 300 }} />)
+    fireEvent.contextMenu(container.querySelector('.ws-item')!)
+    fireEvent.click(document.querySelector('.ws-sw-auto')!)
+    expect(onSetHue).toHaveBeenLastCalledWith('/a', null)
+  })
+})

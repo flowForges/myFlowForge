@@ -127,8 +127,8 @@ describe('Sidebar', () => {
   })
 
   it('renders 最近 group label', () => {
-    render(<Sidebar {...baseProps} />)
-    expect(screen.getByText('最近')).toBeInTheDocument()
+    const { container } = render(<Sidebar {...baseProps} />)
+    expect([...container.querySelectorAll('.ws-group-h')].map(h => h.textContent).join(' ')).toContain('最近')
   })
 
   it('renders workspace item by name', () => {

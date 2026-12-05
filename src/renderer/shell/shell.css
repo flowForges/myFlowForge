@@ -368,6 +368,162 @@
 /* 折叠成图标轨道时,会话子列表与计数角标都隐藏 */
 .window.collapsed .ws-sess-list, .window.collapsed .ws-scount { display: none; }
 
+/* ==== 左侧列表 · 2026-12 重新设计 ====================================================================
+   顶部:搜索框 + 新建「+」,下面「最近 / 按工作区」。列表有三种样式(.sidebar[data-sb-style]):
+   tile 彩色首字母方块(默认)/ bar 彩色竖条 / tree 紧凑树。三种共用一份 DOM,这里只决定显示哪些。
+   ★配色一律用半透明的 --fg 混色或主题变量,不写死任何底色 —— 深色、浅色、皮肤、壁纸、磨砂下都不会冒出一块黑/白底。
+   ★这一段只管展开态;窄轨(.window.collapsed)沿用上面的规则,只是首字母方块也上了颜色。 */
+
+/* --- 顶部工具行 --- */
+.sb-tools { display: flex; align-items: center; gap: 6px; padding: 0 10px 8px; }
+.sb-search {
+  flex: 1 1 auto; min-width: 0; height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 6px 0 9px;
+  border-radius: 9px; border: 1px solid transparent; color: var(--faint); cursor: text;
+  background: color-mix(in oklab, var(--fg) 6%, transparent); transition: border-color .14s, background .14s;
+}
+.sb-search:focus-within { border-color: color-mix(in oklab, var(--accent) 55%, transparent); background: color-mix(in oklab, var(--fg) 4%, transparent); }
+.sb-search > svg { width: 14px; height: 14px; flex: 0 0 14px; }
+.sb-search input { flex: 1 1 auto; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 12.5px; }
+.sb-search input::placeholder { color: var(--faint); }
+.sb-kbd { flex: 0 0 auto; font: 10px/1.6 var(--mono); color: var(--faint); border: 1px solid color-mix(in oklab, var(--fg) 14%, transparent); border-radius: 4px; padding: 0 4px; }
+.sb-search-x { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; color: var(--faint); }
+.sb-search-x:hover { color: var(--fg); background: color-mix(in oklab, var(--fg) 8%, transparent); }
+.sb-search-x svg { width: 11px; height: 11px; }
+.sb-new-wrap { position: relative; flex: 0 0 auto; }
+.sb-new-big { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); transition: filter .12s, transform .12s; }
+.sb-new-big:hover { filter: brightness(1.08); }
+.sb-new-big:active { transform: scale(.96); }
+.sb-new-big svg { width: 16px; height: 16px; }
+.sb-new-menu.ws-menu-pop { position: absolute; top: 38px; right: 0; }
+/* 展开态由大号「+」代替头部那颗小加号;窄轨里反过来 */
+.window:not(.collapsed) .sb-head .sb-new { display: none; }
+.window.collapsed .sb-tools, .window.collapsed .sb-tabs { display: none; }
+
+.sb-tabs { display: flex; gap: 2px; padding: 2px; margin: 0 10px 6px; border-radius: 8px; background: color-mix(in oklab, var(--fg) 6%, transparent); }
+.sb-tabs button { flex: 1 1 0; height: 26px; border-radius: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); transition: background .14s, color .14s; }
+.sb-tabs button:hover { color: var(--fg-2); }
+/* 选中的那一格:深色系是「提亮一点」的半透明,浅色系是近白 —— 都不用实色,磨砂 / 壁纸下不会冒出一块黑底 */
+.sb-tabs button.on { color: var(--fg); font-weight: 600; background: color-mix(in oklab, var(--fg) 11%, transparent); }
+[data-theme="light"] .sb-tabs button.on { background: color-mix(in oklab, #fff 82%, transparent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--fg) 8%, transparent); }
+
+.sb-sec { padding: 10px 8px 4px; font-size: 11px; font-weight: 600; color: var(--faint); }
+
+/* --- 「最近」视图 + 搜索结果里的会话:两行 --- */
+.sb-recent { width: 100%; display: block; padding: 6px 8px; border-radius: 8px; text-align: left; transition: background .14s; }
+.sb-recent + .sb-recent { margin-top: 1px; }
+.sb-recent:hover { background: color-mix(in oklab, var(--fg) 5%, transparent); }
+.sb-recent.on { background: color-mix(in oklab, var(--fg) 8%, transparent); }
+.sb-recent-l1 { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--fg-2); }
+.sb-recent.on .sb-recent-l1 { color: var(--fg); font-weight: 600; }
+.sb-recent-title { min-width: 0; flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-recent-unread { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.sb-recent-l2 { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 2px; font-size: 11px; color: var(--faint); }
+.sb-recent-ws { min-width: 0; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-recent-ws i { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 2px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h)); }
+.sb-recent-time { margin-left: auto; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.sb-recent-time.run { color: var(--run); font-weight: 600; }
+.sb-result-ws { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 8px; border-radius: 8px; text-align: left; font-size: 13px; font-weight: 550; color: var(--fg-2); }
+.sb-result-ws:hover { background: color-mix(in oklab, var(--fg) 5%, transparent); }
+.sb-result-ws.on { color: var(--fg); }
+.sb-result-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- 工作区彩色方块(展开态 22px,窄轨 34px 沿用上面的尺寸) --- */
+.ws-ava {
+  background: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250) / var(--ws-tint)); color: oklch(var(--ws-fg-l) var(--ws-c) var(--ws-h, 250));
+  border-color: transparent;
+}
+.ws-item.on .ws-ava { background: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); color: var(--ws-on-fg); }
+.ws-ava.emoji, .ws-item.on .ws-ava.emoji { background: color-mix(in oklab, var(--fg) 8%, transparent); }
+.sb-result-ws .ws-ava, .window:not(.collapsed) .ws-ava {
+  display: inline-flex; width: 22px; height: 22px; flex: 0 0 22px; border-radius: 7px; border: none;
+  font-size: 11px; font-weight: 700; letter-spacing: -.02em;
+}
+.window:not(.collapsed) .ws-ava.two { font-size: 9.5px; }
+.window:not(.collapsed) .ws-ava.emoji { font-size: 13px; }
+.window:not(.collapsed) .ws-ava .st { display: none; }
+.ws-bar { display: none; width: 3px; height: 14px; flex: 0 0 3px; border-radius: 2px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
+.ws-chev, .ws-folder { display: none; flex: 0 0 auto; color: var(--faint); }
+.ws-chev svg { width: 12px; height: 12px; transition: transform .16s; }
+.ws-folder svg { width: 15px; height: 15px; }
+.ws-item.expanded .ws-chev svg { transform: rotate(90deg); }
+.ws-sess-ico { display: none; flex: 0 0 13px; color: var(--faint); }
+.ws-sess-ico svg { width: 13px; height: 13px; }
+
+/* --- 三种样式共有的行 --- */
+.ws-group-h { padding: 6px 8px 4px; letter-spacing: .02em; text-transform: none; }
+.ws-group-h .chev { width: 10px; height: 10px; opacity: 0; transition: opacity .12s, transform .18s; }
+.ws-group-h:hover .chev, .ws-group.closed .ws-group-h .chev { opacity: 1; }
+.ws-group-h .count { margin-left: 2px; background: none; padding: 0; font-weight: 500; }
+.ws-row + .ws-row, .ws-row.open + .ws-row { margin-top: 1px; }
+.ws-row.open { margin-bottom: 6px; }
+.window:not(.collapsed) .ws-item { gap: 8px; padding: 5px 8px; min-height: 32px; border-radius: 8px; }
+.window:not(.collapsed) .ws-item:hover { background: color-mix(in oklab, var(--fg) 5%, transparent); }
+.window:not(.collapsed) .ws-item.on { background: none; box-shadow: none; }
+.window:not(.collapsed) .ws-item.on:not(.expanded) { background: color-mix(in oklab, var(--fg) 8%, transparent); }
+.window:not(.collapsed) .ws-item.drag-over { box-shadow: inset 0 2px 0 var(--accent); }
+.window:not(.collapsed) .ws-grip, .window:not(.collapsed) .ws-sub { display: none; }
+.ws-meta { gap: 0; }
+.ws-name { font-size: 13px; font-weight: 550; color: var(--fg-2); }
+.ws-item.on .ws-name { color: var(--fg); font-weight: 650; }
+.ws-scount { background: none; padding: 0; font-family: inherit; font-weight: 500; font-size: 11px; font-variant-numeric: tabular-nums; }
+.ws-scount svg { display: none; }
+.ws-status-badge { font-size: 10.5px; }
+
+.ws-sess-list { margin: 1px 0 0; padding-left: 30px; border-left: none; }
+.ws-sess { gap: 8px; padding: 0 8px; min-height: 28px; border-radius: 7px; }
+.ws-sess:hover { background: color-mix(in oklab, var(--fg) 5%, transparent); }
+.ws-sess.on { background: color-mix(in oklab, var(--fg) 8%, transparent); box-shadow: none; }
+.ws-sess-name { font-size: 12.5px; color: var(--fg-2); }
+.ws-sess.on .ws-sess-name { color: var(--fg); font-weight: 600; }
+.ws-sess.is-running .ws-sess-name { color: var(--fg); }
+/* 平时不画点;只有运行中 / 未读 / 工作流会话才在缩进里留一颗,标题始终对齐 */
+.ws-sess .sd { display: none; }
+.ws-sess .sd.run, .ws-sess .sd.unread, .ws-sess .sd.workflow { display: block; position: absolute; left: -13px; top: 50%; margin-top: -3px; box-shadow: none; animation: none; }
+.ws-sess .sd.run::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--run); will-change: transform, opacity; animation: ff-ring 1.6s ease-out infinite; }
+.ws-sess-time { font-family: inherit; font-size: 11px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.ws-sess-time.run, .ws-sess.on .ws-sess-time.run { color: var(--run); font-weight: 600; }
+.ws-sess-x { position: absolute; right: 6px; top: 50%; margin-top: -9px; width: 18px; height: 18px; }
+.ws-sess:hover .ws-sess-time { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .ws-sess .sd.run::after { animation: none; } }
+
+/* --- bar:彩色竖条,没有方块 --- */
+.sidebar[data-sb-style="bar"] .ws-item .ws-ava { display: none; }
+.sidebar[data-sb-style="bar"] .ws-item .ws-bar { display: block; }
+.window:not(.collapsed) .sidebar[data-sb-style="bar"] .ws-item { gap: 9px; min-height: 30px; }
+.sidebar[data-sb-style="bar"] .ws-name { font-weight: 600; }
+.sidebar[data-sb-style="bar"] .ws-sess-list { padding-left: 12px; }
+.sidebar[data-sb-style="bar"] .ws-sess-name { color: var(--muted); }
+/* 窄轨永远是方块 */
+.window.collapsed .sidebar[data-sb-style="bar"] .ws-item .ws-ava { display: inline-flex; }
+.window.collapsed .sidebar[data-sb-style="bar"] .ws-item .ws-bar { display: none; }
+
+/* --- tree:折叠三角 + 文件夹 + 会话气泡,行高 26 --- */
+.sidebar[data-sb-style="tree"] .ws-item .ws-ava { display: none; }
+.sidebar[data-sb-style="tree"] .ws-item .ws-chev, .sidebar[data-sb-style="tree"] .ws-item .ws-folder { display: inline-flex; }
+.sidebar[data-sb-style="tree"] .ws-item.on .ws-folder { color: var(--accent); }
+.window:not(.collapsed) .sidebar[data-sb-style="tree"] .ws-item { gap: 5px; padding: 3px 6px; min-height: 26px; border-radius: 6px; }
+.sidebar[data-sb-style="tree"] .ws-name { font-size: 12.5px; }
+.sidebar[data-sb-style="tree"] .ws-row.open { margin-bottom: 2px; }
+.sidebar[data-sb-style="tree"] .ws-sess-list { padding-left: 22px; }
+.sidebar[data-sb-style="tree"] .ws-sess { gap: 6px; padding: 0 6px; min-height: 26px; border-radius: 6px; }
+.sidebar[data-sb-style="tree"] .ws-sess-ico { display: inline-flex; }
+.sidebar[data-sb-style="tree"] .ws-sess.on { background: color-mix(in oklab, var(--accent) 14%, transparent); }
+.sidebar[data-sb-style="tree"] .ws-sess.on .ws-sess-ico, .sidebar[data-sb-style="tree"] .ws-sess.is-running .ws-sess-ico { color: var(--accent); }
+.sidebar[data-sb-style="tree"] .ws-sess-name { color: var(--muted); }
+/* 树形里时间只在运行中时出现,平时更紧凑;运行 / 未读点已经由会话气泡位置承担 */
+.sidebar[data-sb-style="tree"] .ws-sess-time:not(.run) { display: none; }
+.sidebar[data-sb-style="tree"] .ws-sess .sd.run, .sidebar[data-sb-style="tree"] .ws-sess .sd.workflow { display: none; }
+.window.collapsed .sidebar[data-sb-style="tree"] .ws-item .ws-ava { display: inline-flex; }
+.window.collapsed .sidebar[data-sb-style="tree"] .ws-item .ws-chev, .window.collapsed .sidebar[data-sb-style="tree"] .ws-item .ws-folder { display: none; }
+
+/* --- 工作区菜单里的颜色 --- */
+.ws-menu-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 6px 8px 9px; margin-bottom: 3px; border-bottom: 1px solid var(--border); }
+.ws-sw { width: 16px; height: 16px; border-radius: 50%; cursor: pointer; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h)); transition: transform .12s; }
+.ws-sw:hover { transform: scale(1.15); }
+.ws-sw.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--fg-2); }
+.ws-sw-auto { margin-left: auto; font-size: 11px; color: var(--muted); padding: 1px 6px; border-radius: 5px; cursor: pointer; }
+.ws-sw-auto:hover { color: var(--fg); background: var(--surface-2); }
+
 /* ---- ws-actions: hover action buttons (archive/restore/delete) — 贴原型尺寸 ---- */
 /* 悬停才露出的 ⋯ 菜单。用 opacity 而不是 display —— 与同行的 .ws-grip / .ws-pin / .ws-newsess 一致。
    原先是 display:none↔inline-flex,于是鼠标每划过一行,那 ~22px 就凭空挤进来一次,.ws-meta(flex:1)
@@ -858,3 +1014,10 @@
 /* 运行中小圆点的扩散圈:圆点本身不动,外圈是 ::after 用 transform 放大 + 淡出(sessionTabs.css 等处用) */
 @keyframes ff-ring { from { transform: scale(1); opacity: .55; } to { transform: scale(2.6); opacity: 0; } }
 @keyframes ff-fade { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+
+/* 方块已经画了 emoji,名字前面那个就不再重复(竖条 / 树形没有方块,照常显示) */
+.ws-name-emoji { margin-right: 4px; }
+.sidebar[data-sb-style="tile"] .ws-name-emoji { display: none; }
+/* 深色磨砂:侧栏是半透明的,后面透出来的桌面多亮都有可能,最淡那档灰(--faint)在上面几乎读不出 ——
+   时间、搜索提示、「最近」第二行的工作区名都靠它。只在这里把它提到「次要文字」的亮度。 */
+[data-glass="on"]:not([data-theme="light"]) .sidebar { --faint: color-mix(in oklab, var(--fg) 58%, transparent); }
