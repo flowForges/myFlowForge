@@ -286,6 +286,33 @@ html[data-bg-scope="app"][data-glass="on"]:not([data-theme="light"]) :is(.titleb
 [data-theme="light"][data-glass="on"] .tree-tool-btn:hover,
 [data-theme="light"][data-glass="on"] .tree-tool-btn.on { background: oklch(100% 0 0 / .62); }
 
+[data-glass="on"] .tb-edit-ws { background: oklch(74% .03 262 / .1); }
+
+/* small opaque-surface controls (home 打开本地目录 / IDs / message copy / file-tree name·content
+   toggle) rendered as solid white (light) or black (dark) blocks on glass — make them translucent. */
+[data-glass="on"] .home-cta.ghost,
+[data-glass="on"] .sess-ids-btn,
+[data-glass="on"] .mm-copy,
+[data-glass="on"] .search-mode { background: oklch(62% .03 262 / .14); }
+[data-theme="light"][data-glass="on"] .home-cta.ghost,
+[data-theme="light"][data-glass="on"] .sess-ids-btn,
+[data-theme="light"][data-glass="on"] .mm-copy,
+[data-theme="light"][data-glass="on"] .search-mode { background: oklch(100% 0 0 / .38); }
+/* 检视区(变更 / 文件树)剩下的几块实底:项目选择器触发器、项目分组头、右上的刷新·折叠按钮组,以及
+   两个「选中态用 --bg 实色」的分段按钮。glass 之前只扫到 .tree-search / .search-mode 外壳,漏了这几个,
+   于是磨砂下它们仍是实色块 —— 浅色是纯白硬块(--surface 明度 99%),深色是近黑块。
+   (壁纸开着时 global.css 的 [data-bg-scope=app] 那几条也会盖到同样的元素;两条都是半透明,谁赢都对。) */
+[data-glass="on"] .insp-proj .ipk-trigger,
+[data-glass="on"] .tree-expand-tools { background: oklch(62% .03 262 / .14); }
+[data-glass="on"] .tree-search .search-mode button.on,
+[data-glass="on"] .tree-tool-btn:hover,
+[data-glass="on"] .tree-tool-btn.on { background: oklch(62% .03 262 / .22); }
+[data-theme="light"][data-glass="on"] .insp-proj .ipk-trigger,
+[data-theme="light"][data-theme="light"][data-glass="on"] .tree-expand-tools { background: oklch(100% 0 0 / .38); }
+[data-theme="light"][data-glass="on"] .tree-search .search-mode button.on,
+[data-theme="light"][data-glass="on"] .tree-tool-btn:hover,
+[data-theme="light"][data-glass="on"] .tree-tool-btn.on { background: oklch(100% 0 0 / .62); }
+
 /* ---- 首页卡片:默认用不透明的 --surface,毛玻璃下必须一并轻染,否则渲染成刺眼的纯白实心块 ---- */
 /* .home-stats is no longer a single panel — it's a bare grid whose .hs-cell cards carry their own
    translucent fill — so it must NOT get a container background here (that painted the stray strip

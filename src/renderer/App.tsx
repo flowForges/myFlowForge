@@ -378,8 +378,8 @@ export function App() {
   const sidebarView = settings?.appearance.sidebarView ?? 'workspaces'
   const allLivePaths = useMemo(() => home.workspaces.filter(w => !w.archived).map(w => w.path), [home.workspaces])
   const sessionPaths = useMemo(
-    () => (sidebarView === 'recent' || sidebarSearching ? Array.from(new Set([...expandedPaths, ...allLivePaths])) : expandedPaths),
-    [sidebarView, sidebarSearching, expandedPaths, allLivePaths],
+    () => (sidebarView === 'recent' || sidebarSearching || view === 'home' ? Array.from(new Set([...expandedPaths, ...allLivePaths])) : expandedPaths),
+    [sidebarView, sidebarSearching, view, expandedPaths, allLivePaths],
   )
   const sessionsByWs = useSessionsMulti(sessionPaths, hostKey)
   // Merge active workspace's live sessions (from useSessions) so active-ws session ops remain instant.
@@ -830,6 +830,18 @@ export function App() {
                 activeRunPath={engine.run?.workspacePath}
                 busyPaths={busyWs}
                 run={engine.run ?? undefined}
+                sessionsByWs={sessionsMap}
+                runningSessionIds={runningSessionIds}
+                workspaceHues={settings?.appearance.workspaceHues}
+                agentLabel={(id) => providers.find(p => p.id === id)?.displayName ?? id}
+                onOpenSession={(wsPath, sid) => { switchSessionAnywhere(wsPath, sid); setView('ws') }}
+                onShowAllRecent={() => {
+                  // 首页不显示侧栏:「全部」= 进到工作区视图,侧栏切到「最近」
+                  void update({ appearance: { sidebarView: 'recent' } })
+                  if (collapsed) setCollapsed(false)
+                  if (!activeWsId) { const first = home.workspaces.find(w => !w.archived); if (first) setActiveId(first.path) }
+                  setView('ws')
+                }}
                 onNew={openWizard}
                 onOpenDir={() => { void home.openDir() }}
                 onQuickFolder={() => { void handleQuickFolder() }}

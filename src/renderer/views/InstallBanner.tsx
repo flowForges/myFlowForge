@@ -31,7 +31,7 @@ export function InstallBanner({ onGoSettings }: { onGoSettings: () => void }) {
     </div>
   )
 }
-// Shared with QuickStart (first-run guide): one-shot "复制/已复制" clipboard button.
+// Shared with the home first-run card: one-shot "复制/已复制" clipboard button.
 export function CopyBtn({ text }: { text: string }) {
   const [done, setDone] = useState(false)
   return <button className={`cli-copy${done ? ' done' : ''}`} onClick={() => { void navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1300) }}>{done ? '已复制' : '复制'}</button>

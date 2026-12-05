@@ -1,230 +1,113 @@
 /* ============================================================
-   首页 (home) — 1:1 ported from the prototype (index.html #view-home)
+   首页 (home) — H1:继续工作。第一次打开时是「编码代理 + 两个入口」
    ============================================================ */
 #view-home { flex-direction: column; overflow-y: auto; position: relative; }
 .home-wrap { position: relative; isolation: isolate; max-width: 920px; margin: 0 auto; width: 100%; padding: 40px 40px 56px; }
 
 /* 首页背景图 —— 独立于应用/会话区背景(见 applyTheme 的 data-home-bg)。铺满 #view-home 内容区、
-   home-wrap 之下;opacity 压淡保证正文可读。开启后隐去极光,让照片干净呈现。 */
+   home-wrap 之下;opacity 压淡保证正文可读。 */
 /* 「可见度」= 图片 opacity(与 app/chat 背景一致,见 global.css):淡下去透出纯色底,浅/深一致。 */
 .home-bg-layer { position: absolute; inset: 0; display: none; pointer-events: none;
   background-image: var(--home-bg-image); background-size: cover; background-position: 50% var(--home-bg-pos, 35%); background-repeat: no-repeat;
   opacity: var(--home-bg-opacity, .35); }
 [data-home-bg="on"] .home-bg-layer { display: block; }
-[data-home-bg="on"] .home-aurora { display: none; }
-/* 首页透出壁纸时——【整个应用】背景(data-bg-scope=app,壁纸铺满全窗)或【首页】背景(data-home-bg=on)——把
-   统计卡 / 焦点卡 / 列表 / 空态卡的底做成半透 + 磨砂,融入壁纸,不再是壁纸上突兀的深色黑块(深色主题尤甚)。
-   之前只 gate 了 data-home-bg,漏掉了更常用的「整个应用」壁纸,所以黑块没消 —— 这里用 :is() 同时覆盖两种。 */
-html:is([data-bg-scope="app"], [data-home-bg="on"]) .hs-cell,
-html:is([data-bg-scope="app"], [data-home-bg="on"]) .home-list,
-html:is([data-bg-scope="app"], [data-home-bg="on"]) .home-empty {
-  background: color-mix(in oklab, var(--surface) 24%, transparent);
-  backdrop-filter: blur(16px) saturate(1.1); -webkit-backdrop-filter: blur(16px) saturate(1.1);
+
+/* 首页透出壁纸时(整个应用壁纸 / 首页背景),卡片加一点磨砂,壁纸上也读得清;平时只有淡边框没有底色。 */
+html:is([data-bg-scope="app"], [data-home-bg="on"]) .hm-card {
+  background: color-mix(in oklab, var(--surface) 22%, transparent);
+  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
 }
-html:is([data-bg-scope="app"], [data-home-bg="on"]) .focus-card {
-  background: radial-gradient(120% 140% at 100% 0%, var(--accent-dim), transparent 55%), color-mix(in oklab, var(--surface) 24%, transparent);
-  backdrop-filter: blur(16px) saturate(1.1); -webkit-backdrop-filter: blur(16px) saturate(1.1);
-}
-html:is([data-bg-scope="app"], [data-home-bg="on"]) .wl-row { border-top-color: color-mix(in oklab, var(--border) 50%, transparent); }
-html:is([data-bg-scope="app"], [data-home-bg="on"]) .wl-row:hover { background: color-mix(in oklab, var(--surface-2) 38%, transparent); }
 
-/* 极光背景:三个不同色相的模糊色团各自缓慢漂移,给首页顶部一层有深度的动态氛围。z-index:-1 配合
-   home-wrap 的 isolation,稳稳待在所有内容之下,不需要给每个内容块单独抬 z-index。 */
-.home-aurora { position: absolute; left: -20px; right: -20px; top: -40px; height: 400px; z-index: -1; overflow: hidden; pointer-events: none; }
-.home-aurora span { position: absolute; border-radius: 50%; filter: blur(62px); will-change: transform; }
-.home-aurora span:nth-child(1) { width: 470px; height: 300px; left: 1%; top: -70px; opacity: .5;
-  background: radial-gradient(circle, color-mix(in oklab, var(--accent) 52%, transparent), transparent 66%);
-  animation: aurora-1 17s ease-in-out infinite alternate; }
-.home-aurora span:nth-child(2) { width: 380px; height: 280px; left: 36%; top: -46px; opacity: .38;
-  background: radial-gradient(circle, color-mix(in oklab, var(--warn) 46%, transparent), transparent 66%);
-  animation: aurora-2 21s ease-in-out infinite alternate; }
-.home-aurora span:nth-child(3) { width: 360px; height: 270px; right: 1%; top: -60px; opacity: .36;
-  background: radial-gradient(circle, color-mix(in oklab, var(--ok) 44%, transparent), transparent 66%);
-  animation: aurora-3 24s ease-in-out infinite alternate; }
-@keyframes aurora-1 { to { transform: translate(72px, 42px) scale(1.2); } }
-@keyframes aurora-2 { to { transform: translate(-64px, 30px) scale(1.26); } }
-@keyframes aurora-3 { to { transform: translate(44px, 48px) scale(1.16); } }
+/* ---- H1:问候一行 + 标题 + 汇总一行,然后 正在运行 / 最近会话 / 工作区 ---- */
+.home-head { display: flex; align-items: center; gap: 10px; }
+.home-hi { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--faint); }
+.home-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.home-cta { height: 32px; padding: 0 14px; border-radius: 9px; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12.5px; font-weight: 600; background: var(--accent); color: var(--on-accent); transition: filter .14s; }
+.home-cta:hover { filter: brightness(1.07); }
+.home-cta.ghost { background: transparent; color: var(--fg-2); border: 1px solid color-mix(in oklab, var(--fg) 12%, transparent); }
+.home-cta.ghost:hover { filter: none; background: color-mix(in oklab, var(--fg) 5%, transparent); }
+.home-cta svg { width: 15px; height: 15px; }
+.home-h1 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin: 8px 0 4px; color: var(--fg); }
+.home-sum { font-size: 12px; color: var(--muted); }
+.home-sum b { color: var(--fg); font-weight: 600; }
+.home-sum .a, .hm-chg .a { color: var(--add); } .home-sum .e, .hm-chg .e { color: var(--warn); } .home-sum .d, .hm-chg .d { color: var(--del); }
 
-/* 头部:问候 + 行内操作,同一行平衡布局 */
-.home-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
-/* 内容块错落入场,让首页"活"起来 */
-.home-stats { animation: home-hi-in .55s cubic-bezier(.2,.7,.2,1) .14s both; }
-.home-focus, .home-empty { animation: home-hi-in .55s cubic-bezier(.2,.7,.2,1) .2s both; }
-@media (prefers-reduced-motion: reduce) {
-  .home-aurora span { animation: none; }
-  .home-stats, .home-focus, .home-empty { animation: none; }
-}
-.home-hi { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 12.5px; font-weight: 600; color: var(--accent); font-family: var(--mono); letter-spacing: .04em; animation: home-hi-in .5s cubic-bezier(.2,.7,.2,1) both; }
-@keyframes home-hi-in { from { opacity: 0; transform: translateY(-5px); } }
-/* the ~ gently waves so the greeting feels alive */
-.home-hi-wave { display: inline-block; animation: home-wave 2.6s ease-in-out infinite; transform-origin: 70% 70%; }
-@keyframes home-wave { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(14deg); } 85% { transform: rotate(-8deg); } }
-/* live clock pill: mono time + weekday · date · 时段, muted so it sits under the accent greeting */
-.home-clock { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
-  background: color-mix(in oklab, var(--accent) 9%, transparent); color: var(--muted); font-weight: 500; }
-.home-clock .hc-time { color: var(--fg-2); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.home-clock .hc-sep { color: var(--faint); margin: 0 1px; }
-.home-clock .hc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.home-clock .hc-dot { position: relative; }
-.home-clock .hc-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); pointer-events: none; will-change: transform, opacity; animation: ff-ring 1.6s ease-out infinite; }
-/* 标题:fg→accent 的渐变文字 + 缓慢流光(背景位移),压出层次又不喧宾夺主。浅深两色都保持可读。 */
-.home-h1 { font-size: 30px; font-weight: 730; letter-spacing: -.022em; margin-top: 8px;
-  background: linear-gradient(100deg, var(--fg) 38%, color-mix(in oklab, var(--accent) 82%, var(--fg)) 62%, var(--fg) 88%);
-  background-size: 220% auto;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: home-hi-in .5s cubic-bezier(.2,.7,.2,1) .06s both, home-shine 7s ease-in-out 1.2s infinite; }
-@keyframes home-shine { 0%, 100% { background-position: 0% center; } 50% { background-position: 120% center; } }
-@media (prefers-reduced-motion: reduce) { .home-hi, .home-h1, .home-hi-wave, .home-clock .hc-dot, .home-clock .hc-dot::after { animation: none; } }
-.home-actions { display: flex; gap: 10px; flex: 0 0 auto; }
-.home-cta {
-  height: 38px; padding: 0 17px; border-radius: 10px; font-size: 13px; font-weight: 600;
-  display: inline-flex; align-items: center; gap: 8px;
-  background: var(--accent); color: var(--on-accent); transition: transform .14s, filter .14s, box-shadow .14s;
-  box-shadow: 0 6px 18px color-mix(in oklab, var(--accent) 24%, transparent);
-}
-.home-cta:hover { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 9px 24px color-mix(in oklab, var(--accent) 30%, transparent); }
-.home-cta.ghost { box-shadow: none; }
-.home-cta.ghost { background: var(--surface); color: var(--fg-2); border: 1px solid var(--border); }
-.home-cta.ghost:hover { background: var(--surface-2); }
-.home-cta svg { width: 16px; height: 16px; }
+.hm-sec { display: flex; align-items: baseline; gap: 8px; margin: 26px 2px 9px; font-size: 12px; font-weight: 600; color: var(--faint); }
+.hm-more { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--faint); }
+.hm-more:hover { color: var(--fg); }
 
-/* 概览统计:独立 bento 卡片,每张带一枚 accent 微光角标 + hover 上浮,信息一目了然又有质感。 */
-.home-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 26px; }
-.hs-cell { position: relative; overflow: hidden; padding: 15px 17px; display: flex; flex-direction: column; gap: 7px;
-  border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in oklab, var(--surface) 72%, transparent);
-  transition: transform .16s ease, border-color .16s, box-shadow .16s; }
-.hs-cell::after { content: ""; position: absolute; top: -26px; right: -22px; width: 74px; height: 74px; border-radius: 50%;
-  background: radial-gradient(circle, var(--accent-dim), transparent 68%); opacity: .55; pointer-events: none; }
-.hs-cell:hover { transform: translateY(-3px); border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
-  box-shadow: 0 14px 40px color-mix(in oklab, var(--accent) 22%, transparent), 0 0 0 1px color-mix(in oklab, var(--accent) 30%, transparent); }
-/* 悬停光晕:右上角的强调色光斑放大、提亮,配合下面的剑光与呼吸,让模块「亮起来」。 */
-.hs-cell::after { transition: opacity .18s ease, transform .18s ease; }
-.hs-cell:hover::after { opacity: .95; transform: scale(1.25); }
+/* 弱卡片:淡边框、没有底色;悬停只把边框和底稍微提一点 */
+.hm-card { display: block; width: 100%; text-align: left; border: 1px solid color-mix(in oklab, var(--fg) 9%, transparent);
+  border-radius: 12px; transition: border-color .14s, background .14s; }
+button.hm-card:hover { border-color: color-mix(in oklab, var(--fg) 18%, transparent); background: color-mix(in oklab, var(--fg) 3%, transparent); }
 
-/* ── hover 动效:聚光跟随 + 呼吸光晕(统计卡 + 焦点卡)──────────────────────────
-   内容抬到装饰层之上;聚光是一团柔光,跟着鼠标在卡面移动(位置由 JS 写入 --mx/--my,见 HomeView 的
-   onCardSpotlight),像手电隔着毛玻璃照过去;在背景与文字之间,不遮字;hover 期间辉光循环呼吸。 */
-.hs-cell > *, .focus-card > * { position: relative; z-index: 2; }
-.hs-cell::before, .focus-card::before {
-  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
-  background: radial-gradient(200px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--accent) 26%, transparent), transparent 62%);
-  opacity: 0; transition: opacity .28s ease;
-}
-.hs-cell:hover::before, .focus-card:hover::before { opacity: 1; }
-.hs-cell:hover, .focus-card:hover { animation: home-breathe 2.2s ease-in-out infinite; }
-@keyframes home-breathe {
-  0%, 100% { box-shadow: 0 12px 32px color-mix(in oklab, var(--accent) 16%, transparent), 0 0 0 1px color-mix(in oklab, var(--accent) 24%, transparent); }
-  50% { box-shadow: 0 18px 50px color-mix(in oklab, var(--accent) 34%, transparent), 0 0 0 1px color-mix(in oklab, var(--accent) 46%, transparent); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hs-cell:hover::before, .focus-card:hover::before,
-  .hs-cell:hover, .focus-card:hover { animation: none; }
-}
-.hs-k { font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
-.hs-v { font-family: var(--mono); font-size: 23px; font-weight: 680; color: var(--fg); letter-spacing: -.015em; line-height: 1.1; }
-.hs-v small { font-size: 13px; font-weight: 500; }
-@media (prefers-reduced-motion: reduce) { .hs-cell:hover { transform: none; } }
-.hs-v .a { color: var(--add); } .hs-v .e { color: var(--warn); } .hs-v .d { color: var(--del); }
+.hm-tile { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 8px; display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; color: var(--ws-on-fg); background: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
+.hm-tile.emoji { background: color-mix(in oklab, oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)) 22%, transparent); font-size: 15px; }
+.hm-title { display: block; min-width: 0; font-size: 13px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-sub { display: block; font-size: 11.5px; color: var(--faint); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-sub.mono { font-family: var(--mono); font-size: 11px; }
+.hm-faint { font-size: 11.5px; color: var(--faint); }
 
-.section-h { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 32px 0 12px; }
-.section-h::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: var(--accent); flex: 0 0 auto; }
+.hm-runs { display: flex; flex-direction: column; gap: 8px; }
+.hm-run { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.hm-run-main { flex: 1 1 auto; min-width: 0; }
+.hm-live { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--run); }
+.hm-live .pd { width: 7px; height: 7px; border-radius: 50%; background: var(--run); animation: ff-fade 1.6s ease-in-out infinite; }
+.hm-live.sm { margin-left: auto; }
+.hm-flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.hm-stage { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); }
+.hm-stage .sdot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+.hm-stage.s-ok .sdot { background: var(--ok); }
+.hm-stage.s-run { color: var(--fg); font-weight: 600; }
+.hm-stage.s-run .sdot { background: var(--run); }
+.hm-arrow { color: var(--faint); font-size: 11px; }
 
-/* 空态引导:首次没有任何工作区时出现,给出两条上手路径 */
-.home-empty { margin-top: 28px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); padding: 22px; }
-.he-title { font-size: 15px; font-weight: 650; color: var(--fg); }
-.he-sub { font-size: 12.5px; color: var(--muted); margin-top: 6px; max-width: 560px; line-height: 1.5; }
-.he-cards { display: flex; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
-.he-card { flex: 1; min-width: 220px; text-align: left; display: block; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); cursor: pointer; transition: border-color .15s, background .15s, transform .1s; }
-.he-card:hover { border-color: var(--accent); background: color-mix(in oklch, var(--accent) 8%, var(--surface-2)); }
-.he-card:active { transform: translateY(1px); }
-.he-ic { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in oklch, var(--accent) 16%, transparent); color: var(--accent); margin-bottom: 10px; }
-.he-ic svg { width: 18px; height: 18px; }
-.he-c-t { font-size: 13.5px; font-weight: 600; color: var(--fg); }
-.he-c-d { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+.hm-recent { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hm-sess { padding: 10px 12px; }
+.hm-sess .hm-title { font-weight: 550; }
+.hm-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; color: var(--faint); min-width: 0; }
+.hm-meta i { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 2px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
+.hm-ws { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-time { margin-left: auto; flex: 0 0 auto; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
 
-/* 焦点卡:当前进行中的工作区,作为页面唯一视觉锚点 */
-.home-focus { margin-top: 28px; }
-.focus-card {
-  text-align: left; width: 100%; display: block; position: relative; overflow: hidden;
-  background:
-    radial-gradient(120% 140% at 100% 0%, var(--accent-dim), transparent 55%),
-    var(--surface);
-  border: 1px solid var(--border-2); border-radius: 16px; padding: 20px 22px; transition: .16s;
-}
-.focus-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 16px 46px color-mix(in oklab, var(--accent) 22%, transparent), 0 0 0 1px color-mix(in oklab, var(--accent) 26%, transparent); }
-@media (prefers-reduced-motion: reduce) { .focus-card:hover { transform: none; } }
-.fc-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-/* ★和标题栏的 .tb-title .crumb 同一条毛病、同一个修法:flex item 的默认 min-width 是 auto
-   = min-content,一个不带空格的长工作区名的 min-content 就是它自己那么长 —— 于是这一行
-   撑破卡片,长名直接印到卡片右边框外面去。min-width:0 让它肯收缩,省略号收尾。 */
-.fc-name { font-size: 16px; font-weight: 660; letter-spacing: -.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fc-path { font-family: var(--mono); font-size: 11px; color: var(--faint); }
-/* ★分支和状态药丸不收缩:它们是短的、定长的,该让位的是名字。 */
-.fc-branch { font-family: var(--mono); font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
-.fc-branch svg { width: 12px; height: 12px; opacity: .7; }
-.fc-pill { flex: 0 0 auto; margin-left: auto; font-size: 10.5px; font-weight: 600; font-family: var(--mono); letter-spacing: .04em; padding: 4px 10px; border-radius: 99px; color: var(--run); background: var(--accent-dim); }
-.fc-sep { height: 1px; background: var(--border); margin: 16px 0; }
+.hm-ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.hm-wsc { padding: 12px; }
+.hm-wsc-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hm-wsc-name { min-width: 0; font-size: 13px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-pin { margin-left: auto; flex: 0 0 auto; font-size: 11px; color: var(--faint); }
+.hm-branch { display: block; margin: 8px 0 2px; font: 11px var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-wsc-f { display: flex; align-items: center; gap: 6px; }
+.hm-chg { font: 11px var(--mono); display: inline-flex; gap: 6px; }
 
-/* 编排流:阶段链 */
-.fc-flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.fc-stage { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
-.fc-stage .sdot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: 0 0 7px; }
-.fc-stage.s-ok .sdot { background: var(--ok); }
-.fc-stage.s-run .sdot { background: var(--run); box-shadow: 0 0 0 3px var(--accent-dim); animation: pulse 1.6s infinite; }
-.fc-stage.s-run { color: var(--fg); font-weight: 600; }
-.fc-stage.s-ok { color: var(--fg-2); }
-.fc-arrow { color: var(--faint); font-size: 12px; }
+/* ---- 第一次打开:编码代理 + 两个入口 ---- */
+.hm-first { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+.hm-agents { padding: 12px 14px; }
+.hm-agents-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.hm-agents-t { font-size: 13px; font-weight: 600; color: var(--fg); }
+.hm-sp { flex: 1; }
+.hm-link { font-size: 12px; color: var(--muted); }
+.hm-link:hover { color: var(--fg); }
+.hm-ag { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12.5px; }
+.hm-ag-dot { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--faint); }
+.hm-ag-dot.ok { background: var(--ok); border-color: var(--ok); }
+.hm-ag-name { flex: 0 0 120px; color: var(--fg-2); }
+.hm-ag code { flex: 1 1 auto; min-width: 0; padding: 4px 8px; border-radius: 6px; font: 11.5px var(--mono); color: var(--fg-2);
+  background: color-mix(in oklab, var(--fg) 5%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-ag .cli-copy { padding: 3px 9px; background: transparent; border-color: color-mix(in oklab, var(--fg) 12%, transparent); }
+.hm-ag-more { margin-top: 4px; font-size: 12px; color: var(--faint); }
+.hm-ag-more:hover { color: var(--fg); }
+.hm-starts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hm-start { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 18px; }
+.hm-start-ic { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; margin-bottom: 6px;
+  color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.hm-start-ic svg { width: 17px; height: 17px; }
+.hm-start-t { font-size: 14px; font-weight: 600; color: var(--fg); }
+.hm-start.primary { border-color: color-mix(in oklab, var(--accent) 40%, transparent); }
+button.hm-start.primary:hover { border-color: color-mix(in oklab, var(--accent) 65%, transparent); background: color-mix(in oklab, var(--accent) 6%, transparent); }
 
-/* 代理小头像行 */
-.fc-agents { display: flex; align-items: center; gap: 7px; margin-top: 14px; flex-wrap: wrap; }
-.fc-ag { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 7px; border-radius: 99px; background: var(--bg-2); border: 1px solid var(--border); font-size: 11.5px; color: var(--fg-2); }
-.fc-ag .agd { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
-.fc-ag.a-ok .agd { background: var(--ok); }
-.fc-ag.a-run { border-color: color-mix(in oklab, var(--accent) 40%, transparent); color: var(--fg); }
-.fc-ag.a-run .agd { background: var(--run); animation: pulse 1.6s infinite; }
-.fc-ag.a-wait { opacity: .55; }
-
-/* 进度 + 底部 */
-.fc-prog { margin-top: 16px; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.fc-prog i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
-.fc-foot { display: flex; align-items: center; gap: 16px; margin-top: 14px; font-size: 12px; color: var(--muted); }
-.fc-changes { font-family: var(--mono); display: inline-flex; gap: 9px; }
-.fc-changes .a { color: var(--add); } .fc-changes .e { color: var(--warn); } .fc-changes .d { color: var(--del); }
-.fc-enter { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
-.fc-enter svg { width: 15px; height: 15px; }
-
-/* 其他工作区:紧凑列表,次级权重,与焦点卡形成层级 */
-.home-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
-.wl-row { position: relative; text-align: left; width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 16px 13px 18px; border-top: 1px solid var(--border); transition: background .14s; }
-.wl-row:first-child { border-top: 0; }
-.wl-row:hover { background: var(--surface-2); }
-/* accent left-edge marker slides in on hover — a small "designed" cue tying rows to the accent system */
-.wl-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px; background: var(--accent); transform: scaleY(0); transition: transform .16s ease; }
-.wl-row:hover::before { transform: scaleY(1); }
-/* ★同一条毛病的第三处(前两处是标题栏面包屑和 .fc-name):原来是 flex:0 0 auto —— 名字
-   一长就把改动数、时间、状态标签整排顶出 .home-list(它是 overflow:hidden,所以是**看不见**
-   而不是溢出来),右半行凭空消失。改成可收缩 + 省略号,并给一个上限别把路径挤没。 */
-.wl-name { font-size: 13.5px; font-weight: 580; flex: 0 1 auto; min-width: 0; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .14s; }
-.wl-row:hover .wl-name { color: var(--accent); }
-.wl-path { font-family: var(--mono); font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
-.wl-changes { font-family: var(--mono); font-size: 11px; color: var(--muted); flex: 0 0 auto; }
-.wl-changes .a { color: var(--add); } .wl-changes .e { color: var(--warn); } .wl-changes .d { color: var(--del); }
-.wl-time { font-size: 11px; color: var(--faint); flex: 0 0 auto; width: 78px; text-align: right; }
-.wl-tag { flex: 0 0 auto; font-size: 10px; font-weight: 600; font-family: var(--mono); letter-spacing: .04em; padding: 3px 8px; border-radius: 99px; }
-.tag-run { color: var(--run); background: var(--accent-dim); }
-.tag-ok { color: var(--ok); background: oklch(74% 0.15 150 / 0.14); }
-.tag-idle { color: var(--faint); background: var(--surface-2); }
-.tag-err { color: var(--err); background: oklch(68% 0.18 25 / 0.14); }
-
-/* Running-status dot shown on the focus card header + each workspace row. The base + run variant
-   used to be assumed present in shell.css but weren't defined anywhere, so the dot rendered as a
-   zero-size invisible span — home showed no "running" animation. Defined here now. */
-.ws-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; display: inline-block; background: var(--faint); }
-.ws-dot.run { background: var(--run); box-shadow: 0 0 0 3px var(--accent-dim); animation: pulse 1.4s infinite; }
-.ws-dot.ok { background: var(--ok); }
-.ws-dot.err { background: var(--err); }
-
-/* install-banner: shown when zero built-in agents are detected */
+/* 一个编码代理都没装时的横幅(InstallBanner,非首次使用时才出现) */
 .install-banner { margin: 0 0 16px; padding: 16px 18px; border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--border)); border-radius: 14px; background: color-mix(in oklab, var(--accent) 7%, transparent); }
 .ib-title { font-weight: 700; font-size: 15px; }
 .ib-sub { color: var(--fg-2); font-size: 12.5px; margin-top: 3px; }
@@ -237,30 +120,7 @@ html:is([data-bg-scope="app"], [data-home-bg="on"]) .wl-row:hover { background: 
 .ib-btn.primary { background: var(--accent); color: #0b1020; border-color: transparent; }
 
 /* quickstart: first-run three-step guide, shown only in the empty state (no workspaces) */
-.quickstart { margin-top: 20px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); padding: 20px 22px; }
-.qs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.qs-title { font-size: 15px; font-weight: 650; color: var(--fg); }
-.qs-sub { font-size: 12.5px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
-.qs-close { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border: none; border-radius: 7px; background: transparent; color: var(--faint); font-size: 17px; line-height: 1; cursor: pointer; }
-.qs-close:hover { background: var(--surface-2); color: var(--fg); }
-.qs-steps { margin-top: 16px; display: flex; flex-direction: column; gap: 14px; }
-.qs-step { padding: 13px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
-.qs-step-h { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; color: var(--fg); }
-.qs-num { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in oklch, var(--accent) 16%, transparent); color: var(--accent); font-size: 12px; font-weight: 700; }
-.qs-hint { font-size: 12px; color: var(--muted); margin-top: 7px; line-height: 1.55; }
-.qs-hint.faint { color: var(--faint); }
-.qs-rows { margin-top: 9px; display: flex; flex-direction: column; gap: 7px; }
-.qs-row { display: flex; align-items: center; gap: 8px; }
-.qs-row-name { flex: 0 0 96px; font-size: 12px; color: var(--fg-2); }
-.qs-row code { flex: 1; padding: 6px 9px; border-radius: 7px; background: var(--surface); font-size: 12px; overflow-wrap: anywhere; }
-.qs-ok { font-size: 12px; color: var(--ok); font-weight: 600; }
-.qs-actions { margin-top: 11px; display: flex; gap: 8px; flex-wrap: wrap; }
-.qs-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); cursor: pointer; font-size: 13px; }
-.qs-btn:hover { border-color: var(--accent); }
-.qs-btn.primary { background: var(--accent); color: #0b1020; border-color: transparent; }
 
-/* 首页空态的第三种:还没拉到 / 拉不到(切主机、重连)。★不画卡片、不加底 —— 只是一句话,
-   因为它是**临时**状态,给它一张卡会让人以为这就是这台机器的最终样子。 */
 .home-state { padding: 26px 4px 8px; font-size: 13px; line-height: 1.7; color: var(--muted); }
 .home-state .hs-t { font-size: 14.5px; font-weight: 600; color: var(--fg-2); }
 .home-state .hs-d { margin-top: 4px; word-break: break-word; }

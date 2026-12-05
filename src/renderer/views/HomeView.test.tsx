@@ -1,209 +1,131 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { HomeView } from './HomeView'
-import type { WorkspaceMeta, HomeStats } from '@shared/types'
+import type { WorkspaceMeta, HomeStats, ChatSession, ProviderInfo } from '@shared/types'
 
-const workspaces: WorkspaceMeta[] = [
-  { name: 'design-system', path: '~/code/ds', projectCount: 2, workflowId: 'standard', status: 'idle', pinned: false, archived: false, archivedAt: null, createdAt: 0, description: '' },
-  { name: 'api-gw', path: '~/code/api', projectCount: 1, workflowId: 'standard', status: 'idle', pinned: false, archived: false, archivedAt: null, createdAt: 0, description: '' }
-]
+const ws = (name: string, path: string, extra: Partial<WorkspaceMeta> = {}): WorkspaceMeta =>
+  ({ name, path, projectCount: 1, workflowId: 'standard', status: 'idle', pinned: false, archived: false, archivedAt: null, createdAt: 0, description: '', ...extra })
+const now = Date.now()
+const workspaces = [ws('design-system', '~/code/ds'), ws('api-gw', '~/code/api')]
 const stats: HomeStats = {
-  '~/code/ds': { branch: 'forge/design', changes: { a: 3, e: 7, d: 1 }, updatedAt: Date.now() - 5 * 60_000, lastMessageAt: Date.now() - 5 * 60_000 },
-  '~/code/api': { branch: 'forge/api', changes: { a: 0, e: 0, d: 0 }, updatedAt: Date.now() - 3 * 3600_000, lastMessageAt: 0 },
+  '~/code/ds': { branch: 'forge/design', changes: { a: 3, e: 7, d: 1 }, updatedAt: now - 5 * 60_000, lastMessageAt: now - 5 * 60_000 },
+  '~/code/api': { branch: 'forge/api', changes: { a: 0, e: 0, d: 0 }, updatedAt: now - 3 * 3600_000, lastMessageAt: 0 },
 }
+const sess = (id: string, title: string, ago: number, extra: Partial<ChatSession> = {}): ChatSession =>
+  ({ id, title, mode: 'chat', createdAt: now - ago, lastMessageAt: now - ago, ...extra } as ChatSession)
+const base = { workspaces, stats, onNew: vi.fn(), onOpenDir: vi.fn(), onQuickFolder: vi.fn(), onOpenWorkspace: vi.fn(), onOpenSettings: vi.fn() }
 
+let providers: Partial<ProviderInfo>[] = []
 beforeEach(() => {
-  // InstallBanner (rendered inside HomeView) calls detectProviders; mock it to return an installed provider
-  // so the banner is hidden and does not interfere with HomeView-specific assertions.
-  ;(window as any).forge = { detectProviders: async () => [{ id: 'claude', displayName: 'Claude Code', installed: true, models: [] }] }
-  // This jsdom environment has no localStorage; stub a fresh minimal store per test so the
-  // quick-start dismiss persistence is testable (same approach as useResizable/expandedWs tests).
-  const store: Record<string, string> = {}
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store[k] ?? null,
-    setItem: (k: string, v: string) => { store[k] = v },
-    removeItem: (k: string) => { delete store[k] },
+  providers = [{ id: 'claude', displayName: 'Claude Code', installed: true, models: [], authCmd: 'claude' }]
+  ;(window as any).forge = { detectProviders: async () => providers }
+})
+
+describe('HomeView · H1', () => {
+  it('header: greeting, actions, title, one summary line', () => {
+    const onNew = vi.fn(), onOpenDir = vi.fn()
+    const { container } = render(<HomeView {...base} onNew={onNew} onOpenDir={onOpenDir} busyPaths={new Set(['~/code/ds'])} />)
+    expect(screen.getByText('继续构建')).toBeInTheDocument()
+    const sum = container.querySelector('.home-sum')!
+    expect(sum.textContent).toContain('2 个工作区')
+    expect(sum.textContent).toContain('1 个在运行')
+    expect(sum.textContent).toContain('+3')
+    fireEvent.click(screen.getByText('新建工作区')); expect(onNew).toHaveBeenCalled()
+    fireEvent.click(screen.getByText('打开本地目录')); expect(onOpenDir).toHaveBeenCalled()
+  })
+
+  it('workspace cards: tile, branch, change counts; click opens; archived hidden; pinned first', () => {
+    const onOpenWorkspace = vi.fn()
+    const list = [ws('b-ws', '/b'), ws('pinned-a', '/a', { pinned: true }), ws('gone', '/g', { archived: true })]
+    const { container } = render(<HomeView {...base} workspaces={list} stats={{ '/b': stats['~/code/ds'] }} onOpenWorkspace={onOpenWorkspace} />)
+    const cards = [...container.querySelectorAll('.hm-wsc')] as HTMLElement[]
+    expect(cards.map(c => c.querySelector('.hm-wsc-name')?.textContent)).toEqual(['pinned-a', 'b-ws'])
+    expect(within(cards[0]).getByText('置顶')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('forge/design')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('~7')).toBeInTheDocument()
+    expect(cards[0].querySelector('.hm-tile')?.textContent).toBe('PA')
+    fireEvent.click(cards[1]); expect(onOpenWorkspace).toHaveBeenCalledWith(list[0])
+  })
+
+  it('the workspace tile uses the picked hue', () => {
+    const { container } = render(<HomeView {...base} workspaceHues={{ '~/code/api': 300 }} />)
+    const tile = container.querySelector('[data-ws="~/code/api"] .hm-tile') as HTMLElement
+    expect(tile.style.getPropertyValue('--ws-h')).toBe('300')
+  })
+
+  it('最近会话: newest 4 across workspaces, running ones go to 正在运行 instead; clicks open the session', () => {
+    const onOpenSession = vi.fn()
+    const sessionsByWs = {
+      '~/code/ds': [sess('d1', '修复登录', 60_000, { agentId: 'claude' }), sess('d2', '旧的', 9 * 86_400_000)],
+      '~/code/api': [sess('a1', '接口限流', 30_000), sess('a2', '写文档', 3_600_000), sess('a3', '加日志', 7_200_000)],
+    }
+    const { container } = render(<HomeView {...base} sessionsByWs={sessionsByWs} runningSessionIds={new Set(['d1'])}
+      agentLabel={id => (id === 'claude' ? 'Claude Code' : id)} onOpenSession={onOpenSession} />)
+    const run = container.querySelector('.hm-run')!
+    expect(run.querySelector('.hm-title')?.textContent).toBe('修复登录')
+    expect(run.querySelector('.hm-sub')?.textContent).toBe('design-system · Claude Code')
+    expect(within(run as HTMLElement).getByText('运行中')).toBeInTheDocument()
+    const recent = [...container.querySelectorAll('.hm-sess .hm-title')].map(e => e.textContent)
+    expect(recent).toEqual(['接口限流', '写文档', '加日志', '旧的'])
+    fireEvent.click(container.querySelector('.hm-sess')!)
+    expect(onOpenSession).toHaveBeenCalledWith('~/code/api', 'a1')
+    fireEvent.click(run)
+    expect(onOpenSession).toHaveBeenCalledWith('~/code/ds', 'd1')
+  })
+
+  it('a running workspace with no matching session still shows up under 正在运行', () => {
+    const { container } = render(<HomeView {...base} busyPaths={new Set(['~/code/api'])} />)
+    expect(container.querySelector('.hm-run .hm-title')?.textContent).toBe('api-gw')
+  })
+
+  it('no running / no sessions → those sections are not rendered', () => {
+    render(<HomeView {...base} />)
+    expect(screen.queryByText('正在运行')).toBeNull()
+    expect(screen.queryByText('最近会话')).toBeNull()
+  })
+
+  it('「全部」opens the recent view', () => {
+    const onShowAllRecent = vi.fn()
+    render(<HomeView {...base} sessionsByWs={{ '~/code/ds': [sess('d1', 'x', 1000)] }} onShowAllRecent={onShowAllRecent} />)
+    fireEvent.click(screen.getByText('全部 ›'))
+    expect(onShowAllRecent).toHaveBeenCalled()
   })
 })
 
-describe('HomeView', () => {
-  it('renders greeting, actions, stats, focus card + other-workspaces list; routes clicks', () => {
-    const onNew = vi.fn(); const onOpenDir = vi.fn(); const onOpenWorkspace = vi.fn()
-    render(<HomeView workspaces={workspaces} stats={stats} activeRunPath="~/code/ds" onNew={onNew} onOpenDir={onOpenDir} onQuickFolder={() => {}} onOpenWorkspace={onOpenWorkspace} onOpenSettings={() => {}} />)
-    expect(screen.getByText('新建工作区')).toBeInTheDocument()
-    expect(screen.getByText('打开本地目录')).toBeInTheDocument()
-    expect(screen.getByText('工作区')).toBeInTheDocument()
-    expect(screen.getByText('今日改动')).toBeInTheDocument()
-    // design-system is the running workspace → focus card (shows its branch); api-gw → list
-    expect(screen.getByText('design-system')).toBeInTheDocument()
-    expect(screen.getByText('forge/design')).toBeInTheDocument()
-    expect(screen.getByText('其他工作区')).toBeInTheDocument()
-    expect(screen.getByText('api-gw')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByText('新建工作区'))
-    expect(onNew).toHaveBeenCalled()
-    fireEvent.click(screen.getByText('打开本地目录'))
-    expect(onOpenDir).toHaveBeenCalled()
-    fireEvent.click(screen.getByText('design-system'))
-    expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[0])
-    fireEvent.click(screen.getByText('api-gw'))
-    expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[1])
-  })
-
-  it('only shows a status badge for the running workspace; hides 失败/已完成/空闲', () => {
-    const ws: WorkspaceMeta[] = [
-      { name: 'running-ws', path: '~/code/run', projectCount: 1, workflowId: 'standard', status: 'idle', pinned: false, archived: false, archivedAt: null, createdAt: 0, description: '' },
-      { name: 'failed-ws', path: '~/code/fail', projectCount: 1, workflowId: 'standard', status: 'err', pinned: false, archived: false, archivedAt: null, createdAt: 0, description: '' },
-      { name: 'done-ws', path: '~/code/done', projectCount: 1, workflowId: 'standard', status: 'ok', pinned: false, archived: false, archivedAt: null, createdAt: 0, description: '' },
+describe('HomeView · 第一次打开', () => {
+  it('shows 开始使用, installed agents with the login command, and the two entry cards', async () => {
+    const onQuickFolder = vi.fn(), onNew = vi.fn()
+    providers = [
+      { id: 'claude', displayName: 'Claude Code', installed: true, models: [], authCmd: 'claude' },
+      { id: 'codex', displayName: 'Codex', installed: true, models: [], authCmd: 'codex login', auth: 'ok' },
+      { id: 'gemini', displayName: 'Gemini CLI', installed: false, models: [], installCmd: 'npm i -g @google/gemini-cli' },
     ]
-    render(<HomeView workspaces={ws} stats={{}} activeRunPath="~/code/run" onNew={() => {}} onOpenDir={() => {}} onQuickFolder={() => {}} onOpenWorkspace={() => {}} onOpenSettings={() => {}} />)
-    // the active run shows 运行中; every other state shows no status text at all
-    expect(screen.getByText('运行中')).toBeInTheDocument()
-    expect(screen.queryByText('失败')).toBeNull()
-    expect(screen.queryByText('已完成')).toBeNull()
-    expect(screen.queryByText('空闲')).toBeNull()
+    const { container } = render(<HomeView {...base} workspaces={[]} onQuickFolder={onQuickFolder} onNew={onNew} />)
+    expect(screen.getByText('开始使用')).toBeInTheDocument()
+    expect(await screen.findByText('已安装 2 个')).toBeInTheDocument()
+    expect(screen.getByText('claude')).toBeInTheDocument()          // 没确认登录 → 给登录命令
+    expect(screen.getByText('已登录')).toBeInTheDocument()          // codex 已登录
+    expect(screen.queryByText('npm i -g @google/gemini-cli')).toBeNull()
+    fireEvent.click(screen.getByText('还有 1 个没装'))
+    expect(screen.getByText('npm i -g @google/gemini-cli')).toBeInTheDocument()
+    expect(container.querySelector('.home-sum')).toBeNull()
+    fireEvent.click(screen.getByText('选个文件夹，直接对话')); expect(onQuickFolder).toHaveBeenCalled()
+    fireEvent.click(screen.getByText('新建项目工作区')); expect(onNew).toHaveBeenCalled()
   })
 
-  it('shows per-workspace change counts and an empty marker when there are none', () => {
-    render(<HomeView workspaces={workspaces} stats={stats} activeRunPath="~/code/ds" onNew={() => {}} onOpenDir={() => {}} onQuickFolder={() => {}} onOpenWorkspace={() => {}} onOpenSettings={() => {}} />)
-    // focus card (design-system) has 3 added / 7 edited / 1 deleted
-    const focus = document.querySelector('.focus-card') as HTMLElement
-    expect(within(focus).getByText('+3')).toBeInTheDocument()
-    expect(within(focus).getByText('~7')).toBeInTheDocument()
-    expect(within(focus).getByText('−1')).toBeInTheDocument()
-    // api-gw row has zero changes → 无改动
-    const row = document.querySelector('.wl-row') as HTMLElement
-    expect(within(row).getByText('无改动')).toBeInTheDocument()
+  it('nothing installed → install commands are listed right away', async () => {
+    providers = [{ id: 'claude', displayName: 'Claude Code', installed: false, models: [], installCmd: 'curl -fsSL https://claude.ai/install.sh | bash' }]
+    render(<HomeView {...base} workspaces={[]} />)
+    expect(await screen.findByText('curl -fsSL https://claude.ai/install.sh | bash')).toBeInTheDocument()
+    expect(screen.getByText('已安装 0 个')).toBeInTheDocument()
   })
 
-  it('hides archived workspaces from the focus card, list and count', () => {
-    const ws: WorkspaceMeta[] = [
-      { name: 'active-ws', path: '~/code/act', projectCount: 1, workflowId: 'standard', status: 'idle', pinned: false, archived: false, archivedAt: null, createdAt: 0, description: '' },
-      { name: 'archived-ws', path: '~/code/arc', projectCount: 1, workflowId: 'standard', status: 'idle', pinned: false, archived: true, archivedAt: 1, createdAt: 0, description: '已归档' },
-    ]
-    render(<HomeView workspaces={ws} stats={{}} onNew={() => {}} onOpenDir={() => {}} onQuickFolder={() => {}} onOpenWorkspace={() => {}} onOpenSettings={() => {}} />)
-    expect(screen.getByText('active-ws')).toBeInTheDocument()
-    expect(screen.queryByText('archived-ws')).toBeNull()
-    // 工作区 count reflects only the non-archived workspace
-    const cell = screen.getByText('工作区').closest('.hs-cell') as HTMLElement
-    expect(within(cell).getByText('1')).toBeInTheDocument()
-  })
-
-  it('sorts pinned workspaces to the top (pinned becomes focus when nothing is running)', () => {
-    const ws: WorkspaceMeta[] = [
-      { name: 'plain-a', path: '~/code/a', projectCount: 1, workflowId: 'standard', status: 'idle', pinned: false, archived: false, archivedAt: null, createdAt: 0, description: '' },
-      { name: 'pinned-b', path: '~/code/b', projectCount: 1, workflowId: 'standard', status: 'idle', pinned: true, archived: false, archivedAt: null, createdAt: 0, description: '' },
-    ]
-    render(<HomeView workspaces={ws} stats={{}} onNew={() => {}} onOpenDir={() => {}} onQuickFolder={() => {}} onOpenWorkspace={() => {}} onOpenSettings={() => {}} />)
-    // pinned-b sorts to the top → becomes the focus card even though it is second in the array
-    const focus = document.querySelector('.focus-card') as HTMLElement
-    expect(within(focus).getByText('pinned-b')).toBeInTheDocument()
-  })
-
-  it('shows the empty-state onboarding with a folder-only path when there are no workspaces', () => {
-    const onQuickFolder = vi.fn()
-    const onNew = vi.fn()
-    render(<HomeView workspaces={[]} stats={{}} onNew={onNew} onOpenDir={() => {}} onQuickFolder={onQuickFolder} onOpenWorkspace={() => {}} onOpenSettings={() => {}} />)
-    expect(screen.getByText('从这里开始')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('选个文件夹 · 直接对话'))
-    expect(onQuickFolder).toHaveBeenCalled()
-    fireEvent.click(screen.getByText('配置项目工作区'))
-    expect(onNew).toHaveBeenCalled()
-  })
-
-  it('hides the empty-state onboarding once a workspace exists', () => {
-    render(<HomeView workspaces={workspaces} stats={stats} onNew={() => {}} onOpenDir={() => {}} onQuickFolder={() => {}} onOpenWorkspace={() => {}} onOpenSettings={() => {}} />)
-    expect(screen.queryByText('从这里开始')).toBeNull()
-  })
-
-  describe('quick-start guide (first-run onboarding)', () => {
-    const mixedProviders = [
-      { id: 'claude', displayName: 'Claude Code', installed: true, models: [], installCmd: 'curl -fsSL https://claude.ai/install.sh | bash', authCmd: 'claude' },
-      { id: 'codex', displayName: 'Codex', installed: false, models: [], installCmd: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', authCmd: 'codex' },
-    ]
-    const renderEmpty = (over: Partial<Parameters<typeof HomeView>[0]> = {}) =>
-      render(<HomeView workspaces={[]} stats={{}} onNew={() => {}} onOpenDir={() => {}} onQuickFolder={() => {}} onOpenWorkspace={() => {}} onOpenSettings={() => {}} {...over} />)
-
-    it('renders the three-step guide in the empty state when not dismissed', async () => {
-      ;(window as any).forge = { detectProviders: async () => mixedProviders }
-      renderEmpty()
-      expect(await screen.findByText('快速开始')).toBeInTheDocument()
-      expect(screen.getByText(/安装编码代理 CLI/)).toBeInTheDocument()
-      expect(screen.getByText(/登录 CLI/)).toBeInTheDocument()
-      expect(screen.getByText(/开始使用/)).toBeInTheDocument()
-      // installed provider shows the installed check; uninstalled one shows its install command + copy
-      expect(screen.getByText('✓ 已安装')).toBeInTheDocument()
-      expect(screen.getByText('curl -fsSL https://chatgpt.com/codex/install.sh | sh')).toBeInTheDocument()
-    })
-
-    it('does not render once a workspace exists', async () => {
-      ;(window as any).forge = { detectProviders: async () => mixedProviders }
-      render(<HomeView workspaces={workspaces} stats={stats} onNew={() => {}} onOpenDir={() => {}} onQuickFolder={() => {}} onOpenWorkspace={() => {}} onOpenSettings={() => {}} />)
-      await waitFor(() => expect(document.querySelector('.quickstart')).toBeNull())
-      expect(screen.queryByText('快速开始')).toBeNull()
-    })
-
-    it('dismiss (不再显示) hides the card and persists to localStorage', async () => {
-      ;(window as any).forge = { detectProviders: async () => mixedProviders }
-      renderEmpty()
-      await screen.findByText('快速开始')
-      fireEvent.click(screen.getByLabelText('不再显示'))
-      expect(screen.queryByText('快速开始')).toBeNull()
-      expect(localStorage.getItem('forge.quickstartDismissed')).toBe('1')
-    })
-
-    it('stays hidden when previously dismissed', async () => {
-      localStorage.setItem('forge.quickstartDismissed', '1')
-      ;(window as any).forge = { detectProviders: async () => mixedProviders }
-      renderEmpty()
-      await waitFor(() => expect(document.querySelector('.quickstart')).toBeNull())
-    })
-
-    it('shows the authCmd with copy for installed providers in step 2', async () => {
-      ;(window as any).forge = { detectProviders: async () => mixedProviders }
-      renderEmpty()
-      await screen.findByText('快速开始')
-      const step2 = screen.getByText(/登录 CLI/).closest('.qs-step') as HTMLElement
-      expect(within(step2).getByText('claude')).toBeInTheDocument()          // authCmd of the installed provider
-      expect(within(step2).getByText('复制')).toBeInTheDocument()             // copy button next to it
-      expect(within(step2).queryByText('codex')).toBeNull()                   // uninstalled → no login row
-      expect(within(step2).getByText(/否则无法对话/)).toBeInTheDocument()
-    })
-
-    it('simplifies step 1 (no repeated install commands) when the InstallBanner already lists them', async () => {
-      ;(window as any).forge = { detectProviders: async () => mixedProviders.map(p => ({ ...p, installed: false })) }
-      renderEmpty()
-      await screen.findByText('快速开始')
-      const step1 = screen.getByText(/安装编码代理 CLI/).closest('.qs-step') as HTMLElement
-      // InstallBanner (zero installed) already lists the commands; step 1 just points at it
-      expect(within(step1).queryByText('curl -fsSL https://claude.ai/install.sh | bash')).toBeNull()
-      expect(within(step1).getByText(/上方/)).toBeInTheDocument()
-    })
-
-    it('routes the step-3 entry buttons to onQuickFolder / onNew', async () => {
-      ;(window as any).forge = { detectProviders: async () => mixedProviders }
-      const onQuickFolder = vi.fn(); const onNew = vi.fn()
-      renderEmpty({ onQuickFolder, onNew })
-      await screen.findByText('快速开始')
-      fireEvent.click(screen.getByText('选择文件夹开始对话'))
-      expect(onQuickFolder).toHaveBeenCalled()
-      fireEvent.click(screen.getByText('创建工作区'))
-      expect(onNew).toHaveBeenCalled()
-    })
-  })
-
-  it('fills the focus card with live stages and agents from the engine run', () => {
-    const run = {
-      id: 'r1', workspaceName: 'design-system', workspacePath: '~/code/ds', status: 'run' as const,
-      projects: [{ name: 'web', cwd: '~/code/ds/web' }], pending: [],
-      stages: [
-        { key: 'requirement', name: '需求评估', state: 'ok' as const, agents: [{ id: 'a1', name: '需求代理', role: '需求', provider: 'claude', model: 'opus-4.8', state: 'ok' as const, logs: [] }] },
-        { key: 'develop', name: '代码开发', state: 'run' as const, agents: [{ id: 'a2', name: '开发代理', role: '开发', provider: 'claude', model: 'opus-4.8', state: 'run' as const, logs: [] }] },
-      ],
-    }
-    render(<HomeView workspaces={workspaces} stats={stats} activeRunPath="~/code/ds" run={run} onNew={() => {}} onOpenDir={() => {}} onQuickFolder={() => {}} onOpenWorkspace={() => {}} onOpenSettings={() => {}} />)
-    expect(screen.getByText('需求评估')).toBeInTheDocument()
-    expect(screen.getByText('代码开发')).toBeInTheDocument()
-    expect(screen.getByText('开发代理')).toBeInTheDocument()
+  it('loading / error states are not mistaken for a first run', () => {
+    const { rerender } = render(<HomeView {...base} workspaces={[]} listLoading />)
+    expect(screen.queryByText('开始使用')).toBeNull()
+    expect(document.querySelector('.hm-first')).toBeNull()
+    rerender(<HomeView {...base} workspaces={[]} listError="连不上" hostLabel="mac-mini" />)
+    expect(screen.getByText('读不到「mac-mini」的工作区')).toBeInTheDocument()
+    expect(document.querySelector('.hm-first')).toBeNull()
   })
 })
