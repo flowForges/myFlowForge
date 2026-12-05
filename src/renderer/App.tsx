@@ -80,9 +80,21 @@ import { applyChatGateEvent, type ChatGateMap } from './state/chatGates'
 import { ChatHtmlCtx } from './views/chat/markdown'
 import { switchToSessionInOtherWorkspace } from './state/crossWsSession'
 
+const INSP_COLLAPSED_KEY = 'forge.inspCollapsed'
+
 export function App() {
   const [collapsed, setCollapsed] = useState(false)
-  const [inspCollapsed, setInspCollapsed] = useState(false)
+  // 右侧面板:第一次打开默认收起;之后用户开 / 收的状态记在本机,下次启动照旧(整个 app 一个状态)。
+  const [inspCollapsed, setInspCollapsedRaw] = useState<boolean>(() => {
+    try { const v = localStorage.getItem(INSP_COLLAPSED_KEY); return v === null ? true : v === '1' } catch { return true }
+  })
+  const setInspCollapsed = useCallback((v: boolean | ((c: boolean) => boolean)) => {
+    setInspCollapsedRaw(prev => {
+      const next = typeof v === 'function' ? v(prev) : v
+      try { localStorage.setItem(INSP_COLLAPSED_KEY, next ? '1' : '0') } catch { /* storage unavailable */ }
+      return next
+    })
+  }, [])
   // 全局搜索(Cmd+Shift+F)信号:每次触发 +1,WorkspaceView 据此展开检查器→切到文件树→聚焦搜索框。
   const [searchSignal, setSearchSignal] = useState(0)
   // 启动默认落在首页(HomeView):新用户没有工作区时不再看到一个空的 WorkspaceView。
