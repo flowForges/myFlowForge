@@ -687,3 +687,48 @@
   border: 1px solid color-mix(in oklab, var(--err) 32%, transparent);
   border-radius: 8px; padding: 8px 10px; margin-bottom: 10px;
 }
+
+/* ==== 概览 · 2026-12 改版(弱卡片:沿用 .ic-card 的淡边,不加底色) ==== */
+#mainChat .ic-card { margin-bottom: 10px; }
+.ic-card-h { display: flex; align-items: center; gap: 6px; }
+.ov-h-r { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ov-add { color: var(--ok); } .ov-del { color: var(--err); }
+.ov-agent { display: flex; align-items: baseline; gap: 7px; min-width: 0; font-size: 13.5px; font-weight: 650; color: var(--fg); }
+.ov-agent-sub { min-width: 0; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-path { display: flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 5px; padding: 0; font: 11.5px var(--mono); color: var(--muted); text-align: left; }
+.ov-path-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-copy { flex: 0 0 auto; display: inline-flex; color: var(--faint); font-family: inherit; font-size: 10.5px; }
+.ov-copy svg { width: 12px; height: 12px; }
+.ov-path:hover .ov-copy { color: var(--fg-2); }
+.ov-repos { margin-top: 10px; padding-top: 9px; border-top: 1px dashed color-mix(in oklab, var(--fg) 11%, transparent); }
+.ov-repos-h { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: var(--faint); margin-bottom: 6px; }
+.ov-repos-h .ov-branch { margin-left: auto; }
+.ov-repo-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ov-repo-chips span { font-size: 12px; color: var(--fg-2); padding: 2px 8px; border-radius: 6px; background: color-mix(in oklab, var(--fg) 5%, transparent); }
+.ov-repo { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 0; font-size: 12.5px; color: var(--fg-2); }
+.ov-repo-n { flex: 0 1 auto; max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-branch { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font: 11px var(--mono); color: var(--muted); padding: 2px 6px; border-radius: 6px; background: color-mix(in oklab, var(--fg) 5%, transparent); }
+.ov-branch svg { flex: 0 0 11px; width: 11px; height: 11px; }
+.ov-branch span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-more, .ov-link { display: inline-block; margin-top: 5px; padding: 0; font-size: 11.5px; font-weight: 500; color: var(--accent); }
+.ov-chg { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; }
+.ov-chg-p { flex: 1 1 auto; min-width: 0; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-chg-p.mono { font-family: var(--mono); font-size: 11.5px; }
+.ov-chg-n { flex: 0 0 auto; font-size: 11px; color: var(--faint); }
+.ov-chg .ov-add, .ov-chg .ov-del { flex: 0 0 auto; font: 11px var(--mono); }
+.ov-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ov-thumb { aspect-ratio: 1; border-radius: 7px; overflow: hidden; display: grid; place-items: center; padding: 0;
+  background: color-mix(in oklab, var(--fg) 6%, transparent); font: 600 9px var(--mono); color: var(--faint); }
+.ov-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ov-file { display: flex; align-items: center; gap: 7px; width: 100%; margin-top: 6px; padding: 0; font-size: 12px; color: var(--fg-2); text-align: left; }
+.ov-file b { flex: 0 0 auto; font: 600 9px/1 var(--mono); padding: 3px 4px; border-radius: 4px; background: color-mix(in oklab, var(--fg) 9%, transparent); color: var(--muted); }
+.ov-file span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-fold-h { display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; font-size: 12px; color: var(--muted); text-align: left; }
+.ov-fold-c { display: inline-flex; color: var(--faint); transition: transform .15s; } .ov-fold-c svg { width: 11px; height: 11px; }
+.ov-fold-c.open { transform: rotate(90deg); }
+.ov-fold-b { margin-top: 10px; }
+/* 工作流卡:编辑做成链接,启动做成浅底强调色,不再是实心大按钮 */
+.wf-glance .wf-edit-btn { background: none; border: none; padding: 0; color: var(--accent); font-size: 11.5px; font-weight: 500; }
+.wf-glance .wf-edit-btn:hover:not(:disabled) { background: none; text-decoration: underline; }
+.wf-glance .wf-launch-btn { color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.wf-glance .wf-launch-btn:hover:not(:disabled) { filter: none; background: color-mix(in oklab, var(--accent) 20%, transparent); }

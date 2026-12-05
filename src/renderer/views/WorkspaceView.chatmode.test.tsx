@@ -73,7 +73,9 @@ describe('WorkspaceView 对话模式/工作流模式 inspector', () => {
 
   it('does not show the removed workflow-conversion card in chat mode', async () => {
     const { container } = render(<WorkspaceView engine={idleEngine} providers={providers} workspacePath="/ws" />)
-    // Wait for the async workspace load → the unified 工作流 panel's first workflow auto-expands.
+    // Wait for the async workspace load; workflows start collapsed — open the first one.
+    await waitFor(() => expect(container.querySelector('.wf-glance-head')).toBeTruthy())
+    fireEvent.click(container.querySelector('.wf-glance-head')!)
     await waitFor(() => expect(container.querySelector('.wf-glance-stages')).toBeTruthy())
     // The old manual "把这次对话转为工作流" conversion card is gone.
     expect(screen.queryByText('把这次对话转为工作流')).toBeNull()
@@ -108,7 +110,9 @@ describe('WorkspaceView 对话模式/工作流模式 inspector', () => {
     })
 
     const inspector = container.querySelector('#mainChat')!
-    expect(inspector).toHaveTextContent('已加载 SKILL / RULE / MCP')
+    // 收在一行里,点开才展开
+    await waitFor(() => expect(inspector).toHaveTextContent('已加载的技能和 MCP'))
+    fireEvent.click(inspector.querySelector('.ov-fold-h')!)
     expect(inspector).toHaveTextContent('conversation')
     expect(inspector).toHaveTextContent('Project interaction rule')
     const chat = container.querySelector('.chat')!
@@ -191,12 +195,11 @@ describe('WorkspaceView 对话模式/工作流模式 inspector', () => {
     raf.mockRestore()
   })
 
-  it('clicking a 快捷指令 chip seeds the composer textarea with the prompt', async () => {
+  it('快捷指令 are gone from the overview', async () => {
     render(<WorkspaceView engine={idleEngine} providers={providers} workspacePath="/ws" />)
     await waitFor(() => expect(screen.getByTitle('编辑工作流')).toBeInTheDocument())
-    fireEvent.click(screen.getByText('梳理仓库架构'))
-    const ta = document.querySelector('#composerInput') as HTMLTextAreaElement
-    await waitFor(() => expect(ta.value).toBe('梳理这个仓库的整体架构,画出模块依赖关系'))
+    expect(screen.queryByText('快捷指令')).toBeNull()
+    expect(screen.queryByText('梳理仓库架构')).toBeNull()
   })
 
   it('clicking 编辑工作流 calls onEditWorkspace', async () => {
@@ -211,8 +214,9 @@ describe('WorkspaceView 对话模式/工作流模式 inspector', () => {
     const { container } = render(<WorkspaceView engine={idleEngine} providers={providers} workspacePath="/ws" />)
     await waitFor(() => expect(screen.getByTitle('编辑工作流')).toBeInTheDocument())
     const inspector = container.querySelector('#mainChat')!
-    expect(inspector).toHaveTextContent('暂无引用文件')
-    expect(inspector.querySelector('.ic-ref')).toBeNull()
+    // 没有引用就不出这张卡
+    expect(inspector).not.toHaveTextContent('引用的文件')
+    expect(inspector.querySelector('.ov-refs')).toBeNull()
   })
 
   it('本次对话引用 lists the unique attached files across the session messages', async () => {
@@ -234,7 +238,7 @@ describe('WorkspaceView 对话模式/工作流模式 inspector', () => {
     const { container } = render(<WorkspaceView engine={idleEngine} providers={providers} workspacePath="/ws" />)
     await waitFor(() => expect(screen.getByTitle('编辑工作流')).toBeInTheDocument())
     const inspector = container.querySelector('#mainChat')!
-    await waitFor(() => expect(inspector.querySelectorAll('.ic-ref').length).toBe(3))
+    await waitFor(() => expect(inspector.querySelectorAll('.ov-refs .ov-file, .ov-refs .ov-thumb').length).toBe(3))
     expect(inspector).toHaveTextContent('app.ts')
     expect(inspector).toHaveTextContent('style.css')
     expect(inspector).toHaveTextContent('readme.md')

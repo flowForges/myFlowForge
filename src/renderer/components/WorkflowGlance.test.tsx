@@ -24,7 +24,7 @@ describe('WorkflowGlance', () => {
     expect(container.querySelector('.wf-glance')).toBeNull()
   })
 
-  it('auto-expands the first workflow and shows stage · provider · model', () => {
+  it('starts collapsed; expanding a workflow shows stage · provider · model', () => {
     render(
       <WorkflowGlance
         workflows={[
@@ -32,6 +32,8 @@ describe('WorkflowGlance', () => {
         ]}
       />,
     )
+    expect(screen.queryByText('技术方案设计')).toBeNull()
+    fireEvent.click(screen.getByText('流程 A'))
     expect(screen.getByText('技术方案设计')).toBeInTheDocument()
     expect(screen.getByText('claude · opus')).toBeInTheDocument()
   })
@@ -95,6 +97,7 @@ describe('WorkflowGlance', () => {
       />,
     )
     expect(screen.getByText('2 阶段')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('流程 A'))
     expect(screen.getByText('自定义阶段')).toBeInTheDocument()
   })
 })

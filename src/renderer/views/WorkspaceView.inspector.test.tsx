@@ -24,6 +24,7 @@ describe('WorkspaceView inspector', () => {
   it('shows changes in the 变更 tab from the active project worktree', async () => {
     render(<WorkspaceView engine={engine} providers={providers} />)
     fireEvent.click(screen.getByText('变更'))
-    await waitFor(() => expect(screen.getByText('a.ts')).toBeInTheDocument())
+    // a.ts 也会出现在概览的「改动」卡里,只看变更页里的那份
+    await waitFor(() => expect(document.querySelector('#pane-changes')?.textContent).toContain('a.ts'))
   })
 })

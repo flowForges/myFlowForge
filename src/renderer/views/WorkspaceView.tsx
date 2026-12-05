@@ -2,8 +2,9 @@ import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { EngineApi } from '../state/useEngine'
 import type { ProviderInfo, ChangeType, ChatMessage, ImportedMessage, DesignDocRef, WsWorkflow, ContextUsage } from '@shared/types'
-import { DEFAULT_PERMISSION_MODE, type PermissionMode } from '@shared/permissions'
+import { DEFAULT_PERMISSION_MODE, PERMISSION_MODES, type PermissionMode } from '@shared/permissions'
 import { DEFAULT_BROWSER_USE, type BrowserUseMode } from '@shared/browserUse'
+import { OvSessionCard, OvChangesCard, OvRefsCard, OvFold } from './inspector/OverviewCards'
 import { AgentNode } from '../components/AgentNode'
 import { HookNode } from '../components/HookNode'
 import { WorkflowGlance } from '../components/WorkflowGlance'
@@ -159,11 +160,6 @@ const EMPTY_MESSAGES = Object.freeze([]) as unknown as ChatMessage[]
 // Stage key → display name (mirrors src/renderer/settings/WorkflowPane.tsx).
 
 // Quick-command chips that seed the composer with a starter prompt.
-const QUICK_CMDS = [
-  { label: '梳理仓库架构', prompt: '梳理这个仓库的整体架构,画出模块依赖关系' },
-  { label: '定位 token 相关代码', prompt: '定位与主题 token 相关的代码,列出涉及文件' },
-  { label: '解释一段代码', prompt: '解释这段限流中间件的工作原理' },
-]
 
 type TabId = 'agents' | 'changes' | 'files' | 'exec' | 'history'
 
@@ -2272,14 +2268,6 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
                     硬编码的「当前工作流」),顶部一个「编辑」入口。取代旧的「当前工作流」卡(它只显 workflows[0]、
                     切不了,又和下面的列表重复)。legacy 只有 stages 的旧工作区合成一条展示,避免回归。 */}
                 {/* 修图8:工作流进行中隐藏"模板+启动按钮"列表(避免像没启动那样误导);进度看上方 wf-prog。 */}
-                {!activeWorkflow && (
-                  <WorkflowGlance
-                    workflows={wsInfo?.workflows?.length ? wsInfo.workflows : (wsInfo?.stages?.length ? [{ id: wsInfo.workflowId || 'standard', name: '工作流', stages: wsInfo.stages }] : [])}
-                    onEdit={() => onEditWorkspace?.()}
-                    onLaunch={onPickWorkflow}
-                    archived={!!archived}
-                  />
-                )}
 
                 {chat.plans.length > 0 && (
                   <div className="ic-card workflow-pending-card">
@@ -2297,64 +2285,35 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
                   </div>
                 )}
 
-                <div className="ic-card ic-card-kv">
-                  <div className="ic-card-h">会话</div>
-                  <div className="ic-row"><span>编码代理</span><b>{agentLabel}</b></div>
-                  <div className="ic-row"><span>工作目录</span><Copyable text={displayPath} className="mono" /></div>
-                  {(wsInfo?.projects ?? []).length > 0 && (
-                    <div className="ic-proj-head" title="本工作区是多仓工作区,下面是它包含的 git 仓库/项目(各有自己的分支),不是其它工作区">
-                      本工作区项目 · {(wsInfo?.projects ?? []).length} 个仓库
-                    </div>
-                  )}
-                  {(wsInfo?.projects ?? []).map(p => (
-                    <div className="ic-row ic-proj" key={p.repoId || p.name}>
-                      <span className="ic-proj-name" title={p.name || p.repoId}>{p.name || p.repoId}</span>
-                      {p.branch && (
-                        <span className="tree-branch-tag" title={`git 分支:${p.branch}`}>
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>
-                          {p.branch}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {/* 上下文用量卡片已移除:该数字是本地近似(CLI 逐轮 usage token ÷ 硬编码窗口),无法取到 CLI
-                    session 的真实剩余上下文,展示不准且影响判断,故不再显示。 */}
-
-                {loadedContext && (
-                  <div className="ic-card">
-                    <div className="ic-card-h">已加载 SKILL / RULE / MCP</div>
-                    <AgentContextMeta context={loadedContext} />
-                  </div>
+                {/* 概览(2026-12 改版):会话 → 改动 → 工作流 → 引用的文件 → 收起的技能和 MCP。快捷指令删掉了(写死的示例,和项目无关)。 */}
+                <OvSessionCard
+                  agent={selProvider?.displayName ?? '—'}
+                  model={selProvider?.models.find(m => m.id === selection?.modelId)?.label ?? selection?.modelId ?? ''}
+                  perm={PERMISSION_MODES.find(m => m.id === (selection?.permissionMode ?? DEFAULT_PERMISSION_MODE))?.label}
+                  path={displayPath}
+                  repos={(wsInfo?.projects ?? []).map(p => ({ name: p.name || p.repoId, branch: p.branch }))}
+                />
+                <OvChangesCard
+                  groups={aggregate ? (changeGroups ?? []) : [{ name: projects[0]?.name ?? '', changes: wt.changes }]}
+                  onOpen={() => setActiveTab('changes')}
+                />
+                {!activeWorkflow && (
+                  <WorkflowGlance
+                    workflows={wsInfo?.workflows?.length ? wsInfo.workflows : (wsInfo?.stages?.length ? [{ id: wsInfo.workflowId || 'standard', name: '工作流', stages: wsInfo.stages }] : [])}
+                    onEdit={() => onEditWorkspace?.()}
+                    onLaunch={onPickWorkflow}
+                    archived={!!archived}
+                  />
                 )}
-
-                <div className="ic-card">
-                  <div className="ic-card-h">本次对话引用</div>
-                  <div className="ic-refs">
-                    {sessionRefs.length === 0 ? (
-                      <div className="ic-empty">暂无引用文件。粘贴或附加文件后,会在此列出本次对话引用的内容。</div>
-                    ) : (
-                      sessionRefs.map(f => (
-                        // Click to open the file in its default app (an image → Preview) — revealPath
-                        // maps to shell.openPath. Previously these were non-interactive so a referenced
-                        // image couldn't be viewed at all.
-                        <button type="button" className="ic-ref" key={f.path + '::' + f.name} title={`打开 ${f.name}`} onClick={() => { void window.forge.revealPath?.(f.path) }}>
-                          <FileIc name={f.name} /><span className="nm">{f.name}</span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div className="ic-card">
-                  <div className="ic-card-h">快捷指令</div>
-                  <div className="ic-chips">
-                    {QUICK_CMDS.map(q => (
-                      <button className="ic-chip" key={q.label} onClick={() => setQuickSeed({ text: q.prompt, nonce: Date.now() })}>{q.label}</button>
-                    ))}
-                  </div>
-                </div>
+                <OvRefsCard refs={sessionRefs} bases={wsPath ? [wsPath] : []} onOpen={f => { void window.forge.revealPath?.(f.path) }} />
+                {loadedContext && (
+                  <OvFold
+                    title="已加载的技能和 MCP"
+                    summary={[...loadedContext.skills, ...loadedContext.rules, ...(loadedContext.mcps ?? [])].map(x => x.name).slice(0, 2).join('、') + ` · ${loadedContext.skills.length + loadedContext.rules.length + (loadedContext.mcps?.length ?? 0)}`}
+                  >
+                    <AgentContextMeta context={loadedContext} />
+                  </OvFold>
+                )}
               </div>{/* /mainChat */}
             </div>
 

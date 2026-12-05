@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { WsWorkflow } from '@shared/types'
 
 // Stage key → display name fallback for built-in stages. Mirrors src/main/config/schema.ts
@@ -37,15 +37,8 @@ const PLAY_ICON = (
 // stages (name · provider · model); a 启动 button launches that specific workflow; the header 编辑
 // button opens the config wizard.
 export function WorkflowGlance({ workflows, onEdit, onLaunch, archived }: WorkflowGlanceProps) {
-  const [open, setOpen] = useState<string | null>(workflows[0]?.id ?? null)
-  // Auto-expand the first workflow ONCE it exists. WorkspaceView feeds `workflows` async (after the
-  // getWorkspace round-trip), so the useState initializer above runs while the list is still empty —
-  // without this, the first workflow would never auto-open. The ref guards it to a single auto-open so
-  // the user can still collapse the first row afterwards.
-  const autoOpened = useRef(open != null)
-  useEffect(() => {
-    if (!autoOpened.current && workflows[0]) { autoOpened.current = true; setOpen(workflows[0].id) }
-  }, [workflows])
+  // 平时收起:一个工作流一行,点三角才看阶段(2026-12 概览改版)
+  const [open, setOpen] = useState<string | null>(null)
   // Keep the pure read-only usage (no actions) collapsing to nothing when empty — but once it's the
   // actionable panel (onEdit present), show the header + an empty hint so the user can add workflows.
   if (workflows.length === 0 && !onEdit) return null
@@ -59,9 +52,6 @@ export function WorkflowGlance({ workflows, onEdit, onLaunch, archived }: Workfl
           </button>
         )}
       </div>
-      {onLaunch && workflows.length > 0 && (
-        <div className="wf-glance-hint">点每行「启动」运行,或在输入框输入 <code>/</code> 选择工作流。</div>
-      )}
       {workflows.length === 0 ? (
         <div className="wf-glance-empty">还没有配置工作流。点「编辑」添加执行阶段。</div>
       ) : workflows.map(wf => {
