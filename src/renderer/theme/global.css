@@ -38,7 +38,7 @@ html[data-vibrancy="on"]:not([data-glass="on"]) .window { background: var(--glas
 html[data-vibrancy="on"]:not([data-glass="on"]) .titlebar,
 html[data-vibrancy="on"]:not([data-glass="on"]) .statusbar { background: var(--glass-panel); }
 html[data-vibrancy="on"]:not([data-glass="on"]) .sidebar { background: var(--glass-sidebar); }
-html[data-vibrancy="on"]:not([data-glass="on"]) .inspector { background: var(--glass-panel); }
+html[data-vibrancy="on"]:not([data-glass="on"]) .inspector { background: var(--glass-sidebar); }
 /* 背景图 —— 「整个应用」范围:一层铺在 .window 不透明底色之上、内容之下(z-index:-1)。主内容视图
    (.chat / #view-home)本身透明,图片便透过它们显示;侧栏/标题栏等不透明面板自然成为边框。opacity
    变量把图片压淡,保证正文可读。'chat' 范围由 chat.css 的 .chat::before 单独绘制。 */

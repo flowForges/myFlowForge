@@ -60,13 +60,13 @@
 /* dark sidebar/inspector: raised from 40%/.14 — that read as a near-black slab next to the
    wallpaper-lit chat. Lighter + slightly higher alpha keeps the frost but not a black hole. */
 [data-glass="on"] .sidebar   { background: oklch(54% .022 262 / .38); }
-[data-glass="on"] .inspector { background: oklch(54% .022 262 / .32); }
+[data-glass="on"] .inspector { background: oklch(54% .022 262 / .38); }
 [data-glass="on"] #view-home,
 [data-glass="on"] .chat       { background: transparent; }
 [data-theme="light"][data-glass="on"] .titlebar,
 [data-theme="light"][data-glass="on"] .statusbar { background: oklch(100% 0 0 / .3); }
 [data-theme="light"][data-glass="on"] .sidebar   { background: oklch(100% 0 0 / .4); }
-[data-theme="light"][data-glass="on"] .inspector { background: oklch(100% 0 0 / .38); }
+[data-theme="light"][data-glass="on"] .inspector { background: oklch(100% 0 0 / .4); }
 /* The chat column had no light-glass tint, so it stayed fully transparent and read as a dark
    hole. Tint it to nearly match the sidebar/inspector (.4/.38) so the three columns are tonally
    even — otherwise the tonal step at each seam reads as a thick dark divider. */
