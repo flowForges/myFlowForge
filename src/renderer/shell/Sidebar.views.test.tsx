@@ -27,6 +27,12 @@ describe('Sidebar · 样式', () => {
     expect(tiles[0].style.getPropertyValue('--ws-h')).toBe(String(wsHue('new_go_interview')))
     expect(tiles[1].style.getPropertyValue('--ws-h')).toBe('300')
   })
+  it('tree style: the folder icon carries the workspace hue (an override wins)', () => {
+    const { container } = render(<Sidebar {...base} sidebarStyle="tree" workspaceHues={{ '/b': 300 }} />)
+    const folders = [...container.querySelectorAll('.ws-item .ws-folder')] as HTMLElement[]
+    expect(folders[0].style.getPropertyValue('--ws-h')).toBe(String(wsHue('new_go_interview')))
+    expect(folders[1].style.getPropertyValue('--ws-h')).toBe('300')
+  })
   it('status badges have no emoji', () => {
     const g = [{ key: 'all', label: '全部', items: [{ ...groups[0].items[0], statusBadge: { kind: 'run' as const, count: 1 } }] }]
     const { container } = render(<Sidebar {...base} groups={g} />)

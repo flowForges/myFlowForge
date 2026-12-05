@@ -511,7 +511,8 @@
 /* --- tree:折叠三角 + 文件夹 + 会话气泡,行高 26 --- */
 .sidebar[data-sb-style="tree"] .ws-item .ws-ava { display: none; }
 .sidebar[data-sb-style="tree"] .ws-item .ws-chev, .sidebar[data-sb-style="tree"] .ws-item .ws-folder { display: inline-flex; }
-.sidebar[data-sb-style="tree"] .ws-item.on .ws-folder { color: var(--accent); }
+/* 树形:文件夹图标染成这个工作区的颜色(右键菜单里挑的那个),和方块 / 色条两种样式一致 */
+.sidebar[data-sb-style="tree"] .ws-item .ws-folder { color: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
 .window:not(.collapsed) .sidebar[data-sb-style="tree"] .ws-item { gap: 5px; padding: 3px 6px; min-height: 26px; border-radius: 6px; }
 .sidebar[data-sb-style="tree"] .ws-name { font-size: 12.5px; }
 .sidebar[data-sb-style="tree"] .ws-row.open { margin-bottom: 2px; }

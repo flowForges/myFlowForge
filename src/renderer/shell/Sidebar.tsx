@@ -276,7 +276,7 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                 {/* 三种列表样式共用一份结构,由 .sidebar[data-sb-style] 决定显示哪些:
                     tile = 彩色首字母方块(窄轨里也是它);bar = 彩色竖条;tree = 折叠三角 + 文件夹。 */}
                 <span className="ws-chev" aria-hidden="true">{CHEV_ICON}</span>
-                <span className="ws-folder" aria-hidden="true">{FOLDER_ICON}</span>
+                <span className="ws-folder" aria-hidden="true" style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))}>{FOLDER_ICON}</span>
                 <span className="ws-bar" aria-hidden="true" style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))} />
                 <WsTile name={item.name} hue={wsHue(item.name, workspaceHues?.[item.id])} status={dotStatus} />
                 {/* meta */}
