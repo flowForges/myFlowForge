@@ -37,11 +37,11 @@ describe('Composer controlled mode', () => {
         onSend={() => {}}
       />,
     )
-    // open the agent menu
-    fireEvent.click(container.querySelector('[data-menu="agentMenu"]') as HTMLElement)
-    // click the Claude Code agent item
-    const claudeItem = container.querySelector('[data-agent="Claude Code"]') as HTMLElement
-    fireEvent.click(claudeItem)
+    // 代理和模型是一个选择器:点开 → 左栏点另一家(只是预览它的模型,不换) → 点它的模型才真的换
+    fireEvent.click(container.querySelector('[data-menu="verMenu"]') as HTMLElement)
+    fireEvent.click(container.querySelector('[data-agent="Claude Code"]') as HTMLElement)
+    expect(onSel).not.toHaveBeenCalled()
+    fireEvent.click(container.querySelector('[data-ver="opus"]') as HTMLElement)
     expect(onSel).toHaveBeenCalledTimes(1)
     expect(onSel.mock.calls[0][0]).toMatchObject({ agentId: 'claude', modelId: 'opus' })
   })

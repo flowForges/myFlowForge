@@ -317,6 +317,10 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
 
   const agent = useMemo(() => providers.find(p => p.id === agentId), [providers, agentId])
   const models = agent?.models ?? []
+  // 模型选择器左栏正在看的那一家(没点开时 = 当前代理)
+  const [browseId, setBrowseId] = useState<string | null>(null)
+  const browse = useMemo(() => providers.find(p => p.id === (browseId ?? agentId)) ?? agent, [providers, browseId, agentId, agent])
+  const browseModels = browse?.models ?? []
   const model = models.find(m => m.id === modelId)
   // 浏览器开关只在支持的 provider(目前只有 claude)上出,别处显示一个点了没用的开关比不显示更糟。
   const browserUseSupported = providerSupportsBrowserUse(agentId)
@@ -389,14 +393,12 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   }
   const cuLabel = !computerUse ? '' : computerUse.busyBy ? `电脑 · ${computerUse.busyBy.title}在用` : cuRestart ? (cuConfirm ? '确认重启 · 会中断运行中的任务' : '电脑 · 需重启') : cuHelperBad ? `电脑 · ${CU_HELPER_LABEL[computerUse.status!.helper]}` : cuNeedsGrant ? '电脑 · 需授权' : COMPUTER_USE_CHIP[computerUse.mode]
 
-  function chooseAgent(p: ProviderInfo) {
-    const m = p.models[0]?.id ?? ''
-    if (controlled) onSelectionChange?.({ agentId: p.id, modelId: m, permissionMode, browserUse })
-    else { setLocalAgentId(p.id); setLocalModelId(m) }
-    setOpenMenu(null)
-  }
   function chooseModel(id: string) {
-    setModelId(id)
+    // 左边看的是另一家:换代理 + 这家的这个模型,一步到位
+    if (browse && browse.id !== agentId) {
+      if (controlled) onSelectionChange?.({ agentId: browse.id, modelId: id, permissionMode, browserUse })
+      else { setLocalAgentId(browse.id); setLocalModelId(id) }
+    } else setModelId(id)
     setOpenMenu(null)
   }
 
@@ -893,6 +895,34 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
           </div>
           {/* 浏览器开关 — agent 能不能操作用户已登录的那个 Chrome(照权限 chip 的结构来,只在支持的
               provider 上渲染:显示一个点了没用的开关比没有更糟,见 shared/browserUse.ts 的 BROWSER_USE_PROVIDERS)。 */}
+          {/* 权限模式选择 — agent 能自主动多少(只读/自动/完全) */}
+          <div className={'menu' + (openMenu === 'perm' ? ' open' : '')} id="permMenu">
+            <button
+              className={'cb-btn cb-perm perm-' + permissionMode}
+              data-menu="permMenu"
+              title={(providerSupportsPermissions(agentId, agent?.acpUnavailable) || (permissionMode === 'readonly' && providerEnforcesReadonly(agentId, agent?.acpUnavailable))) ? '权限模式:agent 能自主执行到什么程度 · ⇧⇥ 切换' : '当前编码代理不支持权限档,按其默认行为运行 · ⇧⇥ 切换'}
+              onClick={() => setOpenMenu(openMenu === 'perm' ? null : 'perm')}
+            >
+              <span>{permissionModeLabel(permissionMode)}</span>
+            </button>
+            <div className="menu-pop perm-pop">
+              <div className="menu-label">权限模式{(providerSupportsPermissions(agentId, agent?.acpUnavailable) || (permissionMode === 'readonly' && providerEnforcesReadonly(agentId, agent?.acpUnavailable))) ? '' : ' · 当前代理不支持'}</div>
+              {PERMISSION_MODES.map(pm => (
+                <button
+                  className={'menu-item' + (pm.id === permissionMode ? ' on' : '')}
+                  data-perm={pm.id}
+                  key={pm.id}
+                  onClick={() => { setPermissionMode(pm.id); setOpenMenu(null) }}
+                >
+                  <div className="pm-main">
+                    <div className="pm-t">{pm.label}</div>
+                    <div className="pm-d">{pm.desc}</div>
+                  </div>
+                  {CHECK}
+                </button>
+              ))}
+            </div>
+          </div>
           {browserUseSupported && (browserUse !== 'off' || openMenu === 'browser' || !!browserConflict) && (
             <div className={'menu' + (openMenu === 'browser' ? ' open' : '')} id="browserMenu">
               <button
@@ -974,73 +1004,70 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
               <span>AI 共商</span>
             </button>
           )}
-          {/* 模型选择 */}
-          <div className={'menu' + (openMenu === 'agent' ? ' open' : '')} id="agentMenu">
-            <button className="cb-btn" data-menu="agentMenu" onClick={() => setOpenMenu(openMenu === 'agent' ? null : 'agent')}>
+          <div className="spacer" />
+          {/* 代理 + 模型 + 推理强度:一个选择器(P1)。按钮上只放代理图标 + 模型名 + 强度;
+              点开左边选代理、右边选模型,强度固定在底部。左边点一下只是「看这家的模型」,点了模型才真的换。 */}
+          <div className={'menu menu-right' + (openMenu === 'ver' ? ' open' : '')} id="verMenu">
+            <button className="cb-btn cb-model" data-menu="verMenu" title={agent?.displayName}
+              onClick={() => { setCustomModelMode(false); setBrowseId(agentId); setOpenMenu(openMenu === 'ver' ? null : 'ver') }}>
               <span className="mc-logo-sm" style={{ background: logo.bg, color: logo.color }}>{agentIcon(agent?.id ?? '', logo.glyph)}</span>
-              <span id="agentLabel">{agent?.displayName ?? ''}</span>
-              {CHEV_DD}
-            </button>
-            <div className="menu-pop">
-              <div className="menu-label">编码代理</div>
-              {installedProviders.map(p => {
-                const lg = logoFor(p.id)
-                return (
-                  <button
-                    className={'menu-item' + (p.id === agentId ? ' on' : '')}
-                    data-agent={p.displayName}
-                    key={p.id}
-                    onClick={() => chooseAgent(p)}
-                  >
-                    <span className="mc-logo-sm" style={{ background: lg.bg, color: lg.color }}>{agentIcon(p.id, lg.glyph)}</span>
-                    {p.displayName}
-                    {CHECK}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          {/* 模型版本选择 */}
-          <div className={'menu' + (openMenu === 'ver' ? ' open' : '')} id="verMenu">
-            <button className="cb-btn" data-menu="verMenu" onClick={() => { setCustomModelMode(false); setOpenMenu(openMenu === 'ver' ? null : 'ver') }}>
+              <span id="agentLabel" className="vh">{agent?.displayName ?? ''}</span>
               <span id="verLabel">{model?.label ?? modelId}{effortNow && <span className="ver-effort"> · {EFFORT_LABEL[effortNow]}</span>}</span>
               {CHEV_DD}
             </button>
-            <div className="menu-pop" id="verPop">
-              <div className="menu-label">模型版本</div>
-              {models.map(m => (
-                <button
-                  className={'menu-item' + (m.id === modelId ? ' on' : '')}
-                  data-ver={m.id}
-                  key={m.id}
-                  onClick={() => chooseModel(m.id)}
-                >
-                  {m.label}
-                  {m.description && <span className="sub">{m.description}</span>}
-                  {CHECK}
-                </button>
-              ))}
-              {customModelMode ? (
-                <div className="menu-item" style={{ padding: '4px 8px' }}>
-                  <input
-                    autoFocus
-                    placeholder="输入模型 id"
-                    value={customModelInput}
-                    style={{ width: '100%', background: 'var(--surface)', border: '1px solid var(--accent)', borderRadius: 6, padding: '4px 8px', color: 'var(--fg)', fontSize: 12.5, outline: 'none' }}
-                    onChange={e => setCustomModelInput(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirmCustomModel() } else if (e.key === 'Escape') { setCustomModelMode(false) } }}
-                  />
+            <div className="menu-pop model-pop" id="verPop">
+              <div className="mp-cols">
+                <div className="mp-agents" role="listbox" aria-label="编码代理">
+                  {installedProviders.map(p => {
+                    const lg = logoFor(p.id)
+                    return (
+                      <button
+                        className={'mp-agent' + (p.id === browse?.id ? ' on' : '') + (p.id === agentId ? ' cur' : '')}
+                        data-agent={p.displayName}
+                        key={p.id}
+                        onClick={() => { setBrowseId(p.id); setCustomModelMode(false) }}
+                      >
+                        <span className="mc-logo-sm" style={{ background: lg.bg, color: lg.color }}>{agentIcon(p.id, lg.glyph)}</span>
+                        <span className="mp-agent-n">{p.displayName}</span>
+                      </button>
+                    )
+                  })}
                 </div>
-              ) : (
-                <button
-                  className="menu-item"
-                  data-ver="__custom__"
-                  onClick={openCustomModel}
-                >
-                  自定义模型…
-                </button>
-              )}
-              {effortOpts && (
+                <div className="mp-models">
+                  {browseModels.map(m => (
+                    <button
+                      className={'menu-item' + (browse?.id === agentId && m.id === modelId ? ' on' : '')}
+                      data-ver={m.id}
+                      key={m.id}
+                      onClick={() => chooseModel(m.id)}
+                    >
+                      {m.label}
+                      {m.description && <span className="sub">{m.description}</span>}
+                      {CHECK}
+                    </button>
+                  ))}
+                  {customModelMode ? (
+                    <div className="menu-item" style={{ padding: '4px 8px' }}>
+                      <input
+                        autoFocus
+                        placeholder="输入模型 id"
+                        value={customModelInput}
+                        style={{ width: '100%', background: 'var(--surface)', border: '1px solid var(--accent)', borderRadius: 6, padding: '4px 8px', color: 'var(--fg)', fontSize: 12.5, outline: 'none' }}
+                        onChange={e => setCustomModelInput(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirmCustomModel() } else if (e.key === 'Escape') { setCustomModelMode(false) } }}
+                      />
+                    </div>
+                  ) : (
+                    <button className="menu-item" data-ver="__custom__" onClick={openCustomModel}>自定义模型…</button>
+                  )}
+                  {onManageModels && (
+                    <button className="menu-item menu-item-link" data-ver="__manage__" onClick={() => { setOpenMenu(null); onManageModels(browse?.id ?? agentId) }}>
+                      管理模型…
+                    </button>
+                  )}
+                </div>
+              </div>
+              {effortOpts && browse?.id === agentId && (
                 <div className="effort-sec">
                   <div className="menu-label">推理强度</div>
                   <div className="effort-seg" role="radiogroup" aria-label="推理强度">
@@ -1052,41 +1079,6 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
                   </div>
                 </div>
               )}
-              {onManageModels && (
-                <button className="menu-item menu-item-link" data-ver="__manage__" onClick={() => { setOpenMenu(null); onManageModels(agentId) }}>
-                  管理模型…
-                </button>
-              )}
-            </div>
-          </div>
-          {/* 权限模式选择 — agent 能自主动多少(只读/自动/完全) */}
-          <div className={'menu' + (openMenu === 'perm' ? ' open' : '')} id="permMenu">
-            <button
-              className={'cb-btn cb-perm perm-' + permissionMode}
-              data-menu="permMenu"
-              title={(providerSupportsPermissions(agentId, agent?.acpUnavailable) || (permissionMode === 'readonly' && providerEnforcesReadonly(agentId, agent?.acpUnavailable))) ? '权限模式:agent 能自主执行到什么程度 · ⇧⇥ 切换' : '当前编码代理不支持权限档,按其默认行为运行 · ⇧⇥ 切换'}
-              onClick={() => setOpenMenu(openMenu === 'perm' ? null : 'perm')}
-            >
-              {SHIELD}
-              <span>{permissionModeLabel(permissionMode)}</span>
-              {CHEV_DD}
-            </button>
-            <div className="menu-pop perm-pop">
-              <div className="menu-label">权限模式{(providerSupportsPermissions(agentId, agent?.acpUnavailable) || (permissionMode === 'readonly' && providerEnforcesReadonly(agentId, agent?.acpUnavailable))) ? '' : ' · 当前代理不支持'}</div>
-              {PERMISSION_MODES.map(pm => (
-                <button
-                  className={'menu-item' + (pm.id === permissionMode ? ' on' : '')}
-                  data-perm={pm.id}
-                  key={pm.id}
-                  onClick={() => { setPermissionMode(pm.id); setOpenMenu(null) }}
-                >
-                  <div className="pm-main">
-                    <div className="pm-t">{pm.label}</div>
-                    <div className="pm-d">{pm.desc}</div>
-                  </div>
-                  {CHECK}
-                </button>
-              ))}
             </div>
           </div>
           {fastAvailable && (
@@ -1104,7 +1096,6 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
           <button className="cb-btn" title={expanded ? '收起输入框' : '放大输入框'} onClick={() => setExpanded(e => !e)}>
             {expanded ? COLLAPSE_ICON : EXPAND_ICON}
           </button>
-          <div className="spacer" />
           {/* ★停止键优先:正在跑时它是唯一能停下当前回复的地方;那时也开始不了共商 */}
           {running && !text.trim() ? (
             <button className="send stop" id="stopBtn" title="停止 (Esc)" onClick={handleStop}>{STOP_ICON}</button>

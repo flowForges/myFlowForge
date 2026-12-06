@@ -44,8 +44,8 @@ describe('电脑操作 chip', () => {
   it('sits after #browserMenu with the mode label', () => {
     r(cu({ mode: 'ask', status: ok }))
     expect(label()).toBe('电脑 · 每次询问')
-    // 开着的工具以 chip 留在「+」右边;浏览器关着时不占位,电脑 chip 紧跟「+」
-    expect(document.querySelector('#computerMenu')!.previousElementSibling?.id).toBe('toolsMenu')
+    // 开着的工具以 chip 留在「+」和权限文字右边;浏览器关着时不占位,电脑 chip 紧跟权限
+    expect(document.querySelector('#computerMenu')!.previousElementSibling?.id).toBe('permMenu')
     expect(chip()!.className).toContain('computer-ask')
   })
 
