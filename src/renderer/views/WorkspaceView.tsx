@@ -501,6 +501,30 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
   // `/mcp`:MCP 面板。★它是**这台主机上各 CLI 的配置**,不是会话内容 —— 所以做成一个弹层,
   //  不往消息流里塞任何东西。
   const [mcpOpen, setMcpOpen] = useState(false)
+  /**
+   * 「+」菜单里那一小段 MCP 列表。★第一次打开菜单时才取:mcpOverview 要逐个 CLI 跑 `mcp list`,
+   *  几百毫秒到几秒。换工作区清掉重取(项目级 .mcp.json 的服务器跟着目录走)。
+   */
+  const [mcpSummary, setMcpSummary] = useState<{ name: string; ok: boolean }[] | undefined>(undefined)
+  const mcpAsked = useRef('')
+  useEffect(() => { setMcpSummary(undefined); mcpAsked.current = '' }, [wsPath])
+  const loadMcpSummary = useCallback(() => {
+    const key = wsPath ?? ''
+    if (mcpAsked.current === key) return
+    mcpAsked.current = key
+    void window.forge.mcpOverview?.(wsPath).then(views => {
+      const out: { name: string; ok: boolean }[] = []
+      const seen = new Set<string>()
+      for (const v of views ?? []) {
+        for (const srv of v.servers) {
+          if (seen.has(srv.name)) continue
+          seen.add(srv.name)
+          out.push({ name: srv.name, ok: srv.auth === 'connected' })
+        }
+      }
+      setMcpSummary(out)
+    }, () => setMcpSummary([]))
+  }, [wsPath])
 
   const onPickWorkflow = useCallback((workflowId?: string) => {
     if (!wsPath) return
@@ -1949,6 +1973,8 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
           dynamicCommands={composerCommands}
           onPickWorkflow={onPickWorkflow}
           onOpenMcp={() => setMcpOpen(true)}
+          mcpSummary={mcpSummary}
+          onToolsOpen={loadMcpSummary}
           onManageModels={onManageModels}
           fast={activeSession?.fast === true}
           effort={activeSession?.effort}

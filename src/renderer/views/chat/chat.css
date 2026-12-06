@@ -1242,6 +1242,13 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .tools-item .ti-st { flex: 0 0 auto; font-size: 11.5px; color: var(--faint); }
 .tools-item .ti-st.on { color: var(--accent); }
 .tools-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+/* 「+」菜单里的分组头(技能 / MCP) */
+.tools-sec { display: flex; align-items: baseline; padding: 9px 10px 3px; font-size: 11px; font-weight: 600; color: var(--faint); border-top: 1px solid var(--border); margin-top: 4px; }
+.tools-all { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--faint); }
+.tools-all:hover { color: var(--fg); }
+.tools-sk .ti-t, .tools-mcp .ti-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tools-item .ti-dot { flex: 0 0 7px; width: 7px; height: 7px; margin: 0 5px; border-radius: 50%; border: 1px solid var(--faint); }
+.tools-item .ti-dot.ok { background: var(--ok); border-color: var(--ok); }
 /* 其他菜单在窄宽度下可以收缩(上面 .composer-bar > .menu),「+」不行:收缩会把圆按钮压成椭圆 */
 .composer-bar > #toolsMenu { flex: 0 0 auto; }
 .composer-bar > #toolsMenu > .cb-tools { width: 30px; }

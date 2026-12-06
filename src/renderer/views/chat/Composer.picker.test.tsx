@@ -67,3 +67,49 @@ describe('Composer · 代理 + 模型一个选择器', () => {
     expect((container.querySelector('[data-menu="permMenu"]') as HTMLElement).className).toContain('perm-full')
   })
 })
+
+describe('Composer · 「+」菜单里的技能和 MCP', () => {
+  const skills = [
+    { cmd: '/forge-workflow', title: 'forge-workflow', desc: '', template: '/forge-workflow ', kind: 'skill' as const },
+    { cmd: '/pdf', title: 'pdf', desc: '', template: '/pdf ', kind: 'skill' as const },
+    { cmd: '/cmd', title: '普通命令', desc: '', template: '/cmd ', kind: 'command' as const },
+  ]
+  const openTools = (c: HTMLElement) => fireEvent.click(c.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+
+  it('只列技能(不列普通命令);点一个把它填进输入框', () => {
+    const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} dynamicCommands={skills} />)
+    openTools(container)
+    expect([...container.querySelectorAll('[data-skill]')].map(e => e.getAttribute('data-skill'))).toEqual(['/forge-workflow', '/pdf'])
+    fireEvent.click(container.querySelector('[data-skill="/pdf"]') as HTMLElement)
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('/pdf ')
+  })
+
+  it('「全部」把「/」菜单打开', () => {
+    const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} dynamicCommands={skills} />)
+    openTools(container)
+    fireEvent.click(container.querySelector('[data-tool="all-skills"]') as HTMLElement)
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('/')
+    expect(container.querySelector('.slash-pop')).not.toBeNull()
+  })
+
+  it('MCP:带连接状态,点开 MCP 面板;打开菜单时才去取列表', () => {
+    const onToolsOpen = vi.fn(), onOpenMcp = vi.fn()
+    const { container, rerender } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} onToolsOpen={onToolsOpen} onOpenMcp={onOpenMcp} />)
+    expect(onToolsOpen).not.toHaveBeenCalled()
+    openTools(container)
+    expect(onToolsOpen).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-mcp]')).toBeNull()      // 还没取到 → 不占位
+    rerender(<Composer providers={providers} disabled={false} onSend={vi.fn()} onToolsOpen={onToolsOpen} onOpenMcp={onOpenMcp}
+      mcpSummary={[{ name: 'forge', ok: true, tools: 12 }, { name: 'github', ok: false }]} />)
+    const rows = [...container.querySelectorAll('[data-mcp]')] as HTMLElement[]
+    expect(rows.map(r => r.textContent)).toEqual(['forge12 个工具', 'github未连接'])
+    fireEvent.click(rows[0])
+    expect(onOpenMcp).toHaveBeenCalled()
+  })
+
+  it('没有技能也没有 MCP 时,不出空分组', () => {
+    const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} mcpSummary={[]} />)
+    openTools(container)
+    expect(container.querySelector('.tools-sec')).toBeNull()
+  })
+})

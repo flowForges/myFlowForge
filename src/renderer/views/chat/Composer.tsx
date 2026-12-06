@@ -27,6 +27,11 @@ const CHECK = (
 const PLUS_TOOLS = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" /></svg>
 )
+const TOOLS_SKILLS = 5
+const TOOLS_MCP = 4
+const SKILL_IC = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m12 3 2.4 5.3L20 9.6l-4 4.1.9 5.8L12 16.8 7.1 19.5l.9-5.8-4-4.1 5.6-1.3z" /></svg>
+)
 const PEOPLE_IC = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.5" /><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4" /></svg>
 )
@@ -156,6 +161,10 @@ interface Props {
   onPickWorkflow?: (workflowId?: string) => void
   /** `/mcp`:打开 MCP 面板(不是发给模型的消息 —— 它是 app 自己的命令)。 */
   onOpenMcp?: () => void
+  /** 这个工作区连上的 MCP 服务器(「+」菜单里列出来)。undefined = 还没取。 */
+  mcpSummary?: { name: string; ok: boolean; tools?: number }[]
+  /** 「+」菜单打开时通知一次 —— MCP 列表要跑 CLI,值得等到真打开再取。 */
+  onToolsOpen?: () => void
   /** 模型下拉底部「管理模型…」:打开设置 → 编码代理,定位到这一家 */
   onManageModels?: (agentId: string) => void
   /** Identifies the current chat (e.g. `${wsPath}::${sessionId}`). The unsent draft (text + attachments)
@@ -179,7 +188,7 @@ interface Props {
   computerUse?: ComposerComputerUse
 }
 
-export function Composer({ providers, disabled, busy, readOnly, archived, running, onStop, turnHasOutput, onSend, onPaste, seedText, onSeedConsumed, selection, onSelectionChange, dynamicCommands, onPickWorkflow, onOpenMcp, onManageModels, draftKey, lockedReason, fast, onFastChange, effort, onEffortChange, council, computerUse }: Props) {
+export function Composer({ providers, disabled, busy, readOnly, archived, running, onStop, turnHasOutput, onSend, onPaste, seedText, onSeedConsumed, selection, onSelectionChange, dynamicCommands, onPickWorkflow, onOpenMcp, mcpSummary, onToolsOpen, onManageModels, draftKey, lockedReason, fast, onFastChange, effort, onEffortChange, council, computerUse }: Props) {
   // Per-chat unsent draft, persisted in a module-level store keyed by draftKey. The parent remounts the
   // Composer per session (key={draftKey}), so draftKey is CONSTANT for this instance — no effect reacts
   // to it changing (that caused a re-render storm). We seed from the store on mount and write back on
@@ -315,6 +324,7 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [openMenu])
 
+  const menuSkills = useMemo(() => (dynamicCommands ?? []).filter(c => c.kind === 'skill'), [dynamicCommands])
   const agent = useMemo(() => providers.find(p => p.id === agentId), [providers, agentId])
   const models = agent?.models ?? []
   // 模型选择器左栏正在看的那一家(没点开时 = 当前代理)
@@ -507,6 +517,13 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
     : []
   const showSlash = slashCmds.length > 0
   const slashActive = showSlash ? Math.min(slashSel, slashCmds.length - 1) : 0
+  /** 把「/」菜单打开(用户在「+」菜单里点了「全部」)。 */
+  function openSlashMenu() {
+    setText('/')
+    setSlashDismissed(false)
+    const ta = taRef.current
+    if (ta) { ta.focus(); requestAnimationFrame(autosize) }
+  }
   function chooseSlash(c: MenuCommand) {
     // A workspace-workflow entry (Task 13): hand off to the parent instead of filling the (empty)
     // template verbatim — the parent seeds a workflow-scoped trigger phrase via its own seedText
@@ -862,7 +879,7 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
               关着就不占工具栏 —— 平时只剩代理 / 模型 / 权限三个。各工具自己的菜单和检查逻辑原样复用。 */}
           <div className={'menu' + (openMenu === 'tools' ? ' open' : '')} id="toolsMenu">
             <button className="cb-btn cb-tools" data-menu="toolsMenu" title="添加文件和工具" aria-label="添加文件和工具"
-              onClick={() => setOpenMenu(openMenu === 'tools' ? null : 'tools')}>{PLUS_TOOLS}</button>
+              onClick={() => { if (openMenu !== 'tools') onToolsOpen?.(); setOpenMenu(openMenu === 'tools' ? null : 'tools') }}>{PLUS_TOOLS}</button>
             <div className="menu-pop tools-pop">
               <button className="menu-item tools-item" data-tool="attach" onClick={() => { setOpenMenu(null); pickFiles() }}>
                 <span className="ti-ic">{PAPERCLIP}</span><span className="ti-t">添加图片或文件</span>
@@ -889,6 +906,33 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
                     <span className="ti-ic">{PEOPLE_IC}</span><span className="ti-t">AI 共商</span>
                     <span className={'ti-st' + (councilOpen ? ' on' : '')}>{councilOpen ? '已打开' : '多个模型讨论'}</span>
                   </button>
+                </>
+              )}
+              {/* 技能:点一个 = 把它的命令填进输入框(和「/」菜单同一份数据、同一个动作)。
+                  ★只列前几个;「全部」把「/」菜单打开,那里能搜。 */}
+              {menuSkills.length > 0 && (
+                <>
+                  <div className="tools-sec">技能<button className="tools-all" data-tool="all-skills" onClick={() => { setOpenMenu(null); openSlashMenu() }}>全部 ›</button></div>
+                  {menuSkills.slice(0, TOOLS_SKILLS).map(c => (
+                    <button className="menu-item tools-item tools-sk" key={c.cmd} data-skill={c.cmd}
+                      onClick={() => { setOpenMenu(null); chooseSlash(c) }}>
+                      <span className="ti-ic">{SKILL_IC}</span><span className="ti-t">{c.title}</span>
+                    </button>
+                  ))}
+                </>
+              )}
+              {/* MCP:这个工作区连上的服务器 + 状态。点一个开 MCP 面板(在那里登录 / 看工具)。 */}
+              {mcpSummary && mcpSummary.length > 0 && (
+                <>
+                  <div className="tools-sec">MCP</div>
+                  {mcpSummary.slice(0, TOOLS_MCP).map(m => (
+                    <button className="menu-item tools-item tools-mcp" key={m.name} data-mcp={m.name}
+                      onClick={() => { setOpenMenu(null); onOpenMcp?.() }}>
+                      <span className={'ti-dot' + (m.ok ? ' ok' : '')} />
+                      <span className="ti-t">{m.name}</span>
+                      <span className="ti-st">{m.ok ? (m.tools ? `${m.tools} 个工具` : '已连接') : '未连接'}</span>
+                    </button>
+                  ))}
                 </>
               )}
             </div>
