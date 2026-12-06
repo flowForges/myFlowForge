@@ -109,6 +109,10 @@ const X_ICON = (
 const FOLDER_ICON = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 4h5l2 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg>
 )
+/** 展开着的工作区:打开的文件夹 —— 树形样式里它替掉了最左边那一列折叠三角。 */
+const FOLDER_OPEN_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 4h5l2 3h9a1 1 0 0 1 1 1v2H6.5a2 2 0 0 0-1.9 1.4L2 20V6a2 2 0 0 1 2-2z" /><path d="M2 20h16.2a2 2 0 0 0 1.9-1.4L22 12H6.5a2 2 0 0 0-1.9 1.4z" /></svg>
+)
 const REMOVE_ICON = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><line x1="8" y1="12" x2="16" y2="12" /></svg>
 )
@@ -273,9 +277,11 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
               >
                 <span className={`ws-grip${draggable ? '' : ' inert'}`} aria-hidden="true">{GRIP_ICON}</span>
                 {/* 三种列表样式共用一份结构,由 .sidebar[data-sb-style] 决定显示哪些:
-                    tile = 彩色首字母方块(窄轨里也是它);bar = 彩色竖条;tree = 折叠三角 + 文件夹。 */}
+                    tile = 彩色首字母方块(窄轨里也是它);bar = 彩色竖条;tree = 文件夹(开/合就是折叠状态)。 */}
                 <span className="ws-chev" aria-hidden="true">{CHEV_ICON}</span>
-                <span className="ws-folder" aria-hidden="true" style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))}>{FOLDER_ICON}</span>
+                <span className="ws-folder" aria-hidden="true" style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))}>
+                  {expandedIds?.has(item.id) ? FOLDER_OPEN_ICON : FOLDER_ICON}
+                </span>
                 <span className="ws-bar" aria-hidden="true" style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))} />
                 <WsTile name={item.name} hue={wsHue(item.name, workspaceHues?.[item.id])} status={dotStatus} />
                 {/* meta */}

@@ -137,7 +137,7 @@
 .sb-new:hover { background: var(--surface-2); color: var(--fg); }
 .sb-new svg { width: 15px; height: 15px; }
 
-.sb-scroll { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.sb-scroll { flex: 1; overflow-y: auto; padding: 0 8px 8px 6px; }
 
 /* 列表拉不到 / 还没拉到时的那一行。★★只写字,不加底色/磨砂条(壁纸下的老规矩)。
    它存在的理由:空白的工作区列表在界面上等于「这台机器没有工作区」,而切到一台连不上的
@@ -155,7 +155,7 @@
    ★不要大写 + 字间距 —— 中文下那套只会把「置顶」撑开,和下面的列表像两种东西。 */
 .ws-group-h {
   width: 100%; display: flex; align-items: center; gap: 5px;
-  padding: 4px 6px 3px; border-radius: 6px;
+  padding: 4px 6px 3px 4px; border-radius: 6px;
   font-size: 11px; font-weight: 600; color: var(--faint);
 }
 .ws-group-h:hover { color: var(--muted); }
@@ -506,17 +506,23 @@
 
 /* --- tree:折叠三角 + 文件夹 + 会话气泡,行高 26 --- */
 .sidebar[data-sb-style="tree"] .ws-item .ws-ava { display: none; }
-.sidebar[data-sb-style="tree"] .ws-item .ws-chev, .sidebar[data-sb-style="tree"] .ws-item .ws-folder { display: inline-flex; }
+/* ★树形里不要单独的折叠三角:文件夹图标自己会开合(展开 = 打开的文件夹),省掉最左边那一列,
+   整列往左挪 ~16px —— 窄侧栏里这一列比什么都值钱(用户:「可以再往左一点」)。 */
+.sidebar[data-sb-style="tree"] .ws-item .ws-folder { display: inline-flex; }
 /* 树形:文件夹图标染成这个工作区的颜色(右键菜单里挑的那个),和方块 / 色条两种样式一致 */
 .sidebar[data-sb-style="tree"] .ws-item .ws-folder { color: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
-.window:not(.collapsed) .sidebar[data-sb-style="tree"] .ws-item { gap: 5px; padding: 3px 6px; min-height: 26px; border-radius: 6px; }
+.window:not(.collapsed) .sidebar[data-sb-style="tree"] .ws-item { gap: 7px; padding: 3px 6px 3px 4px; min-height: 26px; border-radius: 6px; }
 .sidebar[data-sb-style="tree"] .ws-name { font-size: 12.5px; }
 .sidebar[data-sb-style="tree"] .ws-row.open { margin-bottom: 2px; }
-.sidebar[data-sb-style="tree"] .ws-sess-list { padding-left: 22px; }
-.sidebar[data-sb-style="tree"] .ws-sess { gap: 6px; padding: 0 6px; min-height: 26px; border-radius: 6px; }
-.sidebar[data-sb-style="tree"] .ws-sess-ico { display: inline-flex; }
+/* 会话和工作区名字左对齐(= 行内边距 4 + 文件夹 15 + 间距 7),不再多缩进一层;
+   竖线也去掉 —— 对齐本身已经说明了归属,一条线只是噪音。 */
+.sidebar[data-sb-style="tree"] .ws-sess-list { margin-left: 0; padding-left: 26px; border-left: 0; }
+.sidebar[data-sb-style="tree"] .ws-sess { gap: 6px; padding: 0 6px 0 4px; min-height: 25px; border-radius: 6px; }
+/* ★会话前面不再放气泡图标:会话标题直接和工作区名字对齐,一眼看出层级(参考 codex 的列表)。
+   选中有底色、运行中有「运行中」标签,图标本来也没多说什么。 */
+.sidebar[data-sb-style="tree"] .ws-sess-ico { display: none; }
 .sidebar[data-sb-style="tree"] .ws-sess.on { background: color-mix(in oklab, var(--accent) 14%, transparent); }
-.sidebar[data-sb-style="tree"] .ws-sess.on .ws-sess-ico, .sidebar[data-sb-style="tree"] .ws-sess.is-running .ws-sess-ico { color: var(--accent); }
+
 .sidebar[data-sb-style="tree"] .ws-sess-name { color: var(--muted); }
 /* 树形里时间只在运行中时出现,平时更紧凑;运行 / 未读点已经由会话气泡位置承担 */
 .sidebar[data-sb-style="tree"] .ws-sess-time:not(.run) { display: none; }
