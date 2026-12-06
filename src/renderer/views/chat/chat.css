@@ -473,6 +473,13 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .busy-strip { color: var(--warn); }
 .busy-strip-retry:hover { color: var(--accent); }
 /* —— AI 建议的答复:点一下进输入框 —— */
+/* 计划模式第二步:只读档里方案写完后的「按方案执行」 */
+.plan-run { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; }
+.plan-run-go { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 14px; border-radius: 9px;
+  font-size: 12.5px; font-weight: 600; color: var(--on-accent); background: var(--accent); transition: filter .14s; }
+.plan-run-go:hover { filter: brightness(1.07); }
+.plan-run-go svg { width: 13px; height: 13px; }
+.plan-run-n { font-size: 11.5px; color: var(--faint); }
 .sug-replies { display: flex; flex-wrap: wrap; gap: 7px; margin: 4px 0 2px; }
 .sug-replies button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 12.5px; color: var(--accent); background: var(--surface); border: 1px solid color-mix(in oklab, var(--accent) 38%, var(--border)); border-radius: 9px; padding: 6px 12px; transition: .14s; }
 .sug-replies button:hover { border-color: var(--accent); background: var(--accent-dim); }

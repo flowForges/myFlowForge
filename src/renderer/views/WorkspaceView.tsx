@@ -45,6 +45,7 @@ import { ChatJumpRail } from './chat/ChatJumpRail'
 import { FindBar } from './chat/FindBar'
 import { shownCountFor } from './chat/findInSession'
 import { suggestedReplies } from './chat/suggestedReplies'
+import { shouldOfferPlanRun, PLAN_RUN_TEXT } from './chat/planMode'
 import { ArchiveNote } from './ArchiveNote'
 import { ChangesPane } from './inspector/ChangesPane'
 import { FileTreePane } from './inspector/FileTreePane'
@@ -1242,6 +1243,36 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
   const lastMsg = visibleMessages.at(-1)
   const canSuggest = !!lastMsg && lastMsg.who === 'ai' && !lastMsg.ext && !lastMsg.delegate && !chat.busy && !chat.streamingIds.has(lastMsg.id) && !archived && !isReadOnlySession
   const suggestions = useMemo(() => (canSuggest ? suggestedReplies(lastMsg!.text) : []), [canSuggest, lastMsg?.text])
+  /**
+   * 计划模式第二步:只读档里方案写完了,给一个「按方案执行」——
+   * 点一下切到「自动(工作区)」并把这句话发出去,不用自己去切档再敲一遍。见 chat/planMode.ts。
+   */
+  const offerPlanRun = shouldOfferPlanRun({
+    permissionMode: selection?.permissionMode ?? activePerm,
+    busy: chat.busy || chat.queue.length > 0,
+    lastMessage: lastMsg,
+    streaming: !!lastMsg && chat.streamingIds.has(lastMsg.id),
+    archived: !!archived,
+    readOnlySession: isReadOnlySession,
+  })
+  const runPlan = useCallback(() => {
+    const sid = sessions.activeSessionId
+    if (!wsPath || !sid || !selection) return
+    const agent = providers.find(p => p.id === selection.agentId)
+    window.forge.sessionSetPermission?.({ workspacePath: wsPath, sessionId: sid, mode: 'auto' })
+    setSelection({ ...selection, permissionMode: 'auto' })
+    chat.send({
+      agent: selection.agentId,
+      agentLabel: agent?.displayName ?? selection.agentId,
+      model: selection.modelId,
+      text: PLAN_RUN_TEXT,
+      attachments: [],
+      permissionMode: 'auto',
+      browserUse: selection.browserUse,
+      fast: activeSession?.fast,
+      effort: activeSession?.effort,
+    })
+  }, [wsPath, sessions.activeSessionId, selection, providers, chat, activeSession?.fast, activeSession?.effort])
   // 终端 / 日志面板把对话区顶矮时,原来停在底部的要继续停在底部,否则最新输出又被藏到下面。
   useEffect(() => {
     const el = scrollRef.current
@@ -1838,6 +1869,15 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
                 />
               )
             })}
+            {offerPlanRun && (
+              <div className="plan-run">
+                <button type="button" className="plan-run-go" onClick={runPlan}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="6 4 19 12 6 20" /></svg>
+                  按方案执行
+                </button>
+                <span className="plan-run-n">切到「自动(工作区)」继续</span>
+              </div>
+            )}
             {suggestions.length > 0 && (
               <div className="sug-replies">
                 {suggestions.map(t => (

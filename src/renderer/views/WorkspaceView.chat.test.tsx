@@ -281,3 +281,33 @@ describe('WorkspaceView background-task strip', () => {
     expect(container.querySelector('.bg-strip')).toBeNull()
   })
 })
+
+describe('计划模式第二步 · 按方案执行', () => {
+  const plan = { id: 'p1', who: 'ai', text: '方案：先改 A，再改 B。', ts: '1' } as ChatMessage
+  const setPerm = vi.fn()
+  const withPerm = (mode: string) => {
+    ;(window as any).forge.chatHistory = async () => [{ id: 'u', who: 'user', text: '看看怎么改', ts: '0' } as ChatMessage, plan]
+    ;(window as any).forge.sessionSetPermission = setPerm
+    ;(window as any).forge.sessionList = async () => ({ sessions: [{ id: 's1', title: '会话', mode: 'chat', createdAt: 0, permissionMode: mode }], activeSessionId: 's1' })
+  }
+
+  it('只读审阅档里方案写完 → 点一下切到自动并发出「按上面的方案执行」', async () => {
+    setPerm.mockClear()
+    withPerm('readonly')
+    render(<WorkspaceView engine={engine} providers={providers} workspacePath="/ws-plan" />)
+    const btn = await screen.findByRole('button', { name: /按方案执行/ })
+    fireEvent.click(btn)
+    await waitFor(() => expect(sendChat).toHaveBeenCalled())
+    const sent = sendChat.mock.calls.at(-1)![0] as { text: string; permissionMode?: string }
+    expect(sent.text).toBe('按上面的方案执行。')
+    expect(sent.permissionMode).toBe('auto')
+    expect(setPerm).toHaveBeenCalledWith(expect.objectContaining({ mode: 'auto' }))
+  })
+
+  it('自动档里不出这个按钮', async () => {
+    withPerm('auto')
+    const { container } = render(<WorkspaceView engine={engine} providers={providers} workspacePath="/ws-plan2" />)
+    await waitFor(() => expect(container.querySelector('.msg.ai')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: /按方案执行/ })).toBeNull()
+  })
+})
