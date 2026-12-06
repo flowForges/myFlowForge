@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { Appearance } from '@shared/types'
 import { DEFAULT_BG_POSITION } from '@shared/wallpaper'
 import { WallpaperGallery } from './WallpaperGallery'
+import { OnlineWallpaperGallery } from './OnlineWallpaperGallery'
+import { RotateGroup } from './WallpaperRotateGroup'
 import { bgBlurPx } from '../theme/applyTheme'
 
 // 「壁纸背景」设置页。把内置壁纸库和所有"背景图"相关控件从「外观」页拆出来单独成页 —— 选内置壁纸、
@@ -73,6 +75,8 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
   }
   const applyWallpaper = (url: string, id: string) =>
     onChange({ bgImage: url, bgScope: bgScope === 'off' ? 'app' : bgScope, bgWallpaperId: id })
+  const clearBg = () => onChange({ bgImage: '', bgScope: 'off', bgWallpaperId: '' })
+  const [libTab, setLibTab] = useState<'builtin' | 'online'>('builtin')
   // 首页背景(独立于上面的应用/会话区背景)
   const homeBgImage = appearance.homeBgImage ?? ''
   const homeBgOn = appearance.homeBgOn ?? false
@@ -211,7 +215,21 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
           <BgPositionRow label="首页背景纵向位置" value={bgPositions[homeBgImage] ?? DEFAULT_BG_POSITION} onChange={v => setBgPos(homeBgImage, v)} />
         )}
       </div>
-      <WallpaperGallery current={appearance.bgWallpaperId ?? ''} onApply={applyWallpaper} onClear={() => onChange({ bgImage: '', bgScope: 'off', bgWallpaperId: '' })} />
+      <RotateGroup appearance={appearance} onChange={onChange} />
+      {/* 壁纸库:内置 / 在线两个来源,同一套操作(点一张 = 下载 + 设为背景;再点一下取消)。 */}
+      <div className="set-group">
+        <div className="wp-cats" style={{ marginBottom: 2 }}>
+          {([['builtin', '内置壁纸'], ['online', '在线壁纸']] as const).map(([k, label]) => (
+            <button key={k} className={`wp-cat${libTab === k ? ' on' : ''}`} data-lib={k} onClick={() => setLibTab(k)}>{label}</button>
+          ))}
+        </div>
+        {libTab === 'online' && (
+          <OnlineWallpaperGallery current={appearance.bgWallpaperId ?? ''} onApply={applyWallpaper} onClear={clearBg} />
+        )}
+      </div>
+      {libTab === 'builtin' && (
+        <WallpaperGallery current={appearance.bgWallpaperId ?? ''} onApply={applyWallpaper} onClear={clearBg} />
+      )}
     </>
   )
 }

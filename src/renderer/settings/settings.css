@@ -360,6 +360,15 @@
 .wp-cat:hover { color: var(--fg); border-color: var(--border-2); }
 .wp-cat.on { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
 .wp-cat-n { font-size: 10px; font-variant-numeric: tabular-nums; opacity: .7; }
+/* 在线壁纸:搜索行 + 分隔点 */
+.wp-online { display: block; }
+.wp-search-row { display: flex; gap: 6px; margin: 8px 0; }
+.wp-search { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12.5px;
+  color: var(--fg); background: color-mix(in oklab, var(--fg) 5%, transparent);
+  border: 1px solid color-mix(in oklab, var(--fg) 10%, transparent); outline: none; }
+.wp-search:focus { border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
+.wp-search::placeholder { color: var(--faint); }
+.wp-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: color-mix(in oklab, var(--fg) 10%, transparent); }
 
 /* Built-in wallpaper gallery — a thumbnail grid where clicking a tile downloads + applies it. */
 .wp-group { margin-top: 10px; }

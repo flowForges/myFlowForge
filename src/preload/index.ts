@@ -266,9 +266,9 @@ const api = {
   onlineWallpaperPreview: (item: import('@shared/onlineWallpaper').OnlineWallpaper): Promise<{ url: string } | { error: string }> => ipcRenderer.invoke(CH.onlineWallpaperPreview, item),
   onlineWallpaperInstall: (item: import('@shared/onlineWallpaper').OnlineWallpaper): Promise<{ url: string } | { error: string }> => ipcRenderer.invoke(CH.onlineWallpaperInstall, item),
   // 已缓存到本机的壁纸池
-  wallpaperPoolList: (): Promise<import('../main/wallpaper/wallpaperPool').PoolItem[] & { url: string }[]> => ipcRenderer.invoke(CH.wallpaperPoolList),
-  wallpaperPoolRemove: (id: string) => ipcRenderer.invoke(CH.wallpaperPoolRemove, id),
-  wallpaperPoolClear: () => ipcRenderer.invoke(CH.wallpaperPoolClear),
+  wallpaperPoolList: (): Promise<(import('../main/wallpaper/wallpaperPool').PoolItem & { url: string })[]> => ipcRenderer.invoke(CH.wallpaperPoolList),
+  wallpaperPoolRemove: (id: string): Promise<(import('../main/wallpaper/wallpaperPool').PoolItem & { url: string })[]> => ipcRenderer.invoke(CH.wallpaperPoolRemove, id),
+  wallpaperPoolClear: (): Promise<never[]> => ipcRenderer.invoke(CH.wallpaperPoolClear),
   wallpaperFolderCount: (dir: string): Promise<{ count: number }> => ipcRenderer.invoke(CH.wallpaperFolderCount, dir),
   wallpaperFolderPick: (dir: string, index: number): Promise<{ url: string; id: string; name: string; count: number } | { error: string }> => ipcRenderer.invoke(CH.wallpaperFolderPick, dir, index),
   // Downloadable pet packs (no activation code). List the public catalog, preview a pack, install its frames.

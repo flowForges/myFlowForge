@@ -27,6 +27,7 @@ import { toggleExpanded, ensureExpanded, loadExpanded, saveExpanded } from './st
 import { useUpdate } from './state/useUpdate'
 import { usePlugins } from './state/usePlugins'
 import { applyTheme } from './theme/applyTheme'
+import { useWallpaperRotate } from './theme/useWallpaperRotate'
 import { initWindowFocus } from './theme/windowFocus'
 import { useWallpaperPalette } from './theme/wallpaperSample'
 import { injectDownloadedFontFaces } from './theme/fontFaces'
@@ -441,6 +442,8 @@ export function App() {
   // always:true —— 即便「跟随壁纸配色」是关的也算一份。applyTheme 只在开关打开时拿它当配色用,关着时
   // 仅取其明暗判定(base),用来决定亮壁纸下要不要上可读性蒙版。结果有缓存,代价可忽略。
   const wallpaperPalette = useWallpaperPalette(settings?.appearance, { always: true })
+  // 自动换壁纸(设置 → 壁纸背景 → 自动切换)。只在已经缓存到本机的壁纸里轮换,见 useWallpaperRotate。
+  useWallpaperRotate(settings?.appearance, useCallback((p) => update({ appearance: p }), [update]))
   useEffect(() => {
     if (!settings) return
     if (launchVibrancy.current === null) launchVibrancy.current = settings.appearance.vibrancy
