@@ -16,6 +16,7 @@ import type { CouncilConfig } from '@shared/council'
 import { CouncilSetup, councilStartError, type CouncilSetupHandle } from './council/CouncilSetup'
 import { flashToast } from '../../components/flashToast'
 import { Lightbox } from '../../components/Lightbox'
+import { Sketch } from './sketch/Sketch'
 
 // ---- module-level SVG consts (1:1 with the prototype markup) ----
 const CHEV_DD = (
@@ -29,6 +30,9 @@ const PLUS_TOOLS = (
 )
 const TOOLS_SKILLS = 5
 const TOOLS_MCP = 4
+const SKETCH_IC = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" /><path d="M14 6.5l3.5 3.5" /></svg>
+)
 const SKILL_IC = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m12 3 2.4 5.3L20 9.6l-4 4.1.9 5.8L12 16.8 7.1 19.5l.9-5.8-4-4.1 5.6-1.3z" /></svg>
 )
@@ -228,6 +232,8 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   // 粘贴进来的图片缩略图,按落盘路径索引。只在会话内活着(不进 draftStore):它只是认图用的,丢了不影响
   // 任何语义,而把几张图的 dataURL 塞进草稿缓存反而是几 MB 的常驻内存。
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
+  /** 绘图:null = 没开;'' = 新建空白画布;其它 = 在这张图(dataUrl)上标注。 */
+  const [sketchOn, setSketchOn] = useState<string | null>(null)
   /**
    * ★★只有路径的图片也要能看见。原来缩略图只在「粘贴 / 从网页拖入」时生成(那时字节就在手上),
    *  「附加文件」按钮和从访达拖进来的图只有路径,于是只剩一个通用文件图标 —— 二十张图摆在一起认不出哪张是哪张。
@@ -772,6 +778,10 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
                     : <span className="attach-ph" aria-hidden="true">{(a.name.split('.').pop() || '').toUpperCase()}</span>}
                 </span>
                 <span className="attach-name">{a.name}</span>
+                {onPaste && thumbs[a.path] && (
+                  <button className="attach-draw" data-draw={a.name} title={`在 ${a.name} 上标注`} aria-label={`在 ${a.name} 上标注`}
+                    onClick={() => setSketchOn(thumbs[a.path])}>{SKETCH_IC}</button>
+                )}
                 <button title={`移除 ${a.name}`} onClick={e => { e.stopPropagation(); removeAttach(i) }}>{X_ICON}</button>
               </span>
             )
@@ -785,6 +795,18 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
           })}
         </div>
         {preview ? <Lightbox src={preview.src} alt={preview.alt} onClose={() => setPreview(null)} /> : null}
+        {sketchOn !== null && (
+          <Sketch
+            baseImage={sketchOn || undefined}
+            onClose={() => setSketchOn(null)}
+            onDone={async (dataBase64) => {
+              setSketchOn(null)
+              // 和粘贴图片同一条路:存成工作区里的临时文件,拿回一个附件
+              const att = await onPaste?.({ name: pastedFileNameForFile('image.png', new Date()).replace(/^img-/, 'sketch-'), dataBase64 }).catch(() => null)
+              if (att) setAttachments(prev => [...prev, att])
+            }}
+          />
+        )}
         {showSlash && (
           <div className="slash-pop" role="listbox" aria-label="斜杠命令" ref={slashPopRef}>
             <div className="slash-hd">命令 · {agent?.displayName ?? agentId}</div>
@@ -884,6 +906,11 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
               <button className="menu-item tools-item" data-tool="attach" onClick={() => { setOpenMenu(null); pickFiles() }}>
                 <span className="ti-ic">{PAPERCLIP}</span><span className="ti-t">添加图片或文件</span>
               </button>
+              {onPaste && (
+                <button className="menu-item tools-item" data-tool="sketch" onClick={() => { setOpenMenu(null); setSketchOn('') }}>
+                  <span className="ti-ic">{SKETCH_IC}</span><span className="ti-t">绘图</span>
+                </button>
+              )}
               {(cuShown || browserUseSupported) && <div className="tools-sep" />}
               {cuShown && (
                 <button className="menu-item tools-item" data-tool="computer" disabled={cuDisabled}

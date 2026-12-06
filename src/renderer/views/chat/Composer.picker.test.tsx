@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, fireEvent } from '@testing-library/react'
+import { render, fireEvent, act } from '@testing-library/react'
 import { Composer } from './Composer'
 import type { ProviderInfo } from '@shared/types'
 
@@ -111,5 +111,38 @@ describe('Composer · 「+」菜单里的技能和 MCP', () => {
     const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} mcpSummary={[]} />)
     openTools(container)
     expect(container.querySelector('.tools-sec')).toBeNull()
+  })
+})
+
+describe('Composer · 绘图', () => {
+  beforeEach(() => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => new Proxy({}, { get: () => () => {}, set: () => true })) as never
+    HTMLCanvasElement.prototype.toDataURL = vi.fn(() => 'data:image/png;base64,PNGDATA') as never
+    HTMLCanvasElement.prototype.getBoundingClientRect = vi.fn(() => ({ left: 0, top: 0, width: 300, height: 200, right: 300, bottom: 200, x: 0, y: 0, toJSON: () => ({}) })) as never
+  })
+
+  it('「+」→ 绘图 → 画 → 添加到对话 = 多一个图片附件', async () => {
+    const onPaste = vi.fn(async (f: { name: string; dataBase64: string }) => ({ name: f.name, path: '/tmp/' + f.name, size: 10 }))
+    const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} onPaste={onPaste} />)
+    fireEvent.click(container.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+    fireEvent.click(container.querySelector('[data-tool="sketch"]') as HTMLElement)
+    const cv = container.querySelector('.sk-canvas') as HTMLCanvasElement
+    cv.setPointerCapture = vi.fn()
+    fireEvent.pointerDown(cv, { clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(cv, { clientX: 90, clientY: 70 })
+    fireEvent.pointerUp(cv)
+    await act(async () => { fireEvent.click(container.querySelector('.sk-btn.pri') as HTMLElement) })
+    await act(async () => { await new Promise(r => requestAnimationFrame(r)) })
+    expect(onPaste).toHaveBeenCalledTimes(1)
+    expect(onPaste.mock.calls[0][0]).toMatchObject({ dataBase64: 'PNGDATA' })
+    expect(onPaste.mock.calls[0][0].name).toMatch(/^sketch-\d{6}\.png$/)
+    expect(container.querySelector('.sk-back')).toBeNull()
+    expect(container.querySelector('.attach-name')?.textContent).toMatch(/^sketch-/)
+  })
+
+  it('没有 onPaste(存不下图)时不给绘图入口', () => {
+    const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} />)
+    fireEvent.click(container.querySelector('[data-menu="toolsMenu"]') as HTMLElement)
+    expect(container.querySelector('[data-tool="sketch"]')).toBeNull()
   })
 })

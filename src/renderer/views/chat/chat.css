@@ -1241,6 +1241,10 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .tools-item .ti-t { flex: 1 1 auto; text-align: left; }
 .tools-item .ti-st { flex: 0 0 auto; font-size: 11.5px; color: var(--faint); }
 .tools-item .ti-st.on { color: var(--accent); }
+/* 图片附件上的「标注」小按钮(在这张图上画) */
+.attach-draw { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; color: var(--faint); }
+.attach-draw:hover { color: var(--fg); background: color-mix(in oklab, var(--fg) 8%, transparent); }
+.attach-draw svg { width: 12px; height: 12px; }
 .tools-sep { height: 1px; margin: 4px 6px; background: var(--border); }
 /* 「+」菜单里的分组头(技能 / MCP) */
 .tools-sec { display: flex; align-items: baseline; padding: 9px 10px 3px; font-size: 11px; font-weight: 600; color: var(--faint); border-top: 1px solid var(--border); margin-top: 4px; }
