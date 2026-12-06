@@ -392,7 +392,8 @@
 .sb-search-x:hover { color: var(--fg); background: color-mix(in oklab, var(--fg) 8%, transparent); }
 .sb-search-x svg { width: 11px; height: 11px; }
 .sb-new-wrap { position: relative; flex: 0 0 auto; }
-.sb-new-big { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); transition: filter .12s, transform .12s; }
+/* 和左边的搜索框同一套圆角(9px),不是正圆 —— 两个挨着的控件形状要一致。 */
+.sb-new-big { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); transition: filter .12s, transform .12s; }
 .sb-new-big:hover { filter: brightness(1.08); }
 .sb-new-big:active { transform: scale(.96); }
 .sb-new-big svg { width: 16px; height: 16px; }

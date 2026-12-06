@@ -172,7 +172,6 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">窗口透明度</div>
-            <div className="d">整窗透明,透出桌面与背后的窗口 · 实时生效,无需重启。100% = 完全不透明</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
             <input
@@ -193,7 +192,6 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">磨砂度</div>
-            <div className="d">毛玻璃质感 · 透出并模糊桌面与背后内容。0 = 关闭。应用内面板即时生效;桌面背景磨砂(原生毛玻璃)需重启生效</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
             <input
@@ -222,7 +220,6 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">紧凑密度</div>
-            <div className="d">减小列表与卡片间距,单屏显示更多信息</div>
           </div>
           <button
             className={`toggle${appearance.density === 'compact' ? ' on' : ''}`}
@@ -259,14 +256,12 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">应用字体</div>
-            <div className="d">从本机已装字体中选择,或按需下载免费字体(不占安装包)。留空 = 跟随系统字体</div>
           </div>
           <FontPicker value={appFont} onChange={family => onChange({ fontFamily: family })} />
         </div>
         <div className="set-row">
           <div className="info">
             <div className="t">文本字重</div>
-            <div className="d">正文基础字重 · 数值越大越实、越清晰,只作用于正文,不会加粗标题等本就较重的文本 · 建议 {WEIGHT_SUGGESTED}</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
             <input
@@ -293,7 +288,6 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">应用字号</div>
-            <div className="d">整个应用界面的字体大小(px),不含会话区与终端 · 可精确到 0.5,如 11、11.5、12</div>
           </div>
           <input
             className="sel"
@@ -309,7 +303,6 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">会话区字号</div>
-            <div className="d">会话消息(输入与输出)的字体大小(px),独立于应用字号</div>
           </div>
           <input
             className="sel"
@@ -325,7 +318,6 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">会话区行距</div>
-            <div className="d">会话消息的行间距(倍数)· 越大越透气、越舒展。建议 {CHAT_LH_SUGGESTED}(接近 codex 的观感)</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
             <input
@@ -346,7 +338,6 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">会话区字间距</div>
-            <div className="d">会话消息字符的横向间距(em)· 0 = 默认。轻微加一点可让西文更透气,中文一般保持 0</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
             <input
@@ -367,17 +358,6 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">内嵌 HTML 可视化</div>
-            <div className="d">
-              开启后会提示 AI 在对比矩阵、流程结构、信息卡片这类场景内嵌 HTML 片段,让回复更紧凑好读;
-              片段配色会自动映射到当前主题皮肤与壁纸配色,表格与代码块照常可排序 / 复制 / 折叠。
-              <br />
-              <b>代价:更费 token。</b>每轮会多注入约 1 千 token 的格式指令,被 HTML 化的那部分输出约为
-              纯 Markdown 的 3–6 倍。
-              <br />
-              <b>效果不保证。</b>这只是给模型的建议 —— 各家 CLI 配合度差别很大(Claude 最积极,部分模型
-              基本不理会),可能开了也没任何变化。片段里不被支持的写法(脚本、外链图片、定位、阴影)会被
-              丢弃,复杂排版的呈现可能和模型设想的不完全一致。
-            </div>
           </div>
           <button
             className={`toggle${appearance.chatInlineHtml ? ' on' : ''}`}
@@ -391,14 +371,12 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
         <div className="set-row">
           <div className="info">
             <div className="t">字体族</div>
-            <div className="d">终端专用,须等宽字体;可选本机字体或下载免费等宽字体。独立于应用字体</div>
           </div>
           <FontPicker mono value={terminal.fontFamily} onChange={family => onTerminalChange({ fontFamily: family })} />
         </div>
         <div className="set-row">
           <div className="info">
             <div className="t">字号</div>
-            <div className="d">终端字体大小(px)</div>
           </div>
           <input
             className="sel"

@@ -51,10 +51,6 @@ export function SkinsPane({ appearance, onChange }: SkinsPaneProps) {
         <div className="wp-auto-row">
           <div className="info">
             <div className="t">跟随壁纸配色</div>
-            <div className="d">
-              从当前壁纸取主调色与点缀色,自动生成一整套配色(深浅基调也跟着壁纸走)· 换壁纸即重算,关掉即还原
-              {!src && <b style={{ color: 'var(--fg-2)' }}> · 需要先在「壁纸背景」页设一张壁纸</b>}
-            </div>
           </div>
         </div>
         {src && (

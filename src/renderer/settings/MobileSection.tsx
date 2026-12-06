@@ -284,7 +284,6 @@ export function MobileSection() {
         <div className="set-row">
           <div className="info">
             <div className="t">局域网可见</div>
-            <div className="d">关掉只绑回环(留给 SSH 隧道)。开着<b>强制令牌</b>。</div>
           </div>
           <button
             className={`toggle${lan ? ' on' : ''}`}

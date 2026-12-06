@@ -76,7 +76,7 @@ export function TermProxyPane({ title, desc, scope, termProxy, onChange }: TermP
   return (
     <div className="set-group">
       <h4>{title}</h4>
-      <p className="set-desc">{desc}支持 http:// 与 socks5://(Shadowsocks 等)。留空则直连。</p>
+      {desc ? <p className="set-desc">{desc}</p> : null}
       {/* Truthful current-state line — reflects the SAVED value, not the editing box, so the user can
           never mistake an unsaved/empty box for an active proxy (the 403 footgun). */}
       <div className={`proxy-current ${active ? 'on' : 'off'}`}>

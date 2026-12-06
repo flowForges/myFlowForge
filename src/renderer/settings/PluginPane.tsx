@@ -64,7 +64,6 @@ export function PluginPane({ plugins, results, catalog, loadCatalog, install, un
       <div className="plugin-head">
         <div>
           <h4>插件管理</h4>
-          <p className="set-desc">安装、卸载和检查外部插件状态。插件是一个目录:含 manifest.json(id/name/type/provider/entry/refreshSec)与一个可执行入口,运行时向 stdout 打印 JSON,被 Forge 按类型挂到对应扩展点。</p>
         </div>
         <button className="plugin-upload" onClick={() => void install()}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

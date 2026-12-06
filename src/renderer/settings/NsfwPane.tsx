@@ -156,7 +156,6 @@ export function NsfwPane({ pet, nsfwInstalled, onChangePet, onChangeAppearance, 
             onClick={() => void load(true)}
           >{cooldownLeft > 0 ? `刷新 (${cooldownLeft}s)` : '刷新'}</button>
         </div>
-        <p className="set-desc">已激活的额外宠物与背景图。「安装」= 首次下载并应用;「设置」= 已下载过,直接应用(本地图不在了会自动重下)。</p>
         <p className="set-desc" style={{ color: 'var(--faint)', fontSize: 11 }}>
           免责声明:以上图片均来源于网络,版权归原作者所有,仅供个人私下学习交流使用,请勿传播或用于商业用途;如涉及侵权请联系删除。使用者须自行确保符合当地法律法规。
         </p>
@@ -166,7 +165,6 @@ export function NsfwPane({ pet, nsfwInstalled, onChangePet, onChangeAppearance, 
 
       <div className="set-group">
         <h4>已激活激活码</h4>
-        <p className="set-desc">可叠加多个激活码,内容会合并(自动去重)。移除某个码后,它单独解锁的内容将不再显示。</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {codes.map(c => (
             <span key={c} className="nsfw-code-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontFamily: 'var(--mono)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 99, padding: '3px 6px 3px 10px' }}>
@@ -186,7 +184,6 @@ export function NsfwPane({ pet, nsfwInstalled, onChangePet, onChangeAppearance, 
       {catalog && catalog.pets.length > 0 && (
         <div className="set-group">
           <h4>宠物</h4>
-          <p className="set-desc">额外的桌面宠物形象,应用后在「宠物」设置里为当前宠物。</p>
           <div className="nsfw-list">{catalog.pets.map(p => card('pet:' + p.id, p.name, p.desc, () => void activatePet(p)))}</div>
         </div>
       )}
@@ -196,7 +193,6 @@ export function NsfwPane({ pet, nsfwInstalled, onChangePet, onChangeAppearance, 
       {catalog && catalog.backgrounds.length > 0 && (
         <div className="set-group">
           <h4>背景图</h4>
-          <p className="set-desc">额外的应用背景图,应用后设为当前应用背景。</p>
           <div className="nsfw-list">{catalog.backgrounds.map(b => card('bg:' + b.id, b.name, b.desc, () => void activateBg(b)))}</div>
         </div>
       )}

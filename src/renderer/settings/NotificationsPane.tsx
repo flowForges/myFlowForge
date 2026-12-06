@@ -85,7 +85,6 @@ export function NotificationsPane({ notifications, onNotificationsChange, notify
         <div className="set-row">
           <div className="info">
             <div className="t">系统通知</div>
-            <div className="d">需要确认/输入或执行完成时,若 App 不在前台则发送系统通知,点击可跳回对应会话</div>
           </div>
           <button
             className={`toggle${notifications.enabled ? ' on' : ''}`}
@@ -117,10 +116,6 @@ export function NotificationsPane({ notifications, onNotificationsChange, notify
       </div>
       <div className="set-group">
         <h4>哪些事件值得通知 · 跟机器走{hostLabel ? ` · ${hostLabel}` : ''}</h4>
-        <p className="set-desc">
-          上面那组管的是「**这台设备**要不要弹」;这一组管的是「**{hostLabel ?? '这台机器'}**上哪类事件
-          值得产生一条通知」。关掉之后,连着这台机器的所有设备(包括以后的手机)都不会再收到该类通知。
-        </p>
         {NOTIFY_TYPES.map(({ key, t, d }) => (
           <div className="set-row" key={`ev-${key}`}>
             <div className="info">
@@ -160,9 +155,6 @@ export function NotificationsPane({ notifications, onNotificationsChange, notify
           <div className="set-row">
             <div className="info">
               <div className="t">手机不在跟前时推送给它</div>
-              <div className="d">
-                门升起来 / 跑完时推到你手机上。<b>app 开着时不推</b>(那时它自己会弹)。
-              </div>
             </div>
             <button
               className={`toggle${pushCfg.enabled ? ' on' : ''}`}
@@ -174,7 +166,6 @@ export function NotificationsPane({ notifications, onNotificationsChange, notify
           <div className="set-row" style={{ opacity: pushCfg.enabled ? 1 : 0.45 }}>
             <div className="info">
               <div className="t">需要你答的门</div>
-              <div className="d">权限门、代理提问、工作流卡住 —— 没你就一直停在那儿的那些</div>
             </div>
             <button
               className={`toggle${pushCfg.gate ? ' on' : ''}`}
@@ -187,7 +178,6 @@ export function NotificationsPane({ notifications, onNotificationsChange, notify
           <div className="set-row" style={{ opacity: pushCfg.enabled ? 1 : 0.45 }}>
             <div className="info">
               <div className="t">跑完了</div>
-              <div className="d">默认关 —— 半夜被吵醒一次,这个功能就会被整个关掉</div>
             </div>
             <button
               className={`toggle${pushCfg.done ? ' on' : ''}`}
@@ -278,9 +268,6 @@ export function NotificationsPane({ notifications, onNotificationsChange, notify
         <div className="set-row">
           <div className="info">
             <div className="t">关闭窗口时</div>
-            <div className="d">{isWindows
-              ? '收起后应用继续在后台运行,点托盘图标回来;没开托盘图标时只会最小化到任务栏'
-              : '缩小到 Dock 后应用继续在后台运行,可随时从 Dock 图标回来'}</div>
           </div>
           <div className="seg" id="closeAction">
             {closeActions(isWindows).map(({ key, label }) => (

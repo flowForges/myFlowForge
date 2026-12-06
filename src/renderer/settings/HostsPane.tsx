@@ -176,8 +176,6 @@ export function HostsPane({ hostChip, onHostChipChange }: {
       <div className="set-group">
         <h4>已配的机器</h4>
         <p className="set-desc">
-          切到哪台,只看哪台的会话和工作区。
-          {' '}
           <DocsLink href={DOCS_REMOTE}>怎么配置远程主机</DocsLink>
         </p>
         {/* ★★2026-09-18 删掉了「反过来(让别人连进这台)?见『共享本机』。」这一句。

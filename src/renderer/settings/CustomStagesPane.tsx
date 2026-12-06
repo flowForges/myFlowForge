@@ -41,10 +41,6 @@ export function CustomStagesPane({ customStages, workflows, providers = [], onUp
   return (
     <div className="set-group">
       <h4>自定义阶段</h4>
-      <p className="set-desc">
-        定义可复用的自定义工作流阶段:在这里定义一次,多个工作流模板即可引用它(在「工作流」里「从库选择」),
-        编辑一次处处生效。删除某个阶段后,仍在引用它的模板会回退到各自缓存的名称。
-      </p>
 
       <div className="wf-mgr" style={{ marginTop: 14 }}>
         {customStages.length === 0 ? (

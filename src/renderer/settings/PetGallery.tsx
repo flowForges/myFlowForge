@@ -114,8 +114,7 @@ export function PetGallery({ pet, onChange }: PetGalleryProps) {
         <button className="wf-pick" style={{ fontSize: 11, padding: '2px 8px' }} onClick={load}>刷新</button>
       </div>
       <p className="set-desc">
-        更多桌面宠物,点一个即下载并启用(不占安装包,按需从网络下载)。已下载的再点即切换使用。
-        {err && <span style={{ color: 'var(--del)', marginLeft: 6 }}>{err}</span>}
+        {err && <span style={{ color: 'var(--del)' }}>{err}</span>}
       </p>
       <p className="set-desc" style={{ color: 'var(--faint)', fontSize: 11 }}>
         免责声明:以上宠物形象均来源于网络,版权归原作者所有,仅供个人学习交流使用,请勿用于商业用途;如涉及侵权请联系删除。
@@ -126,9 +125,6 @@ export function PetGallery({ pet, onChange }: PetGalleryProps) {
       {growthList.length > 0 && (
         <>
           <h4 style={{ marginTop: 18 }}>成长宠物</h4>
-          <p className="set-desc">
-            形态随「今日 token 用量」逐阶段变化。每个包自带阶段门槛 —— 用得多长得快,不需要你配置任何东西。
-          </p>
           <div className="wp-grid">{growthList.map(growthCard)}</div>
         </>
       )}

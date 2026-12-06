@@ -312,14 +312,14 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
   return (
     <div className="agents-pane">
       <div className="set-row">
-        <div className="info"><div className="t">编码代理</div><div className="d">检测本机安装的代理；可覆盖各自的 bin 路径</div></div>
+        <div className="info"><div className="t">编码代理</div></div>
         <button className="set-btn" disabled={busy || detecting} onClick={() => apply(() => window.forge.detectProviders({ force: true }))}>{detecting ? '检测中…' : '重新检测'}</button>
       </div>
 
       {/* MCP:一个 CLI 现在什么状态,天然该在这一栏 —— 和「装没装」「有哪些模型」放一起。
           聊天里打 `/mcp` 是同一个面板,只是从另一头进来。 */}
       <div className="set-row">
-        <div className="info"><div className="t">MCP 服务器</div><div className="d">看各 CLI 配了哪些 MCP、授权或取消授权；聊天里打 <code>/mcp</code> 也能开</div></div>
+        <div className="info"><div className="t">MCP 服务器</div></div>
         <button className="set-btn" onClick={() => setMcpOpen(true)}>打开</button>
       </div>
       {mcpOpen && <McpPanel onClose={() => setMcpOpen(false)} />}
@@ -435,11 +435,6 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
             <div className="set-row">
               <div className="info">
                 <div className="t">逐字输出(app-server 通路)</div>
-                <div className="d">
-                  关着的时候用 <code>codex exec --json</code>,它<b>只在整条消息写完后发一次</b> ——
-                  界面上就是「想很久,然后几千字一下子全出来」。打开后走常驻的 app-server,
-                  codex 会边写边发。
-                </div>
               </div>
               <button
                 className={`toggle${codexTransport === 'app-server' ? ' on' : ''}`}
@@ -452,7 +447,7 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
       ))}
 
       <div className="set-row" style={{ marginTop: 18 }}>
-        <div className="info"><div className="t">自定义代理</div><div className="d">添加本地安装的其他 CLI：bin 路径 + 参数模板（{'{prompt}'} {'{model}'} {'{cwd}'}）</div></div>
+        <div className="info"><div className="t">自定义代理</div></div>
       </div>
       {config.custom.map(c => (
         <div className="agent-row" key={c.id}>

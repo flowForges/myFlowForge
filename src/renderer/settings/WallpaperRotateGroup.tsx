@@ -53,7 +53,6 @@ export function RotateGroup({ appearance, onChange }: { appearance: Appearance; 
       <div className="set-row">
         <div className="info">
           <div className="t">自动换壁纸</div>
-          <div className="d">每隔一段时间随机换一张。主题色跟不跟着变，看上面的「跟随壁纸配色」</div>
         </div>
         <div className="seg">
           <button className={`wf-pick${!on ? ' on' : ''}`} data-every="off" onClick={() => onChange({ bgRotate: 'off' })}>关闭</button>
@@ -71,7 +70,7 @@ export function RotateGroup({ appearance, onChange }: { appearance: Appearance; 
               <div className="d">
                 {source === 'folder'
                   ? (folder ? `${folder}${folderCount !== null ? ` · ${folderCount} 张` : ''}` : '还没选文件夹')
-                  : `在壁纸库里点过的那些都会缓存到本机，自动切换只在这些里面换${count !== null ? ` · 已缓存 ${count} 张` : ''}`}
+                  : (count !== null ? `已缓存 ${count} 张` : '')}
               </div>
             </div>
             <div className="seg">
@@ -94,7 +93,6 @@ export function RotateGroup({ appearance, onChange }: { appearance: Appearance; 
             <div className="set-row">
               <div className="info">
                 <div className="t">已缓存 {pool?.length ?? 0} 张</div>
-                <div className="d">在壁纸库里点一张就会缓存到本机，之后再用它不走网络</div>
               </div>
               <div className="seg">
                 <button className="wf-pick" data-act="reload" onClick={reload}>刷新</button>

@@ -101,9 +101,6 @@ export function AppIconPane({ appIcon, onChange }: AppIconPaneProps) {
           <MenuBarGlyph />
           <div className="info">
             <div className="t">{statusLabel}</div>
-            <div className="d">{isWindows
-              ? '开启后左键点托盘图标立即呼出主窗口,右键是快捷菜单。上面选的图标就是托盘显示的那一个。'
-              : '开启后点击状态栏里的简约神经元图标，会立即呼出主窗口。'}</div>
           </div>
           <button
             className={`toggle${appIcon.showMenuBar ? ' on' : ''}`}

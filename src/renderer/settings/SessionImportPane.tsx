@@ -118,7 +118,6 @@ export function SessionImportPane({ onOpenSession }: { onOpenSession?: (wsPath: 
   return (
     <div className="set-group">
       <h4>原生会话导入</h4>
-      <p className="set-desc">扫描本机 Claude / Codex / Cursor / qoder 的会话记录,只读浏览并导入。不会改写原生 app 的任何文件。</p>
       {coverage && (
         <p className="set-desc">
           已支持导入：{coverage.supported.map(s => s.label).join(' · ')}

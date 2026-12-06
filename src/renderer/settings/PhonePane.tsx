@@ -28,9 +28,6 @@ export function PhonePane() {
         {/* ★★写得短是有原因的:隔壁 `HostsPane` 有条字数刹车(默认摊开 ≤60 字),理由是
             用户说过「设置里别写这么多文字,一般没人看」。方向靠**导航上那对标签**说清,
             正文只留一句指路。 */}
-        <p className="set-desc">
-          手机、或另一台电脑,连到<b>这台电脑</b>。在这里出配对码,把码给对方。
-        </p>
         <p className="set-desc">反过来(这台去连别人)?见「远程主机」。</p>
         <MobileSection />
       </div>

@@ -120,10 +120,6 @@ export function BotPane({ config, onChange }: BotPaneProps) {
     <div className="bot-pane">
       <div className="set-group">
         <h4>机器人桥</h4>
-        <p className="set-desc">
-          把 App 的待确认、待输入、工作流门、完成摘要推到手机；在聊天里回复即可应答，也能发起新对话、切模型/权限。
-          凭据只保存在本机，不上传、不进代码库。下面每个平台可分别启用。
-        </p>
       </div>
 
       {PLATFORMS.map(def => (

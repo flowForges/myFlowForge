@@ -319,9 +319,6 @@ export function WorkflowPane({ workflows, providers = [], customStages = [], onC
     <>
       <div className="set-group">
         <h4>工作流模板</h4>
-        <p className="set-desc">
-          定义研发流程的阶段顺序。新建工作区时可直接选用,并按需增删阶段、设置每个阶段使用的模型。
-        </p>
         <div className="wf-mgr" style={{ marginTop: 14 }}>
           {workflows.length === 0 ? (
             <div className="cr-proj-empty">还没有工作流模板,在下方创建一个。</div>

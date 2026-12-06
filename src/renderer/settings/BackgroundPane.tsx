@@ -32,7 +32,6 @@ function BgPositionRow({ label, value, onChange }: { label: string; value: numbe
     <div className="set-row">
       <div className="info">
         <div className="t">{label}</div>
-        <div className="d">图片铺满窗口后要裁掉多出的部分 · 往「上」调可保住竖图顶部(人物头部)不被削掉 · 每张壁纸各自记忆</div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
         <span style={{ fontSize: '11px', color: 'var(--faint)' }}>上</span>
@@ -97,10 +96,7 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
         <div className="set-row">
           <div className="info">
             <div className="t">应用 / 会话区背景</div>
-            <div className="d">
-              上传一张图片作为背景 · 可铺满整个应用或仅会话区 · 拖动调节可见度。空 = 关闭
-              {bgErr && <span style={{ color: 'var(--del)', marginLeft: 6 }}>{bgErr}</span>}
-            </div>
+            {bgErr && <div className="d" style={{ color: 'var(--del)' }}>{bgErr}</div>}
           </div>
           <div className="seg">
             <button className="wf-pick" onClick={() => void pickBg()}>{bgImage ? '更换图片' : '上传图片'}</button>
@@ -112,7 +108,6 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
             <div className="set-row">
               <div className="info">
                 <div className="t">背景范围</div>
-                <div className="d">整个应用:侧栏 / 首页 / 会话区都透出图片;仅会话区:只在对话区透出</div>
               </div>
               <div className="seg">
                 {BG_SCOPES.map(({ key, label }) => (
@@ -123,7 +118,6 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
             <div className="set-row">
               <div className="info">
                 <div className="t">背景可见度</div>
-                <div className="d">图片越明显,正文对比越低 · 建议保持较低值以便阅读</div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
                 <input
@@ -147,7 +141,6 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
             <div className="set-row">
               <div className="info">
                 <div className="t">壁纸模糊</div>
-                <div className="d">糊掉图片细节,字就锐利了 · 只在窗口是焦点时生效,切走后自动恢复清晰</div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
                 <input
@@ -171,10 +164,7 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
         <div className="set-row">
           <div className="info">
             <div className="t">首页背景图</div>
-            <div className="d">
-              为首页单独设置一张背景图 · 与上面的应用/会话区背景各自独立,可同可不同 · 在首页盖过「整个应用」背景
-              {homeBgErr && <span style={{ color: 'var(--del)', marginLeft: 6 }}>{homeBgErr}</span>}
-            </div>
+            {homeBgErr && <div className="d" style={{ color: 'var(--del)' }}>{homeBgErr}</div>}
           </div>
           <div className="seg">
             {homeBgImage && (
@@ -192,7 +182,6 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
           <div className="set-row">
             <div className="info">
               <div className="t">首页背景可见度</div>
-              <div className="d">图片越明显,首页正文对比越低 · 建议保持较低值以便阅读</div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '180px', justifyContent: 'flex-end' }}>
               <input

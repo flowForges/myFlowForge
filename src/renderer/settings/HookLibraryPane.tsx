@@ -82,10 +82,6 @@ export function HookLibraryPane({ hooks, onSave, onDelete, onSetAll }: HookLibra
     <>
       <div className="set-group">
         <h4>Hook 库</h4>
-        <p className="set-desc">
-          管理可复用的插件 / hook。建区时可以在任意插入位置(基本信息后 / 涉及项目后 / 工作流各阶段间 / 工作流完成后)
-          直接从这里选择,或在建区时新建并勾选「保存到 Hook 库」回存到这里。库条目与执行位置无关,选中时才决定插在哪。
-        </p>
 
         <div className="wf-mgr" style={{ marginTop: 14 }}>
           <div className="wf-mgr-row">

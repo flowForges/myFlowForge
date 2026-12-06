@@ -422,11 +422,9 @@ export function PetPane({ pet, onChange }: PetPaneProps) {
     <>
       <div className="set-group">
         <h4>桌面宠物</h4>
-        <p className="set-desc">宠物常驻应用一角,守望所有工作区。点击它可查看哪些工作区、哪些代理在执行;当代理需要确认或输入时,它会提醒你。</p>
         <div className="set-row">
           <div className="info">
             <div className="t">启用桌面宠物</div>
-            <div className="d">在窗口角落显示宠物</div>
           </div>
           <button
             className={`toggle${pet.enabled ? ' on' : ''}`}
@@ -437,7 +435,6 @@ export function PetPane({ pet, onChange }: PetPaneProps) {
         <div className="set-row" style={{ alignItems: 'flex-start' }}>
           <div className="info">
             <div className="t">交互方式</div>
-            <div className="d">「简约」:点击宠物气泡看正在跑的代理 / 确认 / 完成,空闲点击跳到 app(推荐)。「完整」:点击弹出工作区、会话与指令面板。</div>
           </div>
           <div className="seg" data-pet-interaction>
             {([['simple', '简约'], ['full', '完整']] as const).map(([mode, label]) => (
@@ -458,7 +455,6 @@ export function PetPane({ pet, onChange }: PetPaneProps) {
           都在同一画廊里,点选任意一个即为当前形象——不再把「形象」与「宠物」拆成两处。 */}
       <div className="set-group pet-group-tight">
         <h4>形象</h4>
-        <p className="set-desc">桌面宠物的形象。内置简约形象与默认宠物都在这里,点选任意一个即为当前显示;也可上传自定义,或在下方「宠物库」下载更多。</p>
         {/* 一条连续的画廊:同来源的相邻排在一起(简约 → 内置 → 自定义 → Codex → 成长),来源看每个 chip
             左上角的角标。row-gap 比 column-gap 大,给角标留出不与上一行相撞的空间。 */}
         <div className="pet-custom-gallery" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 8px', marginBottom: '14px' }}>
@@ -477,7 +473,6 @@ export function PetPane({ pet, onChange }: PetPaneProps) {
             {/* 计数和上限同口径:上限管的是整份 customPets(含默认),分开数会让「已有 3 / 上限 16」和
                 实际能不能再装对不上。 */}
             <div className="t">添加形象 · 已有 {customList.length} / {PET_CUSTOM_MAX}</div>
-            <div className="d">装好的形象都会出现在上面的列表里(左上角标注来源),× 删除。上限含默认宠物。</div>
           </div>
         </div>
         <div className="set-row" style={{ marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
@@ -572,7 +567,6 @@ export function PetPane({ pet, onChange }: PetPaneProps) {
 
           {pet.skin === 'custom' && (activeCustom.emoji || firstImage({ id: '', name: '', images: activeCustom.images })) && (
             <div className="pet-custom-preview">
-              <div className="d" style={{ fontSize: '11px', color: 'var(--faint)', padding: '0 0 6px' }}>点击缩略图放大预览该状态形象</div>
               {CUSTOM_PREVIEW_STATES.map(s => {
                 const src = activeCustom.images[s] ?? activeCustom.images.idle
                 return (
@@ -631,7 +625,6 @@ export function PetPane({ pet, onChange }: PetPaneProps) {
 
       <div className="set-group">
         <h4>逐状态动画</h4>
-        <p className="set-desc">为每个状态单独设置动画与强调色(皮肤沿用上面的全局形象)。</p>
         {PET_STATE_ROWS.map(({ state, label }) => (
           <div className="set-row" key={state} style={{ alignItems: 'flex-start' }}>
             <div className="info" style={{ flex: '0 0 64px' }}><div className="t">{label}</div></div>
@@ -676,7 +669,6 @@ export function PetPane({ pet, onChange }: PetPaneProps) {
         <div className="set-row">
           <div className="info">
             <div className="t">跟随焦点屏幕 / 看向光标</div>
-            <div className="d">开:多显示器时宠物跳到你聚焦的那块屏幕,并转头看向光标。关:宠物无视光标——省掉每秒约 7 次的光标轮询(更省电)</div>
           </div>
           <button
             className={`toggle${pet.followCursor ? ' on' : ''}`}
@@ -688,7 +680,6 @@ export function PetPane({ pet, onChange }: PetPaneProps) {
         <div className="set-row">
           <div className="info">
             <div className="t">空闲动画</div>
-            <div className="d">开:宠物空闲时持续呼吸/换帧(活泼)。关:空闲时定格不动,停掉每秒约 5.5 次的重绘——最省电的一项</div>
           </div>
           <button
             className={`toggle${pet.idleAnimation ? ' on' : ''}`}
