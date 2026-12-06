@@ -186,9 +186,10 @@ describe('Sidebar', () => {
     expect(item).toHaveClass('on')
   })
 
-  it('renders 工作区 header', () => {
-    render(<Sidebar {...baseProps} />)
-    expect(screen.getByText('工作区')).toBeInTheDocument()
+  it('顶上不再有「工作区」标题 —— 搜索框和标签已经说明这是什么', () => {
+    const { container } = render(<Sidebar {...baseProps} />)
+    expect(container.querySelector('.sb-head h2')).toBeNull()
+    expect(container.querySelector('.sb-search')).not.toBeNull()
   })
 
 })

@@ -17,6 +17,7 @@ import { CouncilSetup, councilStartError, type CouncilSetupHandle } from './coun
 import { flashToast } from '../../components/flashToast'
 import { Lightbox } from '../../components/Lightbox'
 import { Sketch } from './sketch/Sketch'
+import { useAttachThumbs, IMAGE_EXT, splitPath } from './attachThumbs'
 
 // ---- module-level SVG consts (1:1 with the prototype markup) ----
 const CHEV_DD = (
@@ -84,24 +85,6 @@ function fmtSize(bytes: number): string {
   if (bytes < 1024) return bytes + ' B'
   if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB'
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
-}
-
-// 附件里哪些按「图」显示成缩略图格子。扩展名与主进程 readImageRef(main/fs/imageRef.ts)认的那几种对齐,
-// 那边不认的格式这里也不去请求,免得白跑一趟 IPC 再拿回一个错误。
-const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/i
-/**
- * 只有路径、没有字节的图片(「附加文件」按钮 / 访达拖入)多大以内才自动读来做缩略图。
- *
- * ★★为什么要卡:读图走的是 readImageRef,整张图转成 base64 dataURL 常驻在渲染进程。用户截图里那种
- *  一口气二十张的场景,二十张 20MB 的相机原图就是半个 G。4MB 覆盖了截图和网页图片这类绝大多数情况,
- *  更大的显示带扩展名的占位格 —— 认不出是哪张,但输入框不会因此卡死。
- */
-const THUMB_AUTOLOAD_MAX = 4_000_000
-
-/** 绝对路径拆成 [所在目录, 文件名]。同时认 / 和 \(Windows)。 */
-function splitPath(p: string): [string, string] {
-  const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'))
-  return i < 0 ? ['', p] : [p.slice(0, i) || '/', p.slice(i + 1)]
 }
 
 const MAX_H = 180
@@ -229,48 +212,13 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   const dk = draftKey ?? ''
   const [text, setText] = useState(() => (dk ? draftStore[dk]?.text : '') ?? '')
   const [attachments, setAttachments] = useState<Attachment[]>(() => (dk ? draftStore[dk]?.attachments : undefined) ?? [])
-  // 粘贴进来的图片缩略图,按落盘路径索引。只在会话内活着(不进 draftStore):它只是认图用的,丢了不影响
-  // 任何语义,而把几张图的 dataURL 塞进草稿缓存反而是几 MB 的常驻内存。
-  const [thumbs, setThumbs] = useState<Record<string, string>>({})
+  // 图片附件的缩略图 / 看大图(和已发出的消息共用,见 attachThumbs.ts)。
+  // ★只在会话内活着(不进 draftStore):它只是认图用的,丢了不影响任何语义,而把几张图的 dataURL
+  //  塞进草稿缓存反而是几 MB 的常驻内存。
+  const { thumbs, setThumbs, preview, setPreview, openPreview } = useAttachThumbs(attachments)
   /** 绘图:null = 没开;'' = 新建空白画布;其它 = 在这张图(dataUrl)上标注。 */
   const [sketchOn, setSketchOn] = useState<string | null>(null)
-  /**
-   * ★★只有路径的图片也要能看见。原来缩略图只在「粘贴 / 从网页拖入」时生成(那时字节就在手上),
-   *  「附加文件」按钮和从访达拖进来的图只有路径,于是只剩一个通用文件图标 —— 二十张图摆在一起认不出哪张是哪张。
-   * ★按附件**自己所在的目录**当 base 去读:readImageRef 的 bases 本来就由渲染端传入,这样做不比现在
-   *  多开任何读文件的能力;用户既然把这个文件附给了 agent,它的路径本来也要发出去。
-   * ★每个路径只请求一次(requested),失败就留占位格,不重试、不报错 —— 它只是认图用的。
-   */
-  const thumbRequested = useRef(new Set<string>())
-  useEffect(() => {
-    const read = (window.forge as typeof window.forge | undefined)?.imageFile
-    if (!read) return
-    for (const a of attachments) {
-      if (!IMAGE_EXT.test(a.name) || thumbs[a.path] || thumbRequested.current.has(a.path)) continue
-      if (!(a.size < THUMB_AUTOLOAD_MAX)) continue
-      thumbRequested.current.add(a.path)
-      const [dir, base] = splitPath(a.path)
-      if (!dir) continue
-      void read([dir], base).then((r) => {
-        if (r && 'dataUrl' in r) setThumbs(prev => (prev[a.path] ? prev : { ...prev, [a.path]: r.dataUrl }))
-      }).catch(() => { /* 读不到就留占位格 */ })
-    }
-  }, [attachments, thumbs])
   useEffect(() => { if (dk) draftStore[dk] = { text, attachments } }, [dk, text, attachments])
-  // 点输入框里的图片格子看大图(复用对话气泡里那个 Lightbox)。
-  // ★超过 THUMB_AUTOLOAD_MAX 的大图没有缩略图,点了才按需读一次;读来的 dataURL 只给灯箱用,关掉就丢,
-  //  不塞进 thumbs —— 否则点开过几张相机原图就又回到常驻内存的老问题。
-  const [preview, setPreview] = useState<{ src: string; alt: string } | null>(null)
-  function openPreview(a: Attachment) {
-    const cached = thumbs[a.path]
-    if (cached) { setPreview({ src: cached, alt: a.name }); return }
-    const read = (window.forge as typeof window.forge | undefined)?.imageFile
-    const [dir, base] = splitPath(a.path)
-    if (!read || !dir) return
-    void read([dir], base).then((r) => {
-      if (r && 'dataUrl' in r) setPreview({ src: r.dataUrl, alt: a.name })
-    }).catch(() => { /* 读不到就不开 */ })
-  }
   // The last message we sent, so stopping the turn BEFORE the AI produced any output restores it to the
   // box for editing/resending (the user would otherwise retype/copy it back). Once the AI has output —
   // and possibly executed irreversible changes — we don't restore. Also skip if the box isn't empty.

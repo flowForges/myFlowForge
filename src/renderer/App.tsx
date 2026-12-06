@@ -326,7 +326,7 @@ export function App() {
     // live in a separate collapsible dock at the bottom (see archivedItems).
     return [
       ...(pinned.length ? [{ key: 'pinned', label: '置顶', items: pinned }] : []),
-      { key: 'all', label: '全部', items: rest },
+      { key: 'all', label: '工作区', items: rest },
     ]
   }, [home.workspaces, home.stats, busyWs, run2SessByWs, engine.run, recentActivity, nowTick, chatGateByWs, run2GateByWs])
   const archivedItems = useMemo(

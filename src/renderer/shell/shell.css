@@ -80,7 +80,6 @@
 /* ---- Sidebar component rules ---- */
 
 .window.collapsed .sb-head { padding: 12px 0 8px; justify-content: center; }
-.window.collapsed .sb-head h2 { display: none; }
 .window.collapsed .sb-scroll { padding: 0 6px 8px; }
 .window.collapsed .ws-group { margin-top: 4px; }
 .window.collapsed .ws-group + .ws-group { border-top: 1px solid var(--border); padding-top: 6px; }
@@ -123,14 +122,13 @@
 }
 .ws-ava .st.run { display: block; animation: pulse 1.6s infinite; }
 
+/* 顶部那一行:展开时通常是空的(「工作区」标题去掉了,搜索框和标签已经说明这是什么),
+   只在连着远程主机时放主机名、窄轨里放「+」。空的时候不占高度。 */
 .sb-head {
-  padding: 12px 14px 8px; display: flex;
+  padding: 10px 14px 0; display: flex;
   align-items: center; justify-content: space-between;
 }
-.sb-head h2 {
-  font-size: 11px; font-weight: 600; letter-spacing: .08em;
-  text-transform: uppercase; color: var(--faint);
-}
+.sb-head:empty { display: none; }
 
 .sb-new {
   width: 22px; height: 22px; border-radius: 6px;
@@ -152,21 +150,19 @@
 
 .ws-group { margin-top: 6px; }
 /* Stacked sections (e.g. 置顶 above 全部) — spacing only; the section headers do the separating. */
-.window:not(.collapsed) .sb-scroll .ws-group + .ws-group { margin-top: 10px; }
+.window:not(.collapsed) .sb-scroll .ws-group + .ws-group { margin-top: 12px; }
+/* 分组头(置顶 / 工作区):小一号的淡字,左边和工作区行的文件夹图标对齐。
+   ★不要大写 + 字间距 —— 中文下那套只会把「置顶」撑开,和下面的列表像两种东西。 */
 .ws-group-h {
-  width: 100%; display: flex; align-items: center; gap: 6px;
-  padding: 5px 6px; border-radius: 6px;
-  font-size: 11px; font-weight: 600; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--faint);
+  width: 100%; display: flex; align-items: center; gap: 5px;
+  padding: 4px 6px 3px; border-radius: 6px;
+  font-size: 11px; font-weight: 600; color: var(--faint);
 }
 .ws-group-h:hover { color: var(--muted); }
-.ws-group-h .chev { width: 12px; height: 12px; transition: transform .18s; }
+.ws-group-h .chev { width: 11px; height: 11px; opacity: .8; transition: transform .18s; }
 .ws-group.closed .chev { transform: rotate(-90deg); }
 .ws-group.closed .ws-list { display: none; }
-.ws-group-h .count {
-  margin-left: auto; font-size: 10px; font-weight: 600; color: var(--faint);
-  background: var(--surface); border-radius: 99px; padding: 1px 7px;
-}
+
 
 /* Each workspace + its (optional) expanded session list is one block. Plain adjacent rows sit close;
    an expanded block gets extra air above and below so its session children read as a contained group

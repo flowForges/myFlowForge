@@ -60,27 +60,11 @@ const rowFor = (name: string): HTMLElement => {
 }
 
 describe('侧栏切换工作区不产生布局抖动', () => {
-  it('会话计数角标在选中/未选中两种状态下都占位,只是视觉隐藏', () => {
-    // A 选中时:A 的角标隐形但仍在 DOM;B 未选中,角标正常可见。
-    const { unmount } = renderSidebar(WS_A)
-    const aBadge = rowFor('工作区 A').querySelector('.ws-scount')
-    const bBadge = rowFor('工作区 B').querySelector('.ws-scount')
-    expect(aBadge).toBeTruthy()          // ← 关键:不是 `!isOn && …` 那种整个不渲染
-    expect(bBadge).toBeTruthy()
-    expect(aBadge!.className).toContain('ghost')
-    expect(bBadge!.className).not.toContain('ghost')
-    unmount()
-
-    // 切到 B:两行的角标依然都在,只是 ghost 换了一边 —— 没有元素进出,布局不动。
-    renderSidebar(WS_B)
-    const aBadge2 = rowFor('工作区 A').querySelector('.ws-scount')
-    const bBadge2 = rowFor('工作区 B').querySelector('.ws-scount')
-    expect(aBadge2).toBeTruthy()
-    expect(bBadge2).toBeTruthy()
-    expect(aBadge2!.className).not.toContain('ghost')
-    expect(bBadge2!.className).toContain('ghost')
+  it('工作区行上不再有会话计数角标(数字是噪音,展开就能看见有哪些会话)', () => {
+    renderSidebar(WS_A)
+    expect(rowFor('工作区 A').querySelector('.ws-scount')).toBeNull()
+    expect(rowFor('工作区 B').querySelector('.ws-scount')).toBeNull()
   })
-
   it('⋯ 菜单容器常驻 DOM(靠 opacity 隐藏,不靠 display)', () => {
     renderSidebar(WS_A)
     // 两行都必须有 .ws-actions —— 它不该只在 hover 时才存在。

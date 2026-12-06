@@ -360,6 +360,12 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .composer-attach { display: flex; gap: 8px; padding: 10px 12px 0; flex-wrap: wrap; align-content: flex-start; max-height: min(32vh, 236px); overflow-y: auto; overscroll-behavior: contain; }
 .composer-attach:empty { display: none; }
 /* 文件名过长时截断,完整名字在 chip 的 title 里。32 位哈希名的 chip 原来宽度刚好过半,只能一行一个。 */
+/* 已发出的消息里的图片附件:缩略图大一点、可点开看大图(发之前看得见的图,发出去也要认得出来) */
+.msg-files .attach-chip.is-image { padding: 5px 10px 5px 5px; }
+.msg-files .attach-chip.is-image .attach-view { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 5px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+.msg-files .attach-chip .attach-thumb { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 5px; }
+.msg-files .attach-chip .attach-ph { font-family: var(--mono); font-size: 9.5px; color: var(--faint); letter-spacing: .04em; }
+.msg-files .attach-name { min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-attach .attach-chip { max-width: 100%; }
 .composer-attach .attach-name { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 图片附件:缩略图格子。名字视觉隐藏但留在 DOM 里(读屏 + 测试),移除按钮悬停/聚焦时浮在右上角。 */

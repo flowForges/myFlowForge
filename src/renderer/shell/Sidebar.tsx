@@ -247,7 +247,6 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
             <polyline points="6 9 12 15 18 9" />
           </svg>
           {group.label}
-          <span className="count">{group.items.length}</span>
         </button>
       )}
       <div className="ws-list">
@@ -309,10 +308,8 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                 <span className="ws-aside">
                   {/* 日期已下放到会话维度(见下方 ws-sess-time),工作区行不再显示时间,列表更干净。 */}
                   {isOn && item.badge && <span className="ws-badge">{item.badge}</span>}
-                  {/* 会话计数角标只在「非当前工作区」上可见(当前工作区的会话就列在下面,不必再数一遍)。
-                      但**必须保留占位** —— 早先写成 `!isOn && …`,于是切换工作区时这枚 ~38px 的角标在
-                      旧行"长出来"、新行"消失",两行的 .ws-meta(flex:1) 同时重排,整条列表看着在抖。
-                      改成常驻渲染 + 选中时 visibility 隐藏:观感不变,布局零变化。 */}
+                  {/* 会话计数角标已去掉(用户:「每个工作区有几个会话,这个数字没有必要显示」)——
+                      展开就能看见有哪些会话,数字只是噪音。 */}
                   {/* 状态徽章放在右侧这一栏,而不是挤在工作区名字后面 —— 名字是可收缩的(min-width:0 +
                       省略号),而徽章 flex:0 0 auto 不让步,于是「for-new-0731」被压成「f…」,一整列工作区
                       名全看不清。挪到这里后名字能吃满整行宽度。
@@ -325,13 +322,7 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                         : '待输入'}
                       {item.statusBadge.count > 1 ? ` ×${item.statusBadge.count}` : ''}
                     </span>
-                  ) : (sessionsByWs?.[item.id]?.length ?? 0) > 1 && (
-                    <span
-                      className={`ws-scount${isOn ? ' ghost' : ''}`}
-                      aria-hidden={isOn || undefined}
-                      title={isOn ? undefined : `${sessionsByWs![item.id].length} 个会话`}
-                    >{CHAT_ICON}{sessionsByWs![item.id].length}</span>
-                  )}
+                  ) : null}
                 </span>
                 <span className="ws-actions">
                   {(() => {
@@ -643,7 +634,6 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
     <aside className="sidebar" style={sidebarStyle} data-sb-style={sbStyleAttr}>
       {/* Header */}
       <div className="sb-head">
-        <h2>工作区</h2>
         {/* ★这一列工作区/会话属于哪台机器。连着远程时,内容可能和本机长得一模一样
             (自测时甚至就是同一台机器),没有这个标签就完全分不清自己在跟谁说话。 */}
         {hostKey !== 'local' && <span className="sb-host-tag" title={`这些工作区来自「${hostLabel}」`}>{hostLabel}</span>}

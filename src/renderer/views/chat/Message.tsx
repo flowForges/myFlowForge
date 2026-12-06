@@ -8,6 +8,8 @@ import { ToolBlock } from './ToolBlock'
 import { TurnTimer } from './TurnTimer'
 import { Markdown } from './markdown'
 import { inlineAnswers, splitByAnswers } from '@shared/chat/answerSegments'
+import { Lightbox } from '../../components/Lightbox'
+import { useAttachThumbs, IMAGE_EXT } from './attachThumbs'
 
 // ---- module-level SVG consts (1:1 with the prototype markup) ----
 const FILE_ICON = (
@@ -35,6 +37,7 @@ interface Props {
 function MessageImpl({ msg, streaming, index, onViewChanges, onOpenDoc }: Props) {
   const isUser = msg.who === 'user'
   const showAnswer = !isUser && (!!msg.text || !streaming)
+  const { thumbs, preview, setPreview, openPreview } = useAttachThumbs(msg.files)
   const [copied, setCopied] = useState(false)
 
   // A live-only delegate-batch message carries a `delegate` block and no text — render just the block
@@ -147,16 +150,35 @@ function MessageImpl({ msg, streaming, index, onViewChanges, onOpenDoc }: Props)
           {msg.via}
         </div>
       ) : null}
+      {/* 发出去的附件:图片带缩略图、点开看大图(和输入框里那组格子同一份逻辑);其余仍是文件 chip。
+          ★原来一律是灰色文件 chip 且点了没反应 —— 发之前看得见的图,发出去就认不出来了。 */}
       {msg.files?.length ? (
         <div className="msg-files">
-          {msg.files.map((f, i) => (
-            <span className="attach-chip" key={f.path + '::' + i}>
-              {FILE_ICON}
-              {f.name} <span className="sz">{fmtSize(f.size)}</span>
-            </span>
-          ))}
+          {msg.files.map((f, i) => {
+            const isImage = !!thumbs[f.path] || IMAGE_EXT.test(f.name)
+            return isImage ? (
+              <span className="attach-chip is-image" key={f.path + '::' + i} title={f.name}>
+                <span
+                  className="attach-view" role="button" tabIndex={0} aria-label={`查看 ${f.name}`}
+                  onClick={() => openPreview(f)}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPreview(f) } }}
+                >
+                  {thumbs[f.path]
+                    ? <img className="attach-thumb" src={thumbs[f.path]} alt="" />
+                    : <span className="attach-ph" aria-hidden="true">{(f.name.split('.').pop() || '').toUpperCase()}</span>}
+                </span>
+                <span className="attach-name">{f.name}</span> <span className="sz">{fmtSize(f.size)}</span>
+              </span>
+            ) : (
+              <span className="attach-chip" key={f.path + '::' + i} title={f.name}>
+                {FILE_ICON}
+                <span className="attach-name">{f.name}</span> <span className="sz">{fmtSize(f.size)}</span>
+              </span>
+            )
+          })}
         </div>
       ) : null}
+      {preview ? <Lightbox src={preview.src} alt={preview.alt} onClose={() => setPreview(null)} /> : null}
       {/* Hover-reveal meta: a copy button + the output time. Hidden until the message is hovered; not
           shown while the AI reply is still streaming (matches the prototype's `!m.pending`). */}
       {!streaming && (

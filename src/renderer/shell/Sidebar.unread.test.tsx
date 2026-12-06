@@ -108,9 +108,9 @@ describe('执行中徽章的位置', () => {
     const c = withBadge()
     expect(c.querySelector('.ws-scount')).toBeNull()
   })
-  it('没有徽章时会话计数角标照常显示', () => {
+  it('没有徽章时右侧那一栏是空的(会话计数角标已去掉)', () => {
     const c = withBadge({ statusBadge: null })
     expect(c.querySelector('.ws-status-badge')).toBeNull()
-    expect(c.querySelector('.ws-scount')).toBeTruthy()
+    expect(c.querySelector('.ws-scount')).toBeNull()
   })
 })
