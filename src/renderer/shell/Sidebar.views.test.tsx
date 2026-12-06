@@ -58,10 +58,12 @@ describe('Sidebar · 最近', () => {
     fireEvent.click(screen.getByRole('tab', { name: '最近' }))
     expect(onViewChange).toHaveBeenCalledWith('recent')
   })
-  it('a running session shows 运行中 instead of its time', () => {
+  it('正在跑的会话:时间那一格换成状态图标,不再是「运行中」三个字', () => {
     const { container } = render(<Sidebar {...base} view="recent" runningSessionIds={new Set(['a1'])} />)
     const row = [...container.querySelectorAll('.sb-recent')].find(r => r.textContent?.includes('修复登录'))!
-    expect(row.querySelector('.sb-recent-time')?.textContent).toBe('运行中')
+    expect(row.querySelector('.sb-recent-time')).toBeNull()
+    expect(row.querySelector('.ws-sess-state.run')?.getAttribute('aria-label')).toBe('正在运行')
+    expect(row.querySelector('.ws-sess-state svg')).not.toBeNull()
   })
 })
 
@@ -155,5 +157,35 @@ describe('Sidebar · 点工作区 = 展开 / 收起,不打开会话', () => {
   it('展开一个不影响另一个(各自独立)', () => {
     const { container } = render(<Sidebar {...props} expandedIds={new Set(['/a', '/b'])} />)
     expect(container.querySelectorAll('.ws-sess-list')).toHaveLength(2)
+  })
+})
+
+describe('Sidebar · 会话状态图标', () => {
+  const sbw = { '/a': [sess('a1', '会话一', 1000), sess('a2', '会话二', 2000), sess('a3', '会话三', 3000)] }
+  const props = { ...base, sessionsByWs: sbw, activeId: '/a', expandedIds: new Set(['/a']) }
+  const stateOf = (c: HTMLElement, title: string) => {
+    const row = [...c.querySelectorAll('.ws-sess')].find(r => r.textContent?.includes(title))!
+    return row.querySelector('.ws-sess-state')?.className.replace('ws-sess-state ', '') ?? row.querySelector('.ws-sess-time')?.textContent
+  }
+
+  it('运行中用「主代理思考」那张图;等你确认 / 等你输入各一枚图标;没事就显示时间', () => {
+    const { container } = render(<Sidebar {...props} runningSessionIds={new Set(['a1'])}
+      gateSessionIds={{ confirm: new Set(['a2']), input: new Set(['a3']) }} />)
+    expect(stateOf(container, '会话一')).toBe('run')
+    expect(stateOf(container, '会话二')).toBe('confirm')
+    expect(stateOf(container, '会话三')).toBe('input')
+    expect(container.querySelector('.ws-sess-state.run .sp-mind')).not.toBeNull()
+  })
+
+  it('一条会话同时「在跑」和「等确认」时,显示更要紧的那个', () => {
+    const { container } = render(<Sidebar {...props} runningSessionIds={new Set(['a1'])}
+      gateSessionIds={{ confirm: new Set(['a1']), input: new Set() }} />)
+    expect(stateOf(container, '会话一')).toBe('confirm')
+  })
+
+  it('什么状态都没有 → 还是时间', () => {
+    const { container } = render(<Sidebar {...props} />)
+    expect(container.querySelector('.ws-sess .ws-sess-state')).toBeNull()
+    expect(container.querySelector('.ws-sess .ws-sess-time')).not.toBeNull()
   })
 })

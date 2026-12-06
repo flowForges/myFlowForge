@@ -5,6 +5,8 @@ import { fmtShortTime } from '@shared/relTime'
 import { WS_HUES, wsHue, wsInitials, isEmojiLabel } from '@shared/wsTile'
 import { bucketRecent, contentRows, recentRows, searchSidebar, type ContentRow, type RecentRow } from './sidebarLists'
 import { sessionBadge } from './sessionBadge'
+import { sessionState, SESSION_STATE_LABEL, type SessionState } from './sessionState'
+import { ThinkSpinner } from '../views/chat/Spinners'
 import { reorder } from './reorder'
 import { WsMenu, type WsMenuItem, type WsMenuSwatches } from './WsMenu'
 import { workspaceHasUnread, isSessionUnread } from '@shared/chat/unread'
@@ -79,6 +81,8 @@ export interface SidebarProps {
   workspaceHues?: Record<string, number>
   onSetHue?: (id: string, hue: number | null) => void
   onOpenDir?: () => void
+  /** 在等你确认 / 等你输入的会话 id(按工作区分组,和 runningSessionIds 并排)。 */
+  gateSessionIds?: { confirm: ReadonlySet<string>; input: ReadonlySet<string> }
   /** 搜索框里有没有字 —— 有字时上层要把所有工作区的会话都拉下来才搜得到 */
   onSearchChange?: (active: boolean) => void
   /**
@@ -184,6 +188,7 @@ function WsTile({ name, hue, status }: { name: string; hue: number; status?: Age
 
 interface GroupSectionProps {
   clickOpensWorkspace?: boolean
+  gateSessionIds?: { confirm: ReadonlySet<string>; input: ReadonlySet<string> }
   group: WorkspaceGroup
   activeId: string
   // When true, rows are drag-reorderable (independent of whether the section shows a header).
@@ -215,7 +220,7 @@ interface GroupSectionProps {
   onSetHue?: (id: string, hue: number | null) => void
 }
 
-function GroupSection({ clickOpensWorkspace, group, activeId, draggable, hideHeader, onReorder, onSelect, onPin, onArchive, onRestore, onDelete, onReveal, onRemove, onEdit, onRename, sessions = [], activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread = EMPTY_UNREAD, workspaceHues, onSetHue }: GroupSectionProps) {
+function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, draggable, hideHeader, onReorder, onSelect, onPin, onArchive, onRestore, onDelete, onReveal, onRemove, onEdit, onRename, sessions = [], activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread = EMPTY_UNREAD, workspaceHues, onSetHue }: GroupSectionProps) {
   const [open, setOpen] = useState(true)
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
@@ -428,10 +433,13 @@ function GroupSection({ clickOpensWorkspace, group, activeId, draggable, hideHea
                           )}
                           {/* #2: accent(focus) 与 run(running) 在所有主题里几乎同色,单靠底色/左条分不清「当前查看」与
                               「正在跑 agent」。用正交通道:焦点=实心左条(CSS),运行=脉冲点 + 这个「运行中」标签(动效+文字)。 */}
-                          {/* 运行中时,时间那一格换成「运行中」(同一位置、运行色),不再另挂一个胶囊。 */}
-                          {!editing && (runningSessionIds?.has(s.id)
-                            ? <span className="ws-sess-time run" title="该会话正在运行 agent">运行中</span>
-                            : <span className="ws-sess-time" title="最后对话时间">{fmtShortTime(s.lastMessageAt ?? s.createdAt, Date.now())}</span>)}
+                          {/* 有状态时,时间那一格换成一枚图标(运行中 / 等你确认 / 等你输入);平时是时间。 */}
+                          {!editing && (() => {
+                            const st = sessionState(s.id, runningSessionIds, gateSessionIds?.confirm, gateSessionIds?.input)
+                            return st
+                              ? <SessionStateIcon state={st} />
+                              : <span className="ws-sess-time" title="最后对话时间">{fmtShortTime(s.lastMessageAt ?? s.createdAt, Date.now())}</span>
+                          })()}
                           {(() => { const b = sessionBadge(s); return b.kind !== 'new'
                             ? <span className={`ws-sess-badge ${b.kind}`}>{b.label}</span> : null })()}
                           {multi && (
@@ -552,7 +560,7 @@ function RecentList({ rows, grouped, activeId, activeSessionId, runningSessionId
                 <span className="sb-recent-l2">
                   <span className="sb-recent-ws"><i style={hueStyle(wsHue(r.wsName, workspaceHues?.[r.wsId]))} />{r.wsName}</span>
                   {running
-                    ? <span className="sb-recent-time run">运行中</span>
+                    ? <SessionStateIcon state="run" />
                     : <span className="sb-recent-time">{fmtShortTime(r.at, now)}</span>}
                 </span>
               </button>
@@ -620,6 +628,27 @@ function ContentList({ rows, activeId, activeSessionId, workspaceHues, onOpen }:
   )
 }
 
+/**
+ * 会话行尾那枚状态图标(替掉原来的「运行中」文字)。
+ * ★运行中直接用对话区里「主代理思考中」那张图 —— 同一件事在两处就该是同一个图形。
+ * ★待确认 / 待输入各一个静止图标,不跟着转:只有「真的在跑」才动,动的东西才有意义。
+ */
+const GATE_ICONS: Record<Exclude<SessionState, 'run'>, React.ReactNode> = {
+  confirm: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M9.2 9a2.9 2.9 0 1 1 3.9 2.7c-.7.3-1.1 1-1.1 1.8v.5" /><circle cx="12" cy="17.6" r="1.1" fill="currentColor" stroke="none" /></svg>
+  ),
+  input: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M4 12h10M4 17h7" /></svg>
+  ),
+}
+function SessionStateIcon({ state }: { state: SessionState }) {
+  return (
+    <span className={`ws-sess-state ${state}`} title={SESSION_STATE_LABEL[state]} aria-label={SESSION_STATE_LABEL[state]} role="img">
+      {state === 'run' ? <ThinkSpinner size={16} /> : GATE_ICONS[state]}
+    </span>
+  )
+}
+
 /** 「+」右键 / 长按出来的小菜单:新建工作区 / 打开本地目录。 */
 function NewMenu({ onNew, onOpenDir, onClose }: { onNew: () => void; onOpenDir?: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -638,7 +667,7 @@ function NewMenu({ onNew, onOpenDir, onClose }: { onNew: () => void; onOpenDir?:
   )
 }
 
-export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange, searchContent, onOpenContentHit, clickOpensWorkspace }: SidebarProps) {
+export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange, searchContent, onOpenContentHit, clickOpensWorkspace, gateSessionIds }: SidebarProps) {
   const [query, setQuery] = useState('')
   const [newMenu, setNewMenu] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -746,6 +775,7 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
           <GroupSection
             key={group.key}
             clickOpensWorkspace={clickOpensWorkspace}
+            gateSessionIds={gateSessionIds}
             group={group}
             activeId={activeId}
             draggable={group.key === 'all'}

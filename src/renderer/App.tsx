@@ -394,6 +394,16 @@ export function App() {
   // Session ids with something actually executing right now: an in-flight chat turn (per-workspace, from
   // the chat queue) plus the live orchestrator run (which carries its own sessionId). Drives the sidebar
   // per-session dot so multiple concurrently-running sessions each light up, not just the workspace pill.
+  /** 在等你确认 / 等你输入的会话 id(跨工作区合一份;侧栏按会话 id 查)。 */
+  const gateSessionIds = useMemo(() => {
+    const confirm = new Set<string>()
+    const input = new Set<string>()
+    for (const g of chatGateByWs.values()) {
+      for (const id of g.confirm) confirm.add(id)
+      for (const id of g.input) input.add(id)
+    }
+    return { confirm, input }
+  }, [chatGateByWs])
   const runningSessionIds = useMemo(() => {
     const s = new Set<string>()
     for (const ids of runningSessByWs.values()) for (const sid of ids) s.add(sid)
@@ -826,6 +836,7 @@ export function App() {
           onOpenDir={() => { void home.openDir() }}
           onSearchChange={setSidebarSearching}
           clickOpensWorkspace={view === 'home'}
+          gateSessionIds={gateSessionIds}
         />
         {!collapsed && view !== 'home' && <ResizeHandle onPointerDown={sidebar.onHandleDown} />}
         <div className="content">

@@ -423,6 +423,7 @@
 .sb-recent-ws i { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 2px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h)); }
 .sb-recent-time { margin-left: auto; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
 .sb-recent-time.run { color: var(--run); font-weight: 600; }
+.sb-recent-l2 .ws-sess-state { margin-left: auto; }
 .sb-hit-n { flex: 0 0 auto; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .sb-hit-snip {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
@@ -495,6 +496,13 @@
 .ws-sess .sd.run::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--run); will-change: transform, opacity; animation: ff-ring 1.6s ease-out infinite; }
 .ws-sess-time { font-family: inherit; font-size: 11px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .ws-sess-time.run, .ws-sess.on .ws-sess-time.run { color: var(--run); font-weight: 600; }
+/* 会话行尾的状态图标(运行中 / 等你确认 / 等你输入)—— 替掉原来的「运行中」三个字。
+   占位和时间那一格一样宽,状态来回切时这一行不会抖。 */
+.ws-sess-state { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 16px; margin-left: auto; }
+.ws-sess-state svg { width: 16px; height: 16px; }
+.ws-sess-state.run { color: var(--run); }
+.ws-sess-state.confirm { color: var(--warn); }
+.ws-sess-state.input { color: var(--accent); }
 .ws-sess-x { position: absolute; right: 6px; top: 50%; margin-top: -9px; width: 18px; height: 18px; }
 .ws-sess:hover .ws-sess-time { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .ws-sess .sd.run::after { animation: none; } }
