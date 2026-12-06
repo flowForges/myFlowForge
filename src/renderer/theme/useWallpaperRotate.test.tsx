@@ -8,7 +8,7 @@ const pool = [
   { id: 'w1', name: 'a', url: 'forge-bg://a.jpg', source: 'builtin', rel: 'a.jpg', at: 0 },
   { id: 'w2', name: 'b', url: 'forge-bg://b.jpg', source: 'bing', rel: 'b.jpg', at: 0 },
 ]
-let onChange: ReturnType<typeof vi.fn>
+let onChange: ReturnType<typeof vi.fn<(p: Partial<Appearance>) => void>>
 const Probe = ({ a }: { a: Appearance }) => { useWallpaperRotate(a, onChange); return null }
 const tick = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve() }) }
 

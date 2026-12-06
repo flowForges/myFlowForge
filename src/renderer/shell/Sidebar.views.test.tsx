@@ -117,3 +117,37 @@ describe('Sidebar · 换颜色', () => {
     expect(onSetHue).toHaveBeenLastCalledWith('/a', null)
   })
 })
+
+describe('Sidebar · 点工作区 = 选中并展开(不会收起)', () => {
+  const sbw = { '/a': [sess('a1', '会话一', 1000), sess('a2', '会话二', 2000)], '/b': [sess('b1', '笔记', 3000)] }
+  const props = { ...base, sessionsByWs: sbw }
+
+  it('点没展开的工作区:选中 + 展开,一次点击就出会话', () => {
+    const onSelect = vi.fn(), onToggleExpand = vi.fn()
+    const { container } = render(<Sidebar {...props} expandedIds={new Set()} onSelect={onSelect} onToggleExpand={onToggleExpand} />)
+    fireEvent.click(container.querySelectorAll('.ws-item')[0])
+    expect(onSelect).toHaveBeenCalledWith('/a')
+    expect(onToggleExpand).toHaveBeenCalledWith('/a')
+  })
+
+  it('点已经展开的工作区:只切过去,不会把它收起来', () => {
+    const onSelect = vi.fn(), onToggleExpand = vi.fn()
+    const { container } = render(<Sidebar {...props} expandedIds={new Set(['/a'])} onSelect={onSelect} onToggleExpand={onToggleExpand} />)
+    fireEvent.click(container.querySelectorAll('.ws-item')[0])
+    expect(onSelect).toHaveBeenCalledWith('/a')
+    expect(onToggleExpand).not.toHaveBeenCalled()
+  })
+
+  it('要收起点文件夹图标 —— 它不会连带切换当前工作区', () => {
+    const onSelect = vi.fn(), onToggleExpand = vi.fn()
+    const { container } = render(<Sidebar {...props} expandedIds={new Set(['/a'])} onSelect={onSelect} onToggleExpand={onToggleExpand} />)
+    fireEvent.click(container.querySelector('.ws-item .ws-folder')!)
+    expect(onToggleExpand).toHaveBeenCalledWith('/a')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('展开一个不影响另一个(各自独立)', () => {
+    const { container } = render(<Sidebar {...props} expandedIds={new Set(['/a', '/b'])} />)
+    expect(container.querySelectorAll('.ws-sess-list')).toHaveLength(2)
+  })
+})

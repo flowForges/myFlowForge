@@ -153,7 +153,10 @@ export async function detectProviders(
       //  否则老用户要等满 7 天,输入框上的「⚡ 快速」chip 才会出现。刷过之后每条都有 fastTier,不会反复刷。
       //  ★每个进程只为这个原因刷一次:~/.codex/models_cache.json 不在时 listModelsLive 返回 [],刷新保留旧缓存,
       //   不记一笔的话每次 detect 都会再刷。
-      const codexPreFastTier = p.id === 'codex' && !codexFastTierRefreshed && cachedModels.length > 0 && cachedModels.every(m => m.fastTier === undefined)
+      // ★同样的道理,推理强度档位(efforts)也是后加的字段;更糟的是它一度被配置 schema 剥掉过,
+      //  所以**存着的那份缓存里一条都没有**,输入框只能退回兜底的三档。一条都没有 → 当过期刷一次。
+      const codexPreFastTier = p.id === 'codex' && !codexFastTierRefreshed && cachedModels.length > 0
+        && (cachedModels.every(m => m.fastTier === undefined) || cachedModels.every(m => m.efforts === undefined))
       if (codexPreFastTier) codexFastTierRefreshed = true
       if (p.capabilities.liveModels && (cachedModels.length === 0 || nowMs - fetchedAt > STALE_TTL_MS || codexPreFastTier)) {
         scheduleRefresh(p.id, registry, env)

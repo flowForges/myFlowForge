@@ -346,23 +346,28 @@
      时露底、两侧也盖不满。
    · margin-top:-14px —— 抵掉上面那 22px 内边距,净剩 8px,和吸顶之前的间距一致。
    吸顶只在 .set-group 这个父盒子内生效 —— 滚过整个壁纸库后自然松开,不会一路跟到页尾。 */
+/* 分类条:吸顶的那一条(内置壁纸库的分类)。★只有这一条该吸顶 —— 在线壁纸那边的来源 / 排序 /
+   横竖屏是普通行,用 .wp-row,否则几条 sticky 会互相叠在一起(用户截图里那个「按钮和输入框重叠」)。 */
 .wp-cats {
   display: flex; flex-wrap: wrap; gap: 6px;
   position: sticky; top: -22px; z-index: 2;
   margin: -14px -26px 4px; padding: 22px 26px 10px;
   background: var(--bg); border-bottom: 1px solid var(--border);
 }
+/* 普通的一排 chips(不吸顶、不出血、没有分隔线) */
+.wp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .wp-cat {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px;
   font-size: 11.5px; font-weight: 550; color: var(--muted);
   border: 1px solid var(--border); background: var(--surface-2); transition: .13s;
 }
 .wp-cat:hover { color: var(--fg); border-color: var(--border-2); }
+.wp-row .wp-cat { flex: 0 0 auto; }
 .wp-cat.on { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
 .wp-cat-n { font-size: 10px; font-variant-numeric: tabular-nums; opacity: .7; }
 /* 在线壁纸:搜索行 + 分隔点 */
 .wp-online { display: block; }
-.wp-search-row { display: flex; gap: 6px; margin: 8px 0; }
+.wp-search-row { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
 .wp-search { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12.5px;
   color: var(--fg); background: color-mix(in oklab, var(--fg) 5%, transparent);
   border: 1px solid color-mix(in oklab, var(--fg) 10%, transparent); outline: none; }

@@ -123,11 +123,12 @@
 .ws-ava .st.run { display: block; animation: pulse 1.6s infinite; }
 
 /* 顶部那一行:展开时通常是空的(「工作区」标题去掉了,搜索框和标签已经说明这是什么),
-   只在连着远程主机时放主机名、窄轨里放「+」。空的时候不占高度。 */
+   只在连着远程主机时放主机名、窄轨里放「+」。空的时候不占高度(上留白由 .sb-tools 给)。 */
 .sb-head {
-  padding: 10px 14px 0; display: flex;
+  padding: 12px 14px 0; display: flex;
   align-items: center; justify-content: space-between;
 }
+.sb-head:not(:empty) + .sb-tools { padding-top: 8px; }
 .sb-head:empty { display: none; }
 
 .sb-new {
@@ -153,11 +154,14 @@
 .window:not(.collapsed) .sb-scroll .ws-group + .ws-group { margin-top: 12px; }
 /* 分组头(置顶 / 工作区):小一号的淡字,左边和工作区行的文件夹图标对齐。
    ★不要大写 + 字间距 —— 中文下那套只会把「置顶」撑开,和下面的列表像两种东西。 */
+/* 分组标题(置顶 / 工作区)。★和每行**最左边那个图标**对齐(树形是文件夹,方块样式是色块),
+   也就是和工作区行自己的左内边距一致 —— 顶一格看着就像没对齐。 */
 .ws-group-h {
   width: 100%; display: flex; align-items: center; gap: 5px;
   padding: 4px 6px 3px 4px; border-radius: 6px;
   font-size: 11px; font-weight: 600; color: var(--faint);
 }
+.sidebar[data-sb-style="tile"] .ws-group-h, .sidebar[data-sb-style="bar"] .ws-group-h { padding-left: 8px; }
 .ws-group-h:hover { color: var(--muted); }
 .ws-group-h .chev { width: 11px; height: 11px; opacity: .8; transition: transform .18s; }
 .ws-group.closed .chev { transform: rotate(-90deg); }
@@ -371,7 +375,9 @@
    ★这一段只管展开态;窄轨(.window.collapsed)沿用上面的规则,只是首字母方块也上了颜色。 */
 
 /* --- 顶部工具行 --- */
-.sb-tools { display: flex; align-items: center; gap: 6px; padding: 0 10px 8px; }
+/* ★上内边距给在这里:顶部的 .sb-head 现在多数时候是空的(:empty 不占高),
+   没有它搜索框会贴着标题栏。 */
+.sb-tools { display: flex; align-items: center; gap: 6px; padding: 12px 10px 8px; }
 .sb-search {
   flex: 1 1 auto; min-width: 0; height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 6px 0 9px;
   border-radius: 9px; border: 1px solid transparent; color: var(--faint); cursor: text;

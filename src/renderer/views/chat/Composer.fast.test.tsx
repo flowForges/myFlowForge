@@ -15,13 +15,21 @@ const providers: ProviderInfo[] = [
 beforeEach(() => { (window as any).forge = { openFiles: vi.fn(async () => []), savePaste: vi.fn() } })
 
 const sel = (agentId: string, modelId: string) => ({ agentId, modelId, permissionMode: 'auto' as const, browserUse: 'off' as const })
-const chip = () => screen.queryByRole('button', { name: /快速/ })
+/** 「快速」现在在模型菜单里(和推理强度并排),不再占底栏一个 chip。 */
+const chip = () => document.querySelector('#verPop [data-fast]') as HTMLElement | null
 
-describe('codex 快速档 chip', () => {
+describe('codex 快速档(模型菜单里)', () => {
+  it('不在底栏占 chip —— 它在模型菜单的底部', () => {
+    const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} selection={sel('codex', 'gpt-6-astra')} onSelectionChange={() => {}} fast={false} onFastChange={vi.fn()} />)
+    expect(container.querySelector('.composer-bar .cb-fast')).toBeNull()
+    expect(chip()).toBeTruthy()
+  })
+
   it('codex + 报了快速档的模型 → 出现,title 是 codex 自己的描述', () => {
     render(<Composer providers={providers} disabled={false} onSend={vi.fn()} selection={sel('codex', 'gpt-6-astra')} onSelectionChange={() => {}} fast={false} onFastChange={vi.fn()} />)
     expect(chip()).toBeTruthy()
     expect(chip()!.getAttribute('title')).toBe('2x speed, increased usage')
+    expect(chip()!.textContent).toContain('2x speed, increased usage')
     expect(chip()!.getAttribute('aria-pressed')).toBe('false')
   })
 

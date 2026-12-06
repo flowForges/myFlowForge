@@ -101,7 +101,7 @@ export function OnlineWallpaperGallery({ current, onApply, onClear }: Props) {
   const searchable = source === 'wallhaven'
   return (
     <div className="wp-online">
-      <div className="wp-cats">
+      <div className="wp-row">
         {SOURCES.map(s => (
           <button key={s.id} className={`wp-cat${source === s.id ? ' on' : ''}`} data-source={s.id}
             onClick={() => { setSource(s.id); setItems(null) }}>{s.label}</button>
@@ -117,7 +117,7 @@ export function OnlineWallpaperGallery({ current, onApply, onClear }: Props) {
         </div>
       )}
       {searchable && (
-        <div className="wp-cats">
+        <div className="wp-row">
           {SORTS.map(s => <button key={s.id} className={`wp-cat${sort === s.id ? ' on' : ''}`} data-sort={s.id} onClick={() => setSort(s.id)}>{s.label}</button>)}
           <span className="wp-sep" />
           {RATIOS.map(r => <button key={r.id || 'any'} className={`wp-cat${ratio === r.id ? ' on' : ''}`} data-ratio={r.id || 'any'} onClick={() => setRatio(r.id)}>{r.label}</button>)}

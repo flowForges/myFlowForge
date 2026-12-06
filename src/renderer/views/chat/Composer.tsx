@@ -1086,6 +1086,18 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
                   )}
                 </div>
               </div>
+              {/* ★「快速」和推理强度是两回事,但都在回答「这个模型怎么跑」:快速 = codex 的优先通道
+                  (更快,占的是另一份额度),强度 = 想多久。放一起、从底栏撤掉一个 chip。 */}
+              {fastAvailable && browse?.id === agentId && (
+                <div className="effort-sec">
+                  <button type="button" className={'fast-row' + (fastOn ? ' on' : '')} data-fast={fastOn ? 'on' : 'off'}
+                    aria-pressed={fastOn} title={model?.fastTierDescription} onClick={() => onFastChange!(!fastOn)}>
+                    <span className="fast-t">⚡ 快速</span>
+                    <span className="fast-d">{model?.fastTierDescription || '优先通道,回答更快'}</span>
+                    <span className="fast-sw" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               {effortOpts && browse?.id === agentId && (
                 <div className="effort-sec">
                   <div className="menu-label">推理强度</div>
@@ -1100,16 +1112,6 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
               )}
             </div>
           </div>
-          {fastAvailable && (
-            <button
-              className={'cb-btn cb-fast' + (fastOn ? ' on' : '')}
-              aria-pressed={fastOn}
-              title={model?.fastTierDescription}
-              onClick={() => onFastChange!(!fastOn)}
-            >
-              <span>⚡ 快速</span>
-            </button>
-          )}
           {/* P4.1(2026-07-30):删除「⚡自动/⚙手动」工作流自动启动开关 —— 提案门已废除,该开关失去意义,
               且与权限档的「自动(工作区)」撞名造成混淆。启动统一进对话式工作流(见 confirmLaunchGate)。 */}
           <button className="cb-btn" title={expanded ? '收起输入框' : '放大输入框'} onClick={() => setExpanded(e => !e)}>

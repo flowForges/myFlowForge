@@ -32,6 +32,8 @@ export function makeReasonixProvider(spec: ReasonixSpec): AgentProvider {
       const prompt = directive ? `${directive}\n\n${task.prompt}` : task.prompt
       const args = ['run', '-y']
       if (task.model && task.model !== 'default') args.push('--model', task.model)
+      // 推理强度(见 shared/effort.ts)。2026-12 实测:`run` / `-p` 都收 --effort。
+      if (task.effort) args.push('--effort', task.effort)
       args.push(prompt)
       const child: ResultPromise = spawnAgent(bin, args, { cwd: task.cwd, env, reject: false })
       let buf = ''

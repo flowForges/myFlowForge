@@ -378,9 +378,14 @@ export function App() {
   const [sidebarSearching, setSidebarSearching] = useState(false)
   const sidebarView = settings?.appearance.sidebarView ?? 'workspaces'
   const allLivePaths = useMemo(() => home.workspaces.filter(w => !w.archived).map(w => w.path), [home.workspaces])
+  /**
+   * 拉哪些工作区的会话。★以前只拉「展开了的」那几个 —— 于是点开一个工作区要等一次 IPC 往返,
+   *  看起来像「点一下没反应、再点一下才出来」。会话列表本身很小(一个 json),一次全拉:
+   *  展开瞬间就有内容,「最近」视图、侧栏搜索、首页也都现成。
+   */
   const sessionPaths = useMemo(
-    () => (sidebarView === 'recent' || sidebarSearching || view === 'home' ? Array.from(new Set([...expandedPaths, ...allLivePaths])) : expandedPaths),
-    [sidebarView, sidebarSearching, view, expandedPaths, allLivePaths],
+    () => Array.from(new Set([...expandedPaths, ...allLivePaths])),
+    [expandedPaths, allLivePaths],
   )
   const sessionsByWs = useSessionsMulti(sessionPaths, hostKey)
   // Merge active workspace's live sessions (from useSessions) so active-ws session ops remain instant.

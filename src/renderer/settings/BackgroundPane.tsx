@@ -218,7 +218,7 @@ export function BackgroundPane({ appearance, onChange }: BackgroundPaneProps) {
       <RotateGroup appearance={appearance} onChange={onChange} />
       {/* 壁纸库:内置 / 在线两个来源,同一套操作(点一张 = 下载 + 设为背景;再点一下取消)。 */}
       <div className="set-group">
-        <div className="wp-cats" style={{ marginBottom: 2 }}>
+        <div className="wp-row">
           {([['builtin', '内置壁纸'], ['online', '在线壁纸']] as const).map(([k, label]) => (
             <button key={k} className={`wp-cat${libTab === k ? ' on' : ''}`} data-lib={k} onClick={() => setLibTab(k)}>{label}</button>
           ))}

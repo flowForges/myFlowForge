@@ -17,12 +17,14 @@ export const isEffort = (v: unknown): v is Effort => typeof v === 'string' && (O
  *  copilot  --reasoning-effort none|minimal|low|medium|high|xhigh|max(none/minimal 不给,和其它家对齐)
  *  pi       --thinking off|minimal|low|medium|high|xhigh|max
  *  qoder    --reasoning-effort <level>(帮助里没列档位,先给 low/medium/high)
+ *  reasonix --effort LEVEL(帮助里没列档位;-p 打印模式也收这个参数,2026-12 实测)
  */
 const FIXED: Record<string, Effort[]> = {
   claude: ['low', 'medium', 'high', 'xhigh', 'max'],
   copilot: ['low', 'medium', 'high', 'xhigh', 'max'],
   pi: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
   qoder: ['low', 'medium', 'high'],
+  reasonix: ['low', 'medium', 'high'],
 }
 const CODEX_FALLBACK: Effort[] = ['low', 'medium', 'high']
 

@@ -266,7 +266,9 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
             <div key={item.id} className={`ws-row${expandedIds?.has(item.id) ? ' open' : ''}`}>
               <button
                 className={`ws-item${isOn ? ' on' : ''}${item.archived ? ' archived' : ''}${running ? ' is-running' : ''}${expandedIds?.has(item.id) ? ' expanded' : ''}${draggable && dragId === item.id ? ' dragging' : ''}${draggable && overId === item.id && dragId !== item.id ? ' drag-over' : ''}`}
-                onClick={() => { onSelect(item.id); onToggleExpand?.(item.id) }}
+                /* ★点工作区 = 选中它并展开会话,**不会收起** —— 原来是 toggle:点已经展开的那个会把它收掉,
+                   想切会话还得再点一次。收起改成点文件夹图标(下面那个 onClick 吃掉冒泡)。 */
+                onClick={() => { onSelect(item.id); if (!expandedIds?.has(item.id)) onToggleExpand?.(item.id) }}
                 title={item.sub ? `${item.name} · ${item.sub}` : item.name}
                 onContextMenu={e => { e.preventDefault(); setMenuForId(item.id) }}
                 draggable={draggable || undefined}
@@ -279,7 +281,13 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
                 {/* 三种列表样式共用一份结构,由 .sidebar[data-sb-style] 决定显示哪些:
                     tile = 彩色首字母方块(窄轨里也是它);bar = 彩色竖条;tree = 文件夹(开/合就是折叠状态)。 */}
                 <span className="ws-chev" aria-hidden="true">{CHEV_ICON}</span>
-                <span className="ws-folder" aria-hidden="true" style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))}>
+                {/* 文件夹图标 = 展开 / 收起这一个(不影响选中,也不影响别的工作区)。 */}
+                <span
+                  className="ws-folder" role="button" tabIndex={-1}
+                  title={expandedIds?.has(item.id) ? '收起会话' : '展开会话'}
+                  style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))}
+                  onClick={e => { e.stopPropagation(); onToggleExpand?.(item.id) }}
+                >
                   {expandedIds?.has(item.id) ? FOLDER_OPEN_ICON : FOLDER_ICON}
                 </span>
                 <span className="ws-bar" aria-hidden="true" style={hueStyle(wsHue(item.name, workspaceHues?.[item.id]))} />
