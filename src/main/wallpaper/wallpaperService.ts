@@ -23,7 +23,17 @@ function validItem(w: unknown): w is WallpaperItem {
   return !!o && typeof o.id === 'string' && typeof o.url === 'string' && typeof o.name === 'string'
 }
 
-export async function wallpaperCatalog(fetchImpl: WallpaperFetch): Promise<WallpaperCatalog | { error: string }> {
+/**
+ * 目录(catalog.json)的内存缓存。★壁纸库每打开一次就重新拉一遍目录 + 下架名单 —— 目录钉在 tag 上,
+ *  一个版本内**根本不会变**,所以缓存住,这个进程里只拉一次。失败不缓存(下次还要再试)。
+ */
+let catalogCache: { at: number; value: WallpaperCatalog } | null = null
+const CATALOG_TTL_MS = 6 * 60 * 60 * 1000
+/** 只给测试用。 */
+export function _resetWallpaperCatalogCache(): void { catalogCache = null }
+
+export async function wallpaperCatalog(fetchImpl: WallpaperFetch, opts?: { force?: boolean }): Promise<WallpaperCatalog | { error: string }> {
+  if (!opts?.force && catalogCache && Date.now() - catalogCache.at < CATALOG_TTL_MS) return catalogCache.value
   try {
     const res = await fetchImpl(WALLPAPER_CATALOG_URL)
     if (!res.ok) return { error: `获取壁纸目录失败(${res.status})` }
@@ -34,7 +44,9 @@ export async function wallpaperCatalog(fetchImpl: WallpaperFetch): Promise<Wallp
     const wallpapers = Array.isArray(c.wallpapers)
       ? c.wallpapers.filter(validItem).filter((w) => !blocked.has(w.id))
       : []
-    return { wallpapers }
+    const value = { wallpapers }
+    catalogCache = { at: Date.now(), value }
+    return value
   } catch { return { error: '无法连接壁纸服务' } }
 }
 
@@ -66,12 +78,20 @@ export async function wallpaperPreview(item: WallpaperItem, fetchImpl: Wallpaper
   return { url: backgroundImageUrl(stored.rel) }
 }
 
-// Download the full-resolution image and store it under ~/.myFlowForge/backgrounds → forge-bg:// URL,
-// ready to be set as the app/chat background.
-export async function wallpaperInstall(item: WallpaperItem, fetchImpl: WallpaperFetch): Promise<{ url: string } | { error: string }> {
+/**
+ * 下载整图、存进 ~/.myFlowForge/backgrounds,拿到一个 forge-bg:// 地址。
+ *
+ * ★★走和缩略图同一份磁盘缓存(键 = 整图 URL):同一张壁纸**只下载一次**,之后再选它、
+ *  自动切换再轮到它,都是零网络。用户原话:「可以直接点击缓存到本地,这样就可以不用一直去拉」。
+ *  (缓存里的文件被清理掉时 lookup 自己会发现并返回 null,于是重新下。)
+ */
+export async function wallpaperInstall(item: WallpaperItem, fetchImpl: WallpaperFetch, cache?: PreviewCache): Promise<{ url: string } | { error: string }> {
+  const cached = cache?.lookup(item.url)
+  if (cached) return { url: backgroundImageUrl(cached) }
   const r = await fetchImage(item.url, fetchImpl)
   if ('error' in r) return r
   const stored = storeBackgroundFromBytes(r.buf, r.ext)
   if ('error' in stored) return stored
+  cache?.record(item.url, stored.rel)
   return { url: backgroundImageUrl(stored.rel) }
 }

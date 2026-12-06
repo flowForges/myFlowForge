@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { wallpaperCatalog, wallpaperPreview, wallpaperInstall, type WallpaperFetch } from './wallpaperService'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { wallpaperCatalog, wallpaperPreview, wallpaperInstall, _resetWallpaperCatalogCache, type WallpaperFetch } from './wallpaperService'
 import type { WallpaperItem } from '../../shared/wallpaper'
 
 function fakeFetch(handler: (url: string) => {
@@ -16,6 +16,9 @@ function fakeFetch(handler: (url: string) => {
     }
   }
 }
+
+// 目录在进程里缓存 6 小时(壁纸库反复开关不再重复拉),每个用例要从干净状态开始。
+beforeEach(() => { _resetWallpaperCatalogCache() })
 
 const item: WallpaperItem = {
   id: 'fj01', cat: '风景游戏', name: 'A',
@@ -80,5 +83,43 @@ describe('wallpaper preview/install error paths (no file writes)', () => {
   it('install 404 → error before writing', async () => {
     const f = fakeFetch(() => ({ ok: false, status: 404 }))
     expect(await wallpaperInstall(item, f)).toEqual({ error: '下载失败(404)' })
+  })
+})
+
+describe('壁纸缓存:同一张图只下载一次', () => {
+  const memCache = () => {
+    const m = new Map<string, string>()
+    return { lookup: (k: string) => m.get(k) ?? null, record: (k: string, rel: string) => { m.set(k, rel) } }
+  }
+
+  it('装过一次的壁纸再装 = 零网络(用户:不用一直去拉)', async () => {
+    const hits: string[] = []
+    const f = fakeFetch((url) => { hits.push(url); return { ok: true, status: 200, bytes: new Uint8Array([1, 2, 3]), ct: 'image/jpeg' } })
+    const cache = memCache()
+    const a = await wallpaperInstall(item, f, cache)
+    const b = await wallpaperInstall(item, f, cache)
+    expect(a).toEqual(b)
+    expect(hits).toHaveLength(1)
+  })
+
+  it('目录在进程里缓存,壁纸库反复打开只拉一次;force 能强制重拉', async () => {
+    let calls = 0
+    const f = fakeFetch((url) => {
+      if (url.endsWith('catalog.json')) { calls++; return { ok: true, status: 200, body: { wallpapers: [item] } } }
+      return { ok: true, status: 200, body: { blocked: [] } }
+    })
+    await wallpaperCatalog(f)
+    await wallpaperCatalog(f)
+    expect(calls).toBe(1)
+    await wallpaperCatalog(f, { force: true })
+    expect(calls).toBe(2)
+  })
+
+  it('拉失败不进缓存,下次还会再试', async () => {
+    let calls = 0
+    const bad = fakeFetch(() => { calls++; return { ok: false, status: 503 } })
+    expect(await wallpaperCatalog(bad)).toMatchObject({ error: expect.stringContaining('503') })
+    await wallpaperCatalog(bad)
+    expect(calls).toBe(2)
   })
 })

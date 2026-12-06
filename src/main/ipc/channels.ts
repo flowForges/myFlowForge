@@ -264,6 +264,16 @@ export const CH = {
   wallpaperCatalog: 'wallpaper:catalog',
   wallpaperPreview: 'wallpaper:preview',
   wallpaperInstall: 'wallpaper:install',
+  // 在线壁纸(wallhaven / Bing 每日一图,都不要密钥)。只在用户打开那一页时才请求。
+  onlineWallpaperList: 'wallpaper:online-list',
+  onlineWallpaperPreview: 'wallpaper:online-preview',
+  onlineWallpaperInstall: 'wallpaper:online-install',
+  // 已缓存到本机的壁纸池(自动换壁纸在这里面轮换)
+  wallpaperPoolList: 'wallpaper:pool-list',
+  wallpaperPoolRemove: 'wallpaper:pool-remove',
+  wallpaperPoolClear: 'wallpaper:pool-clear',
+  wallpaperFolderCount: 'wallpaper:folder-count',
+  wallpaperFolderPick: 'wallpaper:folder-pick',
   // Downloadable pet packs (no activation code) — list the public jsDelivr catalog, preview a pack's
   // thumbnail, and download+store a pack's animated frames as a usable custom pet.
   petPackCatalog: 'petpack:catalog',

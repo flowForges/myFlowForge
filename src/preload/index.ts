@@ -258,9 +258,19 @@ const api = {
   nsfwInstallBg: (bg: import('@shared/nsfw').NsfwBg): Promise<{ url: string } | { error: string }> => ipcRenderer.invoke(CH.nsfwInstallBg, bg),
   nsfwBgExists: (url: string): Promise<{ exists: boolean }> => ipcRenderer.invoke(CH.nsfwBgExists, url),
   // Built-in wallpapers (no activation code). List the public catalog, preview a thumbnail, install a full image.
-  wallpaperCatalog: (): Promise<import('@shared/wallpaper').WallpaperCatalog | { error: string }> => ipcRenderer.invoke(CH.wallpaperCatalog),
+  wallpaperCatalog: (force?: boolean): Promise<import('@shared/wallpaper').WallpaperCatalog | { error: string }> => ipcRenderer.invoke(CH.wallpaperCatalog, force),
   wallpaperPreview: (item: import('@shared/wallpaper').WallpaperItem): Promise<{ url: string } | { error: string }> => ipcRenderer.invoke(CH.wallpaperPreview, item),
   wallpaperInstall: (item: import('@shared/wallpaper').WallpaperItem): Promise<{ url: string } | { error: string }> => ipcRenderer.invoke(CH.wallpaperInstall, item),
+  // 在线壁纸(wallhaven / Bing)
+  onlineWallpaperList: (q: import('@shared/onlineWallpaper').OnlineQuery): Promise<{ items: import('@shared/onlineWallpaper').OnlineWallpaper[] } | { error: string }> => ipcRenderer.invoke(CH.onlineWallpaperList, q),
+  onlineWallpaperPreview: (item: import('@shared/onlineWallpaper').OnlineWallpaper): Promise<{ url: string } | { error: string }> => ipcRenderer.invoke(CH.onlineWallpaperPreview, item),
+  onlineWallpaperInstall: (item: import('@shared/onlineWallpaper').OnlineWallpaper): Promise<{ url: string } | { error: string }> => ipcRenderer.invoke(CH.onlineWallpaperInstall, item),
+  // 已缓存到本机的壁纸池
+  wallpaperPoolList: (): Promise<import('../main/wallpaper/wallpaperPool').PoolItem[] & { url: string }[]> => ipcRenderer.invoke(CH.wallpaperPoolList),
+  wallpaperPoolRemove: (id: string) => ipcRenderer.invoke(CH.wallpaperPoolRemove, id),
+  wallpaperPoolClear: () => ipcRenderer.invoke(CH.wallpaperPoolClear),
+  wallpaperFolderCount: (dir: string): Promise<{ count: number }> => ipcRenderer.invoke(CH.wallpaperFolderCount, dir),
+  wallpaperFolderPick: (dir: string, index: number): Promise<{ url: string; id: string; name: string; count: number } | { error: string }> => ipcRenderer.invoke(CH.wallpaperFolderPick, dir, index),
   // Downloadable pet packs (no activation code). List the public catalog, preview a pack, install its frames.
   petPackCatalog: (): Promise<import('@shared/petPack').PetPackCatalog | { error: string }> => ipcRenderer.invoke(CH.petPackCatalog),
   petPackPreview: (item: { thumb: string }): Promise<{ url: string } | { error: string }> => ipcRenderer.invoke(CH.petPackPreview, item),

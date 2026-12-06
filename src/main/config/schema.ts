@@ -166,7 +166,25 @@ export const AppearanceSchema = z.object({
   //   不像 backdrop-filter 每帧重算(见 memory perf-glass-vs-css-backdrop-filter)。
   bgBlur: z.number().min(0).max(1).catch(0).default(0),
   // 当前应用的「内置壁纸」id(仅用于在壁纸库里高亮当前项);用户上传自己的图或清除背景时置空。
+  // 在线壁纸存成 `wallhaven:<id>` / `bing:<日期>`(见 shared/onlineWallpaper.ts onlineId)。
   bgWallpaperId: z.string().default(''),
+  /**
+   * 自动换壁纸(和系统桌面一样,隔一段时间随机换一张)。
+   * ★只在「壁纸库」和「在线壁纸」两个来源里轮换,并且**只用已经下载到本机的那些** —— 换一张不该是
+   *  一次几 MB 的下载;够不够由缓存池说了算(见 renderer/theme/wallpaperRotate.ts)。
+   * ★主题色跟不跟着变:不单独再给开关,跟随用户本来就有的「跟随壁纸配色」(autoWallpaperTheme)。
+   */
+  // ★用 optional 而不是 .default:照 wallpaperAccentAuto 的先例,缺省即「关」,
+  //  各处 Appearance 字面量(含测试夹具)一个都不用动。
+  bgRotate: z.enum(['off', '5m', '30m', '1h', '1d', 'launch']).optional(),
+  /** 自动换壁纸从哪里取。 */
+  bgRotateSource: z.enum(['builtin', 'online', 'folder']).optional(),
+  /** `folder` 来源:本机的一个文件夹(完全不联网)。 */
+  bgRotateFolder: z.string().optional(),
+  /** 排除掉的壁纸 id(用户点了「不换这张」)。 */
+  bgRotateSkip: z.array(z.string()).optional(),
+  /** 上一次换壁纸的时间戳,用来算下一次什么时候到(关掉 app 再打开也接得上)。 */
+  bgRotateAt: z.number().optional(),
   // 首页 (home) 背景图:独立于上面的应用/会话区背景,可同可不同。homeBgOn 是首页背景的独立开关,
   // homeBgImage 同样存 forge-bg:// URL,homeBgOpacity 是首页图片层的可见度。首页上此背景盖过 'app' 范围背景。
   homeBgImage: z.string().default(''),

@@ -19,6 +19,10 @@ export const CLIENT_ONLY: ReadonlySet<string> = new Set([
   'appearance:pick-bg-image',
   'fonts:delete', 'fonts:download', 'fonts:list-downloaded',
   'wallpaper:catalog', 'wallpaper:install', 'wallpaper:preview',
+  // 在线壁纸 + 已缓存壁纸池 + 本地文件夹来源:都是**这台设备**的外观,连着远程主机时也用本机这份
+  'wallpaper:online-list', 'wallpaper:online-preview', 'wallpaper:online-install',
+  'wallpaper:pool-list', 'wallpaper:pool-remove', 'wallpaper:pool-clear',
+  'wallpaper:folder-count', 'wallpaper:folder-pick',
   // ★B 阶段设置暂不拆:路由到远程会让你一连过去主题/壁纸/字号全变成那台机器的。
   //   C 阶段(Q1–Q7)再把 host 那一半正式切过去。
   'config:get-settings', 'config:set-settings',

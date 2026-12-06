@@ -109,6 +109,9 @@ import { listDownloadedFonts, downloadCatalogFont, deleteDownloadedFont } from '
 import { catalogEntry } from '../../shared/fontCatalog'
 import { nsfwValidate, nsfwCatalog, nsfwPreview, nsfwGallery, nsfwInstallPet, nsfwInstallBg } from '../nsfw/nsfwService'
 import { wallpaperCatalog, wallpaperPreview, wallpaperInstall } from '../wallpaper/wallpaperService'
+import { onlineWallpaperList, onlineWallpaperPreview, onlineWallpaperInstall } from '../wallpaper/onlineWallpaperService'
+import { poolAdd, poolList, poolRemove, poolClear, poolKeepRels, folderImages, storeFolderImage } from '../wallpaper/wallpaperPool'
+import { onlineId, type OnlineQuery, type OnlineWallpaper } from '@shared/onlineWallpaper'
 import type { WallpaperItem } from '../../shared/wallpaper'
 import { petPackCatalog, petPackPreview, petPackInstall, growthPackInstall } from '../petPack/petPackService'
 import { codexMarketCatalog, codexMarketPreview, codexMarketInstall } from '../codexPetMarket/service'
@@ -2319,7 +2322,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     if ('error' in stored) return { error: stored.error }
     try {
       const a = readSettings().appearance
-      const keep = new Set([stored.rel, bgRelFromUrl(a.bgImage), bgRelFromUrl(a.homeBgImage), ...previewKeepRels()].filter((x): x is string => !!x))
+      const keep = new Set([stored.rel, bgRelFromUrl(a.bgImage), bgRelFromUrl(a.homeBgImage), ...previewKeepRels(), ...poolKeepRels()].filter((x): x is string => !!x))
       gcBackgrounds(keep)
     } catch { /* GC is best-effort; a leftover file is harmless */ }
     return { url: backgroundImageUrl(stored.rel) }
@@ -2383,9 +2386,36 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // Built-in wallpapers: public jsDelivr catalog + images, downloaded on demand through the user's proxy
   // and stored on disk like any uploaded background. No activation code, no Worker (so no Worker quota).
   const wallpaperFetch = () => makeContentFetch(readSettings().appProxy) // 壁纸/宠物包跟设备走(Q4);proxy-first, direct fallback
-  on(CH.wallpaperCatalog, () => wallpaperCatalog(wallpaperFetch()))
+  on(CH.wallpaperCatalog, (_e, force?: boolean) => wallpaperCatalog(wallpaperFetch(), { force: !!force }))
   on(CH.wallpaperPreview, (_e, item: WallpaperItem) => wallpaperPreview(item, wallpaperFetch(), previewCache))
-  on(CH.wallpaperInstall, (_e, item: WallpaperItem) => wallpaperInstall(item, wallpaperFetch()))
+  // ★装完就记进「已缓存」清单:再选它、自动换轮到它都是零网络,也是设置页里那份缓存列表的来源。
+  on(CH.wallpaperInstall, async (_e, item: WallpaperItem) => {
+    const r = await wallpaperInstall(item, wallpaperFetch(), previewCache)
+    if ('url' in r) { const rel = bgRelFromUrl(r.url); if (rel) poolAdd({ id: item.id, name: item.name, source: 'builtin', rel }) }
+    return r
+  })
+  // 在线壁纸:同一条下载管线(代理感知 + 磁盘缓存),只是目录来自 wallhaven / Bing。
+  on(CH.onlineWallpaperList, (_e, q: OnlineQuery) => onlineWallpaperList(q, wallpaperFetch()))
+  on(CH.onlineWallpaperPreview, (_e, item: OnlineWallpaper) => onlineWallpaperPreview(item, wallpaperFetch(), previewCache))
+  on(CH.onlineWallpaperInstall, async (_e, item: OnlineWallpaper) => {
+    const r = await onlineWallpaperInstall(item, wallpaperFetch(), previewCache)
+    if ('url' in r) { const rel = bgRelFromUrl(r.url); if (rel) poolAdd({ id: onlineId(item), name: item.name, source: item.source, rel }) }
+    return r
+  })
+  // 已缓存到本机的壁纸(自动换壁纸的池子 + 设置页里的「缓存」那一段)
+  on(CH.wallpaperPoolList, () => poolList())
+  on(CH.wallpaperPoolRemove, (_e, id: string) => { poolRemove(id); return poolList() })
+  on(CH.wallpaperPoolClear, () => { poolClear(); return [] })
+  // 本地文件夹来源:列出有多少张(不联网);换到某一张时把它复制进背景目录(内容寻址,重复的不占空间)。
+  on(CH.wallpaperFolderCount, (_e, dir: string) => ({ count: folderImages(String(dir || '')).length }))
+  on(CH.wallpaperFolderPick, (_e, dir: string, index: number) => {
+    const files = folderImages(String(dir || ''))
+    if (!files.length) return { error: '这个文件夹里没有图片' }
+    const abs = files[Math.min(files.length - 1, Math.max(0, Math.floor(index)))]
+    const stored = storeFolderImage(abs)
+    if ('error' in stored) return stored
+    return { url: stored.url, id: `local:${abs}`, name: abs.split('/').pop() ?? '本地图片', count: files.length }
+  })
 
   // Downloadable pet packs — same public jsDelivr pipeline as wallpapers, no activation code.
   on(CH.petPackCatalog, () => petPackCatalog(wallpaperFetch()))

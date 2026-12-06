@@ -86,6 +86,7 @@ describe('方法表', () => {
     // 244 → 245:term:busy(那个终端前台在不在跑程序),host 方法。
     // 245 → 246:session:set-effort(推理强度,会话级设置,和 session:set-fast 并排)。
     // 246 → 247:chat:search-content(侧栏搜索对话内容)。
-    expect(Object.keys(table).length).toBe(247)
+    // 247 → 255:壁纸相关八条(在线 3 + 池子 3 + 本地文件夹 2)。
+    expect(Object.keys(table).length).toBe(255)
   })
 })

@@ -55,6 +55,7 @@ import { migratePetImagesInPet } from './pet/petImageStore'
 import { registerBackgroundScheme, handleBackgroundProtocol } from './appearance/backgroundProtocol'
 import { bgRelFromUrl, gcBackgrounds } from './appearance/backgroundStore'
 import { previewKeepRels } from './appearance/previewCache'
+import { poolKeepRels } from './wallpaper/wallpaperPool'
 import { registerFontScheme, handleFontProtocol } from './appearance/fontProtocol'
 import { join } from 'node:path'
 import { resolveDockIconPath, resolveMenuBarIconPath } from './appIcon'
@@ -212,7 +213,8 @@ app.whenReady().then(() => {
     // Keep the applied backgrounds AND every cached preview thumbnail (preview index) — otherwise startup
     // GC wipes the thumbnails and the next Settings-open re-downloads them all (NSFW → Cloudflare Worker).
     const keptPreviews = previewKeepRels()
-    const keep = new Set([bgRelFromUrl(a.bgImage), bgRelFromUrl(a.homeBgImage), ...keptPreviews].filter((r): r is string => !!r))
+    // 壁纸池(已缓存到本机、自动换壁纸要用的那些)同样要保住 —— 否则下次启动就被清掉、又得重新下。
+    const keep = new Set([bgRelFromUrl(a.bgImage), bgRelFromUrl(a.homeBgImage), ...keptPreviews, ...poolKeepRels()].filter((r): r is string => !!r))
     const removed = gcBackgrounds(keep)
     // 诊断(图11 NSFW 跨重启重下):记录本次启动保留了多少缓存预览、清了多少文件。若 keptPreviews=0 却之前预览过,
     // 说明 preview-index.json 没持久;若 keptPreviews>0 但仍全量重下,说明 lookup 时文件已不在(GC 之外的原因)。
