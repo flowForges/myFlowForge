@@ -45,17 +45,26 @@ describe('Composer · 代理 + 模型一个选择器', () => {
     expect(onSend.mock.calls[0][0]).toMatchObject({ agent: 'codex', model: 'gpt-6.2-astra' })
   })
 
-  it('推理强度只在看当前代理时出现(看别家时那一档还不属于它)', () => {
+  it('推理强度跟着「正在看的那一家」走 —— 点 Codex 就显示 Codex 的档位', () => {
+    const onSelectionChange = vi.fn(), onEffortChange = vi.fn()
     const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()}
-      selection={{ agentId: 'codex', modelId: 'gpt-6.2-astra', permissionMode: 'auto', browserUse: 'off' }}
-      onSelectionChange={vi.fn()} effort="high" onEffortChange={vi.fn()} />)
+      selection={{ agentId: 'claude', modelId: 'opus', permissionMode: 'auto', browserUse: 'off' }}
+      onSelectionChange={onSelectionChange} effort="high" onEffortChange={onEffortChange} />)
     open(container)
-    expect(container.querySelector('.effort-sec')).not.toBeNull()
-    expect(container.querySelector('#verLabel')?.textContent).toBe('GPT-6.2 Astra · 高')
-    fireEvent.click(container.querySelector('[data-agent="Claude Code"]') as HTMLElement)
-    expect(container.querySelector('.effort-sec')).toBeNull()
+    // 当前是 claude:5 档 + 默认,选中「高」
+    expect([...container.querySelectorAll('[data-effort]')].map(e => e.getAttribute('data-effort')))
+      .toEqual(['default', 'low', 'medium', 'high', 'xhigh', 'max'])
+    expect(container.querySelector('[data-effort="high"]')?.className).toContain('on')
+    // 左栏点到 Codex:换成它那三档,且不再显示 claude 的选中态
+    fireEvent.click(container.querySelector('[data-agent="Codex"]') as HTMLElement)
+    expect([...container.querySelectorAll('[data-effort]')].map(e => e.getAttribute('data-effort')))
+      .toEqual(['default', 'low', 'medium', 'high'])
+    expect(container.querySelector('[data-effort="high"]')?.className).not.toContain('on')
+    // 在别家的档位上点一下 = 换到那一家 + 设这个档
+    fireEvent.click(container.querySelector('[data-effort="medium"]') as HTMLElement)
+    expect(onSelectionChange).toHaveBeenCalledWith(expect.objectContaining({ agentId: 'codex', modelId: 'gpt-6.2-astra' }))
+    expect(onEffortChange).toHaveBeenCalledWith('medium')
   })
-
   it('权限是一行彩色文字,没有盾牌图标,点开还能选', () => {
     const { container } = render(<Composer providers={providers} disabled={false} onSend={vi.fn()} />)
     const perm = container.querySelector('[data-menu="permMenu"]') as HTMLElement

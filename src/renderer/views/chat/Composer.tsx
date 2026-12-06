@@ -285,7 +285,11 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   const [browseId, setBrowseId] = useState<string | null>(null)
   const browse = useMemo(() => providers.find(p => p.id === (browseId ?? agentId)) ?? agent, [providers, browseId, agentId, agent])
   const browseModels = browse?.models ?? []
+  const browsingOther = !!browse && browse.id !== agentId
   const model = models.find(m => m.id === modelId)
+  /** 左栏点到别家时,底部那两项(推理强度 / 快速)跟着**正在看的那一家**走 —— 否则点了 Codex
+   *  却还显示 Claude 的档位,或者干脆不显示(用户报的「选了 codex 但是没有推理强度」)。 */
+  const browseModel = browsingOther ? browseModels[0] : model
   // 浏览器开关只在支持的 provider(目前只有 claude)上出,别处显示一个点了没用的开关比不显示更糟。
   const browserUseSupported = providerSupportsBrowserUse(agentId)
   // 「完全访问」+「每次询问」这组合下 CLI 不升门,「每次询问」是假的——这里只报,不自动降档(见 shared/browserUse.ts)。
@@ -294,7 +298,11 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   // 推理强度:这个代理 / 模型支持哪些档;会话里存的档在当前模型下不可用就按默认处理(不传参数)
   const effortOpts = onEffortChange ? effortLevels(agentId, model) : null
   const effortNow = effortOpts ? effectiveEffort(agentId, model, effort) : undefined
+  /** 菜单底部那一排档位:按**正在看的那一家 + 它的模型**算。 */
+  const browseEffortOpts = onEffortChange ? effortLevels(browse?.id ?? agentId, browseModel) : null
   const fastAvailable = agentId === 'codex' && model?.fastTier === true && !!onFastChange
+  /** 菜单里那一行:看的是哪一家就按哪一家算。 */
+  const fastShown = browse?.id === 'codex' && browseModel?.fastTier === true && !!onFastChange
   const fastOn = fastAvailable && fast === true
   // ★★设计 §4.3 的原话是「Forge **拒绝**这个组合」——所以不只是提示,这一轮**发不出去**:
   //  只提示不拦住的话,chip 上还写着「每次询问」、回车照样发,而这一轮是 bypassPermissions + --chrome,
@@ -1088,25 +1096,38 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
               </div>
               {/* ★「快速」和推理强度是两回事,但都在回答「这个模型怎么跑」:快速 = codex 的优先通道
                   (更快,占的是另一份额度),强度 = 想多久。放一起、从底栏撤掉一个 chip。 */}
-              {fastAvailable && browse?.id === agentId && (
+              {fastShown && (
                 <div className="effort-sec">
-                  <button type="button" className={'fast-row' + (fastOn ? ' on' : '')} data-fast={fastOn ? 'on' : 'off'}
-                    aria-pressed={fastOn} title={model?.fastTierDescription} onClick={() => onFastChange!(!fastOn)}>
+                  <button type="button" className={'fast-row' + (!browsingOther && fastOn ? ' on' : '')} data-fast={!browsingOther && fastOn ? 'on' : 'off'}
+                    aria-pressed={!browsingOther && fastOn}
+                    title={browseModel?.fastTierDescription}
+                    onClick={() => {
+                      // 看的是别家:先换过去(带上它的第一个模型),再开快速 —— 一步到位,不用先选模型再回来
+                      if (browsingOther) { chooseModel(browseModels[0]?.id ?? ''); onFastChange!(true); return }
+                      onFastChange!(!fastOn)
+                    }}>
                     <span className="fast-t">⚡ 快速</span>
-                    <span className="fast-d">{model?.fastTierDescription || '优先通道,回答更快'}</span>
+                    <span className="fast-d">{browseModel?.fastTierDescription || '优先通道,回答更快'}</span>
                     <span className="fast-sw" aria-hidden="true" />
                   </button>
                 </div>
               )}
-              {effortOpts && browse?.id === agentId && (
+              {browseEffortOpts && (
                 <div className="effort-sec">
                   <div className="menu-label">推理强度</div>
                   <div className="effort-seg" role="radiogroup" aria-label="推理强度">
-                    {([undefined, ...effortOpts] as (Effort | undefined)[]).map(e => (
-                      <button key={e ?? 'default'} type="button" role="radio" aria-checked={effortNow === e}
-                        className={effortNow === e ? 'on' : undefined} data-effort={e ?? 'default'}
-                        onClick={() => onEffortChange!(e)}>{e ? EFFORT_LABEL[e] : '默认'}</button>
-                    ))}
+                    {([undefined, ...browseEffortOpts] as (Effort | undefined)[]).map(e => {
+                      const on = !browsingOther && effortNow === e
+                      return (
+                        <button key={e ?? 'default'} type="button" role="radio" aria-checked={on}
+                          className={on ? 'on' : undefined} data-effort={e ?? 'default'}
+                          onClick={() => {
+                            // 同上:看着别家时点档位 = 换到那一家 + 设这个档
+                            if (browsingOther) chooseModel(browseModels[0]?.id ?? '')
+                            onEffortChange!(e)
+                          }}>{e ? EFFORT_LABEL[e] : '默认'}</button>
+                      )
+                    })}
                   </div>
                 </div>
               )}

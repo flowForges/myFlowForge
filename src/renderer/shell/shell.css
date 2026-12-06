@@ -154,14 +154,12 @@
 .window:not(.collapsed) .sb-scroll .ws-group + .ws-group { margin-top: 12px; }
 /* 分组头(置顶 / 工作区):小一号的淡字,左边和工作区行的文件夹图标对齐。
    ★不要大写 + 字间距 —— 中文下那套只会把「置顶」撑开,和下面的列表像两种东西。 */
-/* 分组标题(置顶 / 工作区)。★和每行**最左边那个图标**对齐(树形是文件夹,方块样式是色块),
-   也就是和工作区行自己的左内边距一致 —— 顶一格看着就像没对齐。 */
+/* 分组标题(置顶 / 工作区)。★和每行**最左边那个图标**对齐:和 .ws-item 共用 --ws-pad-l。 */
 .ws-group-h {
   width: 100%; display: flex; align-items: center; gap: 5px;
-  padding: 4px 6px 3px 4px; border-radius: 6px;
+  padding: 4px 6px 3px var(--ws-pad-l, 8px); border-radius: 6px;
   font-size: 11px; font-weight: 600; color: var(--faint);
 }
-.sidebar[data-sb-style="tile"] .ws-group-h, .sidebar[data-sb-style="bar"] .ws-group-h { padding-left: 8px; }
 .ws-group-h:hover { color: var(--muted); }
 .ws-group-h .chev { width: 11px; height: 11px; opacity: .8; transition: transform .18s; }
 .ws-group.closed .chev { transform: rotate(-90deg); }
@@ -177,7 +175,9 @@
 
 .ws-item {
   width: 100%; display: flex; align-items: center; gap: 9px;
-  padding: 7px 8px; border-radius: 7px; text-align: left;
+  /* ★左内边距由 --ws-pad-l 统一:分组标题(.ws-group-h)用同一个值,两者必然对齐 ——
+     以前各写各的,改了一处另一处就偏。 */
+  padding: 7px 8px 7px var(--ws-pad-l, 8px); border-radius: 7px; text-align: left;
   /* 焦点在工作区之间移动时要「自然地切过去」:底色和那条 3px accent 竖条都参与过渡。
      原来只过渡 background,竖条(box-shadow)是硬切的,所以切换看着生硬。不要把 font-weight 之类
      会改变文字宽度的属性放进来 —— 那会引起重排抖动。 */
@@ -392,7 +392,7 @@
 .sb-search-x:hover { color: var(--fg); background: color-mix(in oklab, var(--fg) 8%, transparent); }
 .sb-search-x svg { width: 11px; height: 11px; }
 .sb-new-wrap { position: relative; flex: 0 0 auto; }
-.sb-new-big { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); transition: filter .12s, transform .12s; }
+.sb-new-big { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); transition: filter .12s, transform .12s; }
 .sb-new-big:hover { filter: brightness(1.08); }
 .sb-new-big:active { transform: scale(.96); }
 .sb-new-big svg { width: 16px; height: 16px; }
@@ -517,7 +517,8 @@
 .sidebar[data-sb-style="tree"] .ws-item .ws-folder { display: inline-flex; }
 /* 树形:文件夹图标染成这个工作区的颜色(右键菜单里挑的那个),和方块 / 色条两种样式一致 */
 .sidebar[data-sb-style="tree"] .ws-item .ws-folder { color: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
-.window:not(.collapsed) .sidebar[data-sb-style="tree"] .ws-item { gap: 7px; padding: 3px 6px 3px 4px; min-height: 26px; border-radius: 6px; }
+.sidebar[data-sb-style="tree"] { --ws-pad-l: 4px; }
+.window:not(.collapsed) .sidebar[data-sb-style="tree"] .ws-item { gap: 7px; padding: 3px 6px 3px var(--ws-pad-l); min-height: 26px; border-radius: 6px; }
 .sidebar[data-sb-style="tree"] .ws-name { font-size: 12.5px; }
 .sidebar[data-sb-style="tree"] .ws-row.open { margin-bottom: 2px; }
 /* 会话和工作区名字左对齐(= 行内边距 4 + 文件夹 15 + 间距 7),不再多缩进一层;

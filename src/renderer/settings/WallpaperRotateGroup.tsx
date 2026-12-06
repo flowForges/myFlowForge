@@ -23,7 +23,9 @@ export function RotateGroup({ appearance, onChange }: { appearance: Appearance; 
   const reload = useCallback(() => {
     void window.forge?.wallpaperPoolList?.().then(r => setPool(Array.isArray(r) ? r : [])).catch(() => setPool([]))
   }, [])
-  useEffect(() => { if (on) reload() }, [on, reload])
+  // ★当前这张壁纸一变就重数一次 —— 刚在壁纸库里点了一张,这里要立刻 +1。
+  //  原来只在开关打开那一下拉一次,于是「选了壁纸但没缓存上,重进又有了」(用户报的)。
+  useEffect(() => { if (on) reload() }, [on, reload, appearance.bgWallpaperId])
   useEffect(() => {
     if (source !== 'folder' || !folder) { setFolderCount(null); return }
     void window.forge?.wallpaperFolderCount?.(folder).then(r => setFolderCount(r?.count ?? 0)).catch(() => setFolderCount(0))
