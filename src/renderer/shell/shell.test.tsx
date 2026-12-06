@@ -165,9 +165,19 @@ describe('Sidebar', () => {
     expect(container.querySelector('.ws-sess-time')?.textContent?.trim()).toBeTruthy()
   })
 
-  it('clicking a workspace item calls onSelect(id)', () => {
+  it('工作区视图里点工作区 = 展开 / 收起它的会话,不切换当前会话', () => {
+    const onSelect = vi.fn(), onToggleExpand = vi.fn()
+    render(<Sidebar {...baseProps} onSelect={onSelect} onToggleExpand={onToggleExpand}
+      sessionsByWs={{ 'ws-1': [{ id: 's1', title: '会话', mode: 'chat', createdAt: 0 } as never] }} />)
+    fireEvent.click(screen.getByText('design-system'))
+    expect(onToggleExpand).toHaveBeenCalledWith('ws-1')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('首页上点工作区 = 直接进去(那边没有会话区可点)', () => {
     const onSelect = vi.fn()
-    render(<Sidebar {...baseProps} onSelect={onSelect} />)
+    render(<Sidebar {...baseProps} onSelect={onSelect} clickOpensWorkspace
+      sessionsByWs={{ 'ws-1': [{ id: 's1', title: '会话', mode: 'chat', createdAt: 0 } as never] }} />)
     fireEvent.click(screen.getByText('design-system'))
     expect(onSelect).toHaveBeenCalledWith('ws-1')
   })

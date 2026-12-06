@@ -28,18 +28,26 @@ export function useSessionsMulti(paths: string[], hostKey = 'local'): Record<str
     setMap({})
   }
 
+  /**
+   * ★★这个标记只跟**组件在不在**,不跟 effect 跑第几次。
+   *  原来是每次 effect 一个 `live`,cleanup 里置 false —— 而 paths 一变 effect 就重跑一次,
+   *  于是**上一轮还在路上的那几个请求全被丢弃**,偏偏 `loaded` 里已经记了「拉过了」,再也不会重试。
+   *  表现就是:展开一个工作区的同一时刻列表又变了(比如同时点开了别的),这个工作区的会话
+   *  **永远不出现**,看着像「点开没反应 / 加载很久」。(用户 2026-12-06 报的那条。)
+   */
+  const mounted = useRef(true)
+  useEffect(() => () => { mounted.current = false }, [])
+
   useEffect(() => {
-    let live = true
     for (const p of paths) {
       if (!p || loaded.current.has(p) || !api.current.sessionList) continue
       loaded.current.add(p)
       // ★读不了的工作区(iCloud 目录没权限、主机断了…)不能让它卡死:标回「没拉过」,下次再需要时重试;
       //  这一回只是它的会话不出现,别的工作区照常。
       void api.current.sessionList(p).then((f: SessionsFile) => {
-        if (live) setMap(prev => ({ ...prev, [p]: f.sessions }))
+        if (mounted.current) setMap(prev => ({ ...prev, [p]: f.sessions }))
       }, () => { loaded.current.delete(p) })
     }
-    return () => { live = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths.join('|'), hostKey])
 

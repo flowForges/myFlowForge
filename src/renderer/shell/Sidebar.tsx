@@ -81,6 +81,11 @@ export interface SidebarProps {
   onOpenDir?: () => void
   /** 搜索框里有没有字 —— 有字时上层要把所有工作区的会话都拉下来才搜得到 */
   onSearchChange?: (active: boolean) => void
+  /**
+   * 点工作区 = 直接进去(而不是展开会话)。★只有首页会这么用:那时右边没有会话区,
+   * 展开一列会话没有意义,点一下就该进工作区。工作区视图里一律是「展开 / 收起」。
+   */
+  clickOpensWorkspace?: boolean
   /** 搜对话内容(主进程扫会话文件)。不给就不显示「对话内容」那一段。 */
   searchContent?: (workspacePaths: string[], query: string) => Promise<ContentSearchHit[]>
   /** 点了一条「对话内容」:打开那个会话,并在里面查这个词。 */
@@ -178,6 +183,7 @@ function WsTile({ name, hue, status }: { name: string; hue: number; status?: Age
 }
 
 interface GroupSectionProps {
+  clickOpensWorkspace?: boolean
   group: WorkspaceGroup
   activeId: string
   // When true, rows are drag-reorderable (independent of whether the section shows a header).
@@ -209,7 +215,7 @@ interface GroupSectionProps {
   onSetHue?: (id: string, hue: number | null) => void
 }
 
-function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSelect, onPin, onArchive, onRestore, onDelete, onReveal, onRemove, onEdit, onRename, sessions = [], activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread = EMPTY_UNREAD, workspaceHues, onSetHue }: GroupSectionProps) {
+function GroupSection({ clickOpensWorkspace, group, activeId, draggable, hideHeader, onReorder, onSelect, onPin, onArchive, onRestore, onDelete, onReveal, onRemove, onEdit, onRename, sessions = [], activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread = EMPTY_UNREAD, workspaceHues, onSetHue }: GroupSectionProps) {
   const [open, setOpen] = useState(true)
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
@@ -266,9 +272,19 @@ function GroupSection({ group, activeId, draggable, hideHeader, onReorder, onSel
             <div key={item.id} className={`ws-row${expandedIds?.has(item.id) ? ' open' : ''}`}>
               <button
                 className={`ws-item${isOn ? ' on' : ''}${item.archived ? ' archived' : ''}${running ? ' is-running' : ''}${expandedIds?.has(item.id) ? ' expanded' : ''}${draggable && dragId === item.id ? ' dragging' : ''}${draggable && overId === item.id && dragId !== item.id ? ' drag-over' : ''}`}
-                /* ★点工作区 = 选中它并展开会话,**不会收起** —— 原来是 toggle:点已经展开的那个会把它收掉,
-                   想切会话还得再点一次。收起改成点文件夹图标(下面那个 onClick 吃掉冒泡)。 */
-                onClick={() => { onSelect(item.id); if (!expandedIds?.has(item.id)) onToggleExpand?.(item.id) }}
+                /**
+                 * ★点工作区 = 只展开 / 收起它的会话,**不切换当前会话**(照 codex 的做法)。
+                 *  以前点一下会顺手打开其中一个会话:那要拉历史、重建上下文,点着像卡住 ——
+                 *  而用户这一下往往只是想看看里面有哪些会话。真正要打开哪个,点那一条。
+                 * ★没有会话的工作区点了要有反应:那就直接进去(否则点了什么都不发生)。
+                 *  ★★「还没拉到」和「真的一个都没有」必须分开:`undefined` = 列表还在路上,这时候要
+                 *   照常展开(等会话到了自己会出现);只有**确实拿到了一个空列表**才走「直接进去」。
+                 *   混在一起的后果是:开机头一下点工作区什么都不展开(列表恰好还没回来)。 */
+                onClick={() => {
+                  const loaded = sessionsByWs?.[item.id]
+                  if (clickOpensWorkspace || (loaded && loaded.length === 0)) { onSelect(item.id); return }
+                  onToggleExpand?.(item.id)
+                }}
                 title={item.sub ? `${item.name} · ${item.sub}` : item.name}
                 onContextMenu={e => { e.preventDefault(); setMenuForId(item.id) }}
                 draggable={draggable || undefined}
@@ -622,7 +638,7 @@ function NewMenu({ onNew, onOpenDir, onClose }: { onNew: () => void; onOpenDir?:
   )
 }
 
-export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange, searchContent, onOpenContentHit }: SidebarProps) {
+export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange, searchContent, onOpenContentHit, clickOpensWorkspace }: SidebarProps) {
   const [query, setQuery] = useState('')
   const [newMenu, setNewMenu] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -729,6 +745,7 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
         ) : groups.map(group => (
           <GroupSection
             key={group.key}
+            clickOpensWorkspace={clickOpensWorkspace}
             group={group}
             activeId={activeId}
             draggable={group.key === 'all'}

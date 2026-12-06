@@ -825,6 +825,7 @@ export function App() {
           }}
           onOpenDir={() => { void home.openDir() }}
           onSearchChange={setSidebarSearching}
+          clickOpensWorkspace={view === 'home'}
         />
         {!collapsed && view !== 'home' && <ResizeHandle onPointerDown={sidebar.onHandleDown} />}
         <div className="content">

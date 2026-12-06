@@ -92,12 +92,17 @@ html[data-bg-scope="app"] {
 }
 /* 「整个应用」范围:把侧栏 / 检视区 / 标题栏 / 状态栏这些原本不透明的 chrome 面板改成半透明磨砂,让底层
    壁纸真正透出整个窗口(而不是只在中间会话区显示,四周面板挡住)。玻璃(磨砂)模式有自己的一套,排除。 */
+/* ★★这层「纱」要**薄**:外壳和中间会话区看起来应该是同一张壁纸,而不是「中间一块图 + 四周四块
+   染了色的板子」。62% 时四周基本是一片实色(用户 2026-12-06:「底部、顶部、左侧…感觉怪怪的」);
+   降到 24% 之后壁纸基本原样透过去,接缝消失,只靠那层模糊和 1px 淡边把区域分开。
+   ★可读性不靠这层挡:亮壁纸有整窗的 --app-bg-scrim,深色主题另有一层 text-shadow(见下),
+   小控件各自有半透明底 —— 所以这层可以做薄。 */
 html[data-bg-scope="app"]:not([data-glass="on"]) .sidebar,
 html[data-bg-scope="app"]:not([data-glass="on"]) .inspector,
 html[data-bg-scope="app"]:not([data-glass="on"]) .titlebar,
 html[data-bg-scope="app"]:not([data-glass="on"]) .statusbar {
-  background: color-mix(in srgb, var(--bg-2) 62%, transparent);
-  backdrop-filter: blur(7px) saturate(1.08);
+  background: color-mix(in srgb, var(--bg-2) var(--chrome-veil, 24%), transparent);
+  backdrop-filter: blur(12px) saturate(1.04);
 }
 /* 「整个应用」范围壁纸 + 深色系主题:侧栏 / 检视区 / 标题栏 / 状态栏这些半透明面板会透出壁纸,亮壁纸的高
    光区会把面板顶亮,浅色的 muted/faint 文字(会话名、日期、路径、SKILL 说明等)直接读不出。靠 text-shadow

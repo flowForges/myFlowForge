@@ -118,32 +118,38 @@ describe('Sidebar · 换颜色', () => {
   })
 })
 
-describe('Sidebar · 点工作区 = 选中并展开(不会收起)', () => {
+describe('Sidebar · 点工作区 = 展开 / 收起,不打开会话', () => {
   const sbw = { '/a': [sess('a1', '会话一', 1000), sess('a2', '会话二', 2000)], '/b': [sess('b1', '笔记', 3000)] }
   const props = { ...base, sessionsByWs: sbw }
 
-  it('点没展开的工作区:选中 + 展开,一次点击就出会话', () => {
+  it('点没展开的工作区:只展开,不切换当前会话(点一下不该去拉历史)', () => {
     const onSelect = vi.fn(), onToggleExpand = vi.fn()
     const { container } = render(<Sidebar {...props} expandedIds={new Set()} onSelect={onSelect} onToggleExpand={onToggleExpand} />)
     fireEvent.click(container.querySelectorAll('.ws-item')[0])
-    expect(onSelect).toHaveBeenCalledWith('/a')
+    expect(onToggleExpand).toHaveBeenCalledWith('/a')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('再点一次就收起(同一个开关)', () => {
+    const onToggleExpand = vi.fn()
+    const { container } = render(<Sidebar {...props} expandedIds={new Set(['/a'])} onToggleExpand={onToggleExpand} />)
+    fireEvent.click(container.querySelectorAll('.ws-item')[0])
     expect(onToggleExpand).toHaveBeenCalledWith('/a')
   })
 
-  it('点已经展开的工作区:只切过去,不会把它收起来', () => {
+  it('点会话才真的打开那个会话', () => {
+    const onSwitchSession = vi.fn()
+    const { container } = render(<Sidebar {...props} activeId="/a" expandedIds={new Set(['/a'])} onSwitchSession={onSwitchSession} />)
+    fireEvent.click(container.querySelectorAll('.ws-sess')[1])
+    expect(onSwitchSession).toHaveBeenCalledWith('/a', 'a2')
+  })
+
+  it('一个会话都没有的工作区:点了直接进去(否则点着没反应)', () => {
     const onSelect = vi.fn(), onToggleExpand = vi.fn()
-    const { container } = render(<Sidebar {...props} expandedIds={new Set(['/a'])} onSelect={onSelect} onToggleExpand={onToggleExpand} />)
+    const { container } = render(<Sidebar {...props} sessionsByWs={{ '/a': [] }} expandedIds={new Set()} onSelect={onSelect} onToggleExpand={onToggleExpand} />)
     fireEvent.click(container.querySelectorAll('.ws-item')[0])
     expect(onSelect).toHaveBeenCalledWith('/a')
     expect(onToggleExpand).not.toHaveBeenCalled()
-  })
-
-  it('要收起点文件夹图标 —— 它不会连带切换当前工作区', () => {
-    const onSelect = vi.fn(), onToggleExpand = vi.fn()
-    const { container } = render(<Sidebar {...props} expandedIds={new Set(['/a'])} onSelect={onSelect} onToggleExpand={onToggleExpand} />)
-    fireEvent.click(container.querySelector('.ws-item .ws-folder')!)
-    expect(onToggleExpand).toHaveBeenCalledWith('/a')
-    expect(onSelect).not.toHaveBeenCalled()
   })
 
   it('展开一个不影响另一个(各自独立)', () => {
