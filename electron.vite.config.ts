@@ -37,6 +37,6 @@ export default defineConfig({
     root: 'src/renderer',
     plugins: [react()],
     resolve: { alias: { '@shared': resolve('src/shared') } },
-    build: { outDir: 'out/renderer', rollupOptions: { input: { index: resolve('src/renderer/index.html'), pet: resolve('src/renderer/pet.html'), cuOverlay: resolve('src/renderer/cu-overlay.html') } } }
+    build: { outDir: 'out/renderer', rollupOptions: { input: { index: resolve('src/renderer/index.html'), pet: resolve('src/renderer/pet.html'), cuOverlay: resolve('src/renderer/cu-overlay.html'), shot: resolve('src/renderer/shot.html') } } }
   }
 })

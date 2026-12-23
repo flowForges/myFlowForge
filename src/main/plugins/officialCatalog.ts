@@ -15,7 +15,11 @@ export const OFFICIAL_PROVIDERS: OfficialDef[] = [
   { provider: 'claude', name: 'Claude 额度 · 官方', description: '读取本机 Claude 登录态（macOS 走钥匙串，首次需授权；Windows / Linux 读 .credentials.json），显示真实额度。' },
   { provider: 'gemini', name: 'Gemini 额度 · 官方', description: '读取 Gemini CLI 登录态，显示配额剩余与重置时间。' },
   { provider: 'cursor', name: 'Cursor 额度 · 官方', description: '读取本机 Cursor 登录态，显示套餐用量与账单周期。' },
-  { provider: 'qoder',  name: 'Qoder 额度 · 官方',  description: '暂无可读数据源，连接后显示真实额度。' },
+  { provider: 'qoder',  name: 'Qoder 额度 · 官方',  description: '通过本机 qodercli 的登录查询积分用量；没装 qodercli 可粘贴个人访问令牌。' },
+  { provider: 'copilot', name: 'Copilot 额度 · 官方', description: '读取 Copilot CLI / gh 的登录，显示每月高级请求剩余。' },
+  { provider: 'kimi',   name: 'Kimi 额度 · 官方',   description: '读取 Kimi Code 的登录，显示 5 小时 / 每周额度。' },
+  { provider: 'reasonix', name: 'DeepSeek 余额 · Reasonix', description: '用 Reasonix 配置的 DeepSeek API key 查询账户余额。' },
+  { provider: 'deepseek', name: 'DeepSeek 余额 · dsh', description: '用 dsh 配置的 DeepSeek API key 查询账户余额。' },
 ]
 
 // 「功能」官方插件(非 statusbar-usage provider):启用后解锁一块 App 内功能。目前只有 codex 宠物市场——
@@ -74,7 +78,6 @@ export function installOfficial(id: string): { ok: true } | { ok: false; error: 
  * ★★额度显示原来要先去「能力扩展 → 插件」里装官方「额度」插件 —— 用户根本不知道,于是状态栏一直没有额度
  *  (2026-12-23:「在哪显示?点击没显示」)。现在第一次启动时,本机装了哪个 CLI 就替它装上对应的额度插件。
  * ★每个 provider 只自动装**一次**(记在 usage-autoinstall.json):用户之后卸掉了,不会再被装回来。
- * ★qoder 没有可读的数据源,不自动装。
  */
 export function autoInstallUsagePlugins(installedProviders: readonly string[], markerFile: string): string[] {
   let done: string[] = []
@@ -82,7 +85,7 @@ export function autoInstallUsagePlugins(installedProviders: readonly string[], m
   const have = new Set(readPlugins().map(p => p.id))
   const added: string[] = []
   for (const d of OFFICIAL_PROVIDERS) {
-    if (d.provider === 'qoder' || done.includes(d.provider) || !installedProviders.includes(d.provider)) continue
+    if (done.includes(d.provider) || !installedProviders.includes(d.provider)) continue
     done.push(d.provider)
     if (have.has(idFor(d.provider))) continue
     if (installOfficial(idFor(d.provider)).ok) added.push(d.provider)

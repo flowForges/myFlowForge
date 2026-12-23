@@ -730,6 +730,8 @@ export const ProviderConfigSchema = z.object({
   detectedBinPath: z.string().optional(),
   detectedVersion: z.string().optional(),
   detectedAt: z.number().optional(),
+  // 检测那一刻 bin 真实文件的修改时间:没变 = CLI 没更新,启动时不必再跑一次 --version。
+  detectedMtime: z.number().optional(),
 })
 // A user-added agent: an arbitrary CLI invoked per a simple args template.
 export const CustomAgentSchema = z.object({

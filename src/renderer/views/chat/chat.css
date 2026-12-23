@@ -374,6 +374,10 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .composer-attach .attach-chip.is-image .attach-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* 整格都是「看大图」的点击区;移除按钮绝对定位叠在它上面,点 × 不会落到这里 */
 .composer-attach .attach-chip.is-image .attach-view { width: 100%; height: 100%; display: grid; place-items: center; cursor: zoom-in; }
+.composer-attach .attach-chip.is-uploading .attach-view { cursor: progress; }
+.composer-attach .attach-chip.is-uploading .attach-thumb { opacity: .55; }
+.composer-attach .attach-chip.is-uploading::after { content: ''; position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; border-radius: 50%; border: 2px solid oklch(100% 0 0 / .35); border-top-color: #fff; animation: attach-spin .8s linear infinite; }
+@keyframes attach-spin { to { transform: rotate(360deg); } }
 .composer-attach .attach-chip .attach-ph { font-family: var(--mono); font-size: 10px; color: var(--faint); letter-spacing: .04em; }
 .composer-attach .attach-chip.is-image button { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: color-mix(in oklch, var(--surface) 85%, transparent); border: 1px solid var(--border); opacity: 0; transition: opacity .12s; }
 .composer-attach .attach-chip.is-image button svg { width: 10px; height: 10px; }
@@ -472,10 +476,14 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 }
 .bg-strip-ico { width: 18px; height: 18px; flex: 0 0 auto; display: inline-flex; color: var(--accent); }
 .bg-strip-stop {
-  margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--fg-2);
-  padding: 4px 12px; border-radius: 7px; border: 1px solid var(--border-2); background: var(--bg); transition: .13s;
+  margin-left: auto; flex: 0 0 auto; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 9px;
+  font-size: 12px; font-weight: 600; color: var(--fg-2); cursor: pointer;
+  border-radius: 999px; border: 1px solid var(--border-2); background: var(--surface); transition: .13s;
 }
-.bg-strip-stop:hover { color: var(--err); border-color: color-mix(in oklab, var(--err) 45%, var(--border-2)); }
+.bg-strip-stop i { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+.bg-strip-stop:hover { color: var(--err); border-color: color-mix(in oklab, var(--err) 45%, var(--border-2)); background: color-mix(in oklab, var(--err) 9%, var(--surface)); }
+.bg-strip-stop:active { transform: scale(.96); }
 .busy-strip { color: var(--warn); }
 .busy-strip-retry:hover { color: var(--accent); }
 /* —— AI 建议的答复:点一下进输入框 —— */
@@ -1372,3 +1380,16 @@ html[data-bg-scope="chat"] .msg-body code { background: none; padding: 0; }
 .msg-limit-go { flex: 0 0 auto; height: 24px; padding: 0 12px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--fg); background: var(--surface); border: 1px solid var(--border); }
 .msg-limit-go:hover { border-color: var(--accent); }
 .msg-body.msg-limit-raw { font-size: 12px; color: var(--faint); }
+/* ★「+」的外壳也要是正圆:磨砂 / 壁纸模式会给 .menu 上一层底色,它原来是圆角矩形(var(--r)),
+   底色从圆按钮四角露出来 —— 白底看不出,一换背景图就是个「不圆的圆」。 */
+.composer-bar > #toolsMenu { width: 30px; height: 30px; border-radius: 50%; }
+.cb-btn.cb-tools { aspect-ratio: 1; box-sizing: border-box; }
+
+/* 后台任务条:写出是什么任务 */
+.bg-strip-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.bg-strip-more { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.bg-strip-more:disabled { cursor: default; }
+.bg-strip-ago { color: var(--faint); font-weight: 400; }
+.bg-strip-list { list-style: none; margin: 4px 0 0; padding: 6px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.bg-strip-list li { display: flex; gap: 10px; min-width: 0; }
+.bg-strip-d { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-2); font-family: var(--mono); font-size: 12px; }

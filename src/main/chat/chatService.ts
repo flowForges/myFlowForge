@@ -1,7 +1,7 @@
 import { parseLimitError, type RateLimitInfo } from '@shared/usage/rateLimit'
 import { existsSync } from 'node:fs'
 import { userMessageOf } from './userMessage'
-import { appendMessage, readMessages, readSession, readWatermark, removeMessage, updateMessage, writeSession, writeWatermark } from './chatStore'
+import { appendMessage, readMessages, readMessagesShared, readSession, readWatermark, removeMessage, updateMessage, writeSession, writeWatermark } from './chatStore'
 import { isActiveWriterError } from '../sessionLink/handoff'
 import { setLive, clearLive } from './liveTurns'
 import { setNativeSubagents } from './nativeSubagentRegistry'
@@ -71,8 +71,9 @@ function now() { return new Date().toISOString() }
 const liveBackgroundCards = new Set<string>()
 const cardKey = (ws: string, sid: string, id: string) => `${ws}\u0000${sid}\u0000${id}`
 
+// ★读的是共享的解析缓存(readMessagesShared):这里和下游都只做复制式变换,不就地改。
 export function history(wsPath: string, sessionId: string): ChatMessage[] {
-  return readMessages(wsPath, sessionId).map((m) => {
+  return readMessagesShared(wsPath, sessionId).map((m) => {
     if (!m.subagents?.some(c => c.background && c.state === 'running' && !liveBackgroundCards.has(cardKey(wsPath, sessionId, c.id)))) return m
     return { ...m, subagents: m.subagents.map(c => c.background && c.state === 'running' && !liveBackgroundCards.has(cardKey(wsPath, sessionId, c.id))
       ? { ...c, state: 'error' as const, background: undefined, result: c.result ?? '已中断' }

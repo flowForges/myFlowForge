@@ -92,4 +92,20 @@ describe('App concurrent running-session dots', () => {
       expect(dots[1].className).toContain('run')
     })
   })
+
+  it('页面重新加载时已经在跑的轮次:不等事件,拉一次现状也能把运行图标点亮', async () => {
+    ;(window as any).forge.chatQueueState = vi.fn(async ({ workspacePath }: { workspacePath: string }) => ({
+      workspacePath, busy: true, queue: [], running: { id: 't2', text: 'do b', sessionId: 's2' },
+      runningTurns: [{ id: 't2', text: 'do b', sessionId: 's2' }], runningSessionId: 's2', runningSessionIds: ['s2'],
+    }))
+    const { container } = render(<App />)
+    await waitFor(() => expect(screen.queryAllByText('design-system').length).toBeGreaterThan(0))
+    act(() => navigate({ path: WS_PATH }))
+    await waitFor(() => {
+      const dots = container.querySelectorAll('#sessTabs .sd')
+      expect(dots).toHaveLength(2)
+      expect(dots[0].className).not.toContain('run')
+      expect(dots[1].className).toContain('run')
+    })
+  })
 })

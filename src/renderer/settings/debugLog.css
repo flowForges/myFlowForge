@@ -31,3 +31,6 @@
 .dl-detail { grid-column: 1 / -1; margin: 4px 0 2px; padding: 6px 8px; background: var(--surface); border-radius: 6px; color: var(--muted); white-space: pre-wrap; word-break: break-word; overflow-x: auto; }
 
 .dl-toast { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 7px 14px; border-radius: 8px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.dl-search { flex: 0 1 200px; min-width: 120px; height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font: inherit; font-size: 12px; outline: none; }
+.dl-search:focus { border-color: var(--accent); }
+.dl-body mark { background: color-mix(in oklab, var(--warn) 34%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }

@@ -79,7 +79,7 @@ export function makeDeepseekProvider(spec: DeepseekSpec): AgentProvider {
       })
 
       // stderr：推理增量 + 诊断。用 `dsh: reasoning:` 那行做开关，`dsh: ` 开头的其它行是诊断
-      // （没登录时报的 MISSING_CREDENTIAL 就是其中一条，必须原样露出来，别埋进折叠的推理里）。
+      // （未登录时报的 MISSING_CREDENTIAL 就是其中一条，必须原样露出来，别埋进折叠的推理里）。
       let err = ''
       let reasoning = false
       const processErr = (raw: string) => {

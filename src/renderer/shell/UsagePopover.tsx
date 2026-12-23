@@ -30,15 +30,17 @@ export function peakPct(u: StatusbarUsage): number | undefined {
   return Math.max(...all.map(pctOf))
 }
 
-function money(n: number): string {
-  return `$${n.toFixed(2)}`
+const SYMBOL: Record<string, string> = { USD: '$', CNY: '¥', RMB: '¥', EUR: '€' }
+export function money(n: number, currency?: string): string {
+  const sym = SYMBOL[(currency ?? 'USD').toUpperCase()] ?? `${currency} `
+  return `${sym}${n.toFixed(2)}`
 }
 
 function creditsText(c: UsageCredits): string | undefined {
   if (c.unlimited) return '不限'
-  if (c.used !== undefined && c.limit !== undefined) return `已用 ${money(c.used)} / ${money(c.limit)}`
-  if (c.used !== undefined) return `已用 ${money(c.used)}`
-  if (c.balance !== undefined) return `余额 ${Number.isInteger(c.balance) ? c.balance : c.balance.toFixed(2)}`
+  if (c.used !== undefined && c.limit !== undefined) return `已用 ${money(c.used, c.currency)} / ${money(c.limit, c.currency)}`
+  if (c.used !== undefined) return `已用 ${money(c.used, c.currency)}`
+  if (c.balance !== undefined) return c.currency ? money(c.balance, c.currency) : `余额 ${Number.isInteger(c.balance) ? c.balance : c.balance.toFixed(2)}`
   return undefined
 }
 
@@ -78,7 +80,7 @@ function CreditsRow({ credits }: { credits: UsageCredits }) {
   return (
     <div className="sbp-bar sbp-credits">
       <div className="sbp-brow">
-        <span className="sbp-bname">额外额度</span>
+        <span className="sbp-bname">{credits.unlimited ? '额度' : credits.balance !== undefined && credits.used === undefined ? '余额' : '额外额度'}</span>
         <span className="sbp-bpct">{text ?? `${pct}%`}</span>
       </div>
       {pct !== undefined && (

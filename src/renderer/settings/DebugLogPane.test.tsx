@@ -91,3 +91,23 @@ describe('filterByScope', () => {
     expect(out.every(x => x.scope === 'perf')).toBe(true)
   })
 })
+
+describe('调试日志 · 搜索', async () => {
+  const { render, screen, fireEvent, waitFor } = await import('@testing-library/react')
+  const { vi } = await import('vitest')
+  const { DebugLogPane } = await import('./DebugLogPane')
+  it('★按消息 / 详情过滤,命中处高亮', async () => {
+    ;(window as any).forge = {
+      appLogGet: vi.fn(async () => [
+        { ts: new Date().toISOString(), level: 'info', scope: 'computer-use', msg: 'helper started' },
+        { ts: new Date().toISOString(), level: 'error', scope: 'claude', msg: 'spawn failed', detail: 'ENOENT claude' },
+      ]),
+      onAppLogEvent: () => () => {},
+    }
+    render(<DebugLogPane />)
+    await waitFor(() => expect(screen.getByText('helper started')).toBeTruthy())
+    fireEvent.change(screen.getByPlaceholderText('搜索日志'), { target: { value: 'enoent' } })
+    expect(screen.queryByText('helper started')).toBeNull()
+    expect(document.querySelector('.dl-body mark')!.textContent).toBe('ENOENT')
+  })
+})

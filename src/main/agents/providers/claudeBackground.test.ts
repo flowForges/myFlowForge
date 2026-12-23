@@ -252,3 +252,13 @@ describe('parseTaskNotification', () => {
     expect(g.awaitingInput).toBe(true)
   })
 })
+
+describe('后台任务是什么', async () => {
+  const { makeBackgroundGate } = await import('./claudeBackground')
+  it('★记下 task_started 的描述;background_tasks_changed 也能补上', () => {
+    const g = makeBackgroundGate({ onFinish: () => {}, onPark: () => {} })
+    g.feed({ type: 'system', subtype: 'task_started', task_id: 't1', is_backgrounded: true, description: 'bash scripts/build-mac-all.sh' })
+    g.feed({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 't1' }, { task_id: 't2', description: 'npm test' }] })
+    expect(g.tasks().map(t => t.desc)).toEqual(['bash scripts/build-mac-all.sh', 'npm test'])
+  })
+})

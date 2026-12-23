@@ -49,7 +49,7 @@ export function makeAntigravityProvider(spec: AntigravitySpec): AgentProvider {
     capabilities: { structuredOutput: true, permissionHook: false, pty: false, mcpTools: false, liveModels: true },
     async detect() { try { await execa(bin, ['--help']); return true } catch { return false } },
     async listModels() { return defaultModels },
-    // `agy models` 需要登录;没登录时它打的是一句 "Please sign in…",parseModelsList 认得出这是错误文案
+    // `agy models` 需要登录;未登录时它打的是一句 "Please sign in…",parseModelsList 认得出这是错误文案
     // 并返回 [] → 上层回退到静态目录。fail-open,绝不因为拿不到模型就让 provider 不可用。
     async listModelsLive(env: NodeJS.ProcessEnv): Promise<Model[]> {
       return listModelsFromCli(bin, ['models'], env, out => parseModelsList(stripModelsProgress(out)), { combined: true })

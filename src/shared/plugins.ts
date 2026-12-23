@@ -51,11 +51,12 @@ export interface UsageWindow { used: number; limit: number; resetAt?: number }
 /** 额外的具名窗口(按模型的周限额等)。key 是来源字段名(如 seven_day_opus),用于实时数据合并。 */
 export interface NamedUsageWindow extends UsageWindow { key: string; name: string }
 
-/** 订阅之外的付费额度。金额统一为美元;pct 是已用百分比(0..100)。 */
+/** 订阅之外的付费额度。金额默认美元(currency 另给时以它为准,如 DeepSeek 的 CNY);pct 是已用百分比(0..100)。 */
 export interface UsageCredits {
   used?: number
   limit?: number
   balance?: number
+  currency?: string
   pct?: number
   unlimited?: boolean
 }

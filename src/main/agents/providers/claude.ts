@@ -61,6 +61,12 @@ const lingering = new Map<string, LingeringChat>()
 /** 所有活着的聊天进程(不管这一刻有没有在跑的一轮)。切权限档要够得到正在跑自己那一轮的进程,lingering 里没有它。 */
 const liveChats = new Map<string, LingeringChat>()
 const lingerKey = (cwd: string, sessionId: string) => `${cwd}\0${sessionId}`
+/** 「释放内存」:收掉留在后台、但手上已经没有任务的 claude 进程(有任务在跑的一个不碰)。返回收掉几个。 */
+export async function stopIdleLingeringChats(): Promise<number> {
+  const idle = [...lingering.values()].filter(c => c.alive() && c.running() === 0)
+  await Promise.all(idle.map(c => c.stop()))
+  return idle.length
+}
 /** 收掉留在后台的进程时最多等它退出多久(实测 SIGTERM 后 ~1s 退出)。 */
 const LINGER_STOP_WAIT_MS = 5_000
 /** 等 set_model / set_permission_mode 的回复最多多久(实测同一毫秒就回)。 */
@@ -425,11 +431,14 @@ export function makeClaudeProvider(spec: ClaudeSpec): AgentProvider {
         try { killTree(child) } catch { /* already gone */ }
         reportRunning(0)
       }
+      let reportedSig = ''
       const reportRunning = (n: number) => {
-        if (n === reportedRunning) return
-        reportedRunning = n
+        const tasks = n > 0 ? bg.tasks() : []
+        const sig = tasks.map(t => `${t.id}:${t.desc}`).join('|')
+        if (n === reportedRunning && sig === reportedSig) return
+        reportedRunning = n; reportedSig = sig
         // ★n=0 也给 stopTree:任务跑完了,CLI 自己那一轮可能还在跑,关会话时要够得到它。
-        background?.onRunning(n, stopTree)
+        background?.onRunning(n, stopTree, tasks)
       }
       /**
        * ★★钩子把这一轮拖住时,界面上和「模型在思考」完全一样 —— 用户 2026-09-07 是靠**另一个软件**

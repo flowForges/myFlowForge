@@ -199,4 +199,21 @@ describe('Composer 图片粘贴', () => {
     await waitFor(() => expect(container.querySelectorAll('.attach-chip').length).toBe(2))
     expect(container.querySelectorAll('.attach-thumb').length).toBe(1)
   })
+
+  it('★ 存盘慢(远程主机)时粘贴的图立刻有缩略图占位,存好后换成真附件,期间不能发送', async () => {
+    let done!: (a: Attachment) => void
+    const onPaste = vi.fn((f: { name: string }) => new Promise<Attachment>(r => { done = () => r({ name: f.name, path: `/tmp/${f.name}`, size: 3 }) }))
+    const { container } = render(
+      <Composer providers={providers} disabled={false} onSend={() => {}} onPaste={onPaste as never} />,
+    )
+    const ta = container.querySelector('textarea') as HTMLTextAreaElement
+    fireEvent.change(ta, { target: { value: '看图' } })
+    pasteFiles(ta, [fileOf('image.png')])
+    await waitFor(() => expect(container.querySelector('.attach-chip.is-uploading .attach-thumb')).not.toBeNull())
+    expect((container.querySelector('#sendBtn') as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { done(null as never) })
+    await waitFor(() => expect(container.querySelector('.is-uploading')).toBeNull())
+    expect(container.querySelectorAll('.attach-chip.is-image .attach-thumb').length).toBe(1)
+    expect((container.querySelector('#sendBtn') as HTMLButtonElement).disabled).toBe(false)
+  })
 })

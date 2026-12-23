@@ -1119,3 +1119,58 @@
 .usage-pop .up-refresh { margin-top: 8px; height: 24px; padding: 0 10px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--fg-2); }
 .usage-pop .up-refresh:hover { border-color: var(--accent); }
 .usage-pop .up-empty { max-width: 260px; white-space: normal; overflow-wrap: anywhere; }
+
+/* 内存标签 + 详情 */
+.sb-mem-wrap { display: inline-flex; --mem-c1: var(--accent); --mem-c2: #5b8def; --mem-c3: #9a6bdc; --mem-c4: #3fb39a; --mem-c5: #e07a5f; --mem-c6: var(--faint); }
+.mem-pop { --mem-c1: var(--accent); --mem-c2: #5b8def; --mem-c3: #9a6bdc; --mem-c4: #3fb39a; --mem-c5: #e07a5f; --mem-c6: var(--faint); }
+.sb-mem { cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.sb-mem > svg:first-child { width: 13px; height: 13px; flex: none; }
+.sb-mem-v { font-variant-numeric: tabular-nums; }
+.sb-mem-spark { width: 34px; height: 12px; flex: none; }
+.sb-mem-spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.sb-mem.warn { color: var(--warn); }
+.sb-mem.warn .sb-mem-spark polyline { stroke: var(--warn); }
+.sb-mem.danger { color: var(--err); }
+.sb-mem.danger .sb-mem-spark polyline { stroke: var(--err); }
+.mem-pop { left: auto; width: 300px; box-sizing: border-box; padding: 14px 14px 12px; overflow: hidden; }
+.mem-ph { display: flex; align-items: flex-start; justify-content: space-between; }
+.mem-t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.mem-t svg { width: 14px; height: 14px; color: var(--accent); }
+.mem-big { font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -.5px; font-variant-numeric: tabular-nums; color: var(--fg); }
+.mem-big small { font-size: 14px; font-weight: 600; margin-left: 2px; color: var(--fg-2); }
+.mem-trend { display: flex; flex-direction: column; align-items: flex-end; font-size: 11px; color: var(--muted); }
+.mem-trend b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mem-trend b.up { color: var(--warn); }
+.mem-trend b.down { color: var(--ok); }
+.mem-chart { display: block; width: 100%; height: 34px; margin: 6px 0 10px; }
+.mem-area { fill: color-mix(in oklab, var(--accent) 22%, transparent); }
+.mem-line { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.mem-stack { display: flex; gap: 2px; height: 10px; border-radius: 99px; overflow: hidden; background: color-mix(in oklab, var(--fg) 10%, transparent); }
+.mem-stack i { display: block; height: 100%; min-width: 2px; transition: flex-grow .9s cubic-bezier(.2,.8,.2,1); }
+.mem-sec { display: flex; justify-content: space-between; margin: 12px 0 4px; font-size: 11px; color: var(--faint); font-weight: 600; }
+.mem-sec span:last-child { font: 500 11px var(--mono); }
+.mem-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; margin: 0 -6px; border-radius: 7px; font-size: 12.5px; }
+.mem-row:hover { background: color-mix(in oklab, var(--fg) 6%, transparent); }
+.mem-dot { width: 8px; height: 8px; border-radius: 3px; }
+.mem-l { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-2); }
+.mem-l em { font-style: normal; color: var(--faint); margin-left: 3px; }
+.mem-v { font: 500 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; transition: color .3s; }
+.mem-row.drop .mem-v { color: var(--ok); }
+.mem-row.drop { animation: mem-flash 1.2s ease-out; }
+@keyframes mem-flash { 0% { background: color-mix(in oklab, var(--ok) 18%, transparent); } 100% { background: transparent; } }
+.mem-btn { position: relative; overflow: hidden; margin-top: 12px; width: 100%; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .25s, border-color .25s, color .25s; }
+.mem-btn svg { width: 15px; height: 15px; flex: none; }
+.mem-btn:hover { border-color: var(--accent); }
+.mem-btn.run { color: var(--accent); cursor: default; }
+.mem-btn.run::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 24%, transparent), transparent); animation: mem-sweep 1s linear infinite; }
+.mem-btn.run svg { animation: mem-spin 1s linear infinite; }
+.mem-btn.done { background: color-mix(in oklab, var(--ok) 12%, var(--surface)); border-color: color-mix(in oklab, var(--ok) 40%, var(--border)); color: var(--ok); }
+.mem-btn.fail { color: var(--err); }
+@keyframes mem-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes mem-spin { to { transform: rotate(360deg); } }
+.mem-burst { position: absolute; left: 50%; bottom: 29px; width: 0; height: 0; pointer-events: none; }
+.mem-float { position: absolute; left: 0; bottom: 18px; transform: translateX(-50%); white-space: nowrap; font-size: 15px; font-weight: 700; color: var(--ok); opacity: 0; animation: mem-floatup 1.6s ease-out forwards; }
+@keyframes mem-floatup { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.9); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -26px); } }
+.mem-spk { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; opacity: 0; animation: mem-spk .8s ease-out forwards; }
+@keyframes mem-spk { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); } }
+@media (prefers-reduced-motion: reduce) { .mem-btn.run::before, .mem-btn.run svg, .mem-spk, .mem-row.drop { animation: none; } .mem-float { animation-duration: .01s; } }

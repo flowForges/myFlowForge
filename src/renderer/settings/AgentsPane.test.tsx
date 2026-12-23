@@ -59,7 +59,7 @@ describe('编码代理 · 一行一个,点开看详情', () => {
     render(<AgentsPane />)
     expect(await screen.findByText('有新版 2.1.356')).toBeTruthy()
     await expand('Claude Code')
-    expect(screen.getByText('npm i -g @anthropic-ai/claude-code@latest')).toBeTruthy()
+    expect(screen.getByText(/claude"? update$/)).toBeTruthy()
   })
 
   it('★同一时间只展开一个', async () => {
@@ -123,6 +123,6 @@ describe('编码代理 · 在终端执行', () => {
     render(<AgentsPane />)
     await expand('Claude Code')
     await act(async () => { fireEvent.click(screen.getByText('在终端执行')) })
-    expect(run).toHaveBeenCalledWith('npm i -g @anthropic-ai/claude-code@latest')
+    expect(run).toHaveBeenCalledWith(expect.stringMatching(/claude"? update$/))
   })
 })

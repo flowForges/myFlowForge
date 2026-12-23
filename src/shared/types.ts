@@ -108,9 +108,9 @@ export interface ModelInfo {
 /**
  * `auth`:这台机器上这个 provider **登录了没有**(第三期:远程/无头场景)。
  *
- * ★★三态。`'unknown'` 不是「大概没登录」,是**我们没有判断依据** —— 界面上必须什么都不说。
- *  只查 bin 在不在的年代,流程是「建会话 → 发消息 → 等半天 → 才发现没登录」;
- *  而把「不知道」画成「没登录」会让人去重登一个本来好好的 provider,同样是浪费时间。
+ * ★★三态。`'unknown'` 不是「大概未登录」,是**我们没有判断依据** —— 界面上必须什么都不说。
+ *  只查 bin 在不在的年代,流程是「建会话 → 发消息 → 等半天 → 才发现未登录」;
+ *  而把「不知道」画成「未登录」会让人去重登一个本来好好的 provider,同样是浪费时间。
  *  判据见 `src/main/agents/credProbe.ts`(每一条都在真机上跑过)。
  */
 export type ProviderAuth = 'ok' | 'missing' | 'unknown'
@@ -476,7 +476,7 @@ export type ChatInterjectResult = { ok: true } | { ok: false; code: 'gone' | 'no
 /** 会话菜单里的「在 <App> 中继续」:有绑定、darwin、App 装了才有;我方这一轮在途时 disabled。 */
 export interface HandoffTarget { agent: 'codex' | 'claude' | 'qoder'; app: string; disabled: boolean }
 export type HandoffResult = { ok: true; id: string; app: string } | { ok: false; code: 'unavailable' | 'busy' | 'open_failed' | 'not_local' }
-export interface ChatQueueEvent { workspacePath: string; busy: boolean; queue: { id: string; text: string; source: string; sessionId: string; interjectable: boolean }[]; running: { id: string; text: string; sessionId: string } | null; runningTurns: { id: string; text: string; sessionId: string }[]; runningSessionId: string | null; runningSessionIds: string[]; backgroundTasks?: Record<string, number>; blocked?: Record<string, string> }
+export interface ChatQueueEvent { workspacePath: string; busy: boolean; queue: { id: string; text: string; source: string; sessionId: string; interjectable: boolean }[]; running: { id: string; text: string; sessionId: string } | null; runningTurns: { id: string; text: string; sessionId: string }[]; runningSessionId: string | null; runningSessionIds: string[]; backgroundTasks?: Record<string, number>; /** 后台任务是什么(claude 给的那句描述 + 开始时间)。 */ backgroundList?: Record<string, { id: string; desc: string; since: number }[]>; blocked?: Record<string, string> }
 export type ChatEvent = { workspacePath: string; sessionId: string } & (
   | { type: 'user'; message: ChatMessage }
   // council:共商发言带上它在共商里的位置,渲染端在流式阶段就能把它归进共商区块(落盘后 done 的 message 里也有)。

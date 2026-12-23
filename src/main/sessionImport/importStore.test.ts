@@ -22,6 +22,18 @@ describe('importStore', () => {
     expect(idx.sessions.find(x => x.externalId === 'a')!.messageCount).toBe(5)
     expect(idx.scannedAt).toBe(200)
   })
+  it('缓存:改了文件(含绕过 upsert 直接写)立刻读到新的;返回的 sessions 数组各是各的', async () => {
+    const { writeFileSync } = await import('node:fs')
+    const f = join(mkdtempSync(join(tmpdir(), 'idx-')), 'imported-sessions.json')
+    upsertSessions([s('a', 1)], 100, f)
+    const r1 = readIndex(f)
+    r1.sessions.push(s('junk', 0))   // 调用方改自己那份数组,不能污染下一次读
+    expect(readIndex(f).sessions.map(x => x.externalId)).toEqual(['a'])
+    writeFileSync(f, JSON.stringify({ version: 1, scannedAt: 300, sessions: [s('z', 2)] }))
+    const r2 = readIndex(f)
+    expect(r2.scannedAt).toBe(300)
+    expect(r2.sessions.map(x => x.externalId)).toEqual(['z'])
+  })
 })
 
 describe('importStore without a config dir yet', () => {

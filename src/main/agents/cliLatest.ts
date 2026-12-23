@@ -1,4 +1,6 @@
+import { existsSync, realpathSync } from 'node:fs'
 import { compareVersions } from '../update/version'
+import { updateCommand } from '@shared/agents/updateCommand'
 
 // "编码代理有新版" 提示(只提示,不代为更新)。各 CLI 的安装版本已由 detect.ts 探测(ProviderInfo.version);
 // 这里只补"最新版"这一半 —— 从 npm registry 查各 CLI 对应包的 latest,与安装版本比对,给出是否有新版。
@@ -28,6 +30,13 @@ export interface CliUpdateInfo {
   hasUpdate: boolean
   // The npm package the "最新版" was read from — surfaced so the UI can show `npm i -g <pkg>@latest`.
   npmPackage: string
+  /** 更新它该跑的命令(按真实安装位置算好的,见 shared/agents/updateCommand.ts) */
+  command: string
+}
+
+function safeRealpath(p: string | undefined): string | undefined {
+  if (!p) return undefined
+  try { return realpathSync(p) } catch { return undefined }
 }
 
 // Pull the first semver core out of a --version line. Handles bare "0.50.0", "GitHub Copilot CLI 1.0.70.",
@@ -68,11 +77,11 @@ const latestCache = new Map<string, { version: string; at: number }>()
 // (known npm package + parseable installed version + successful latest fetch). `now`/cache make it
 // deterministic in tests. Latest fetches run in parallel; cache hits skip the network entirely.
 export async function checkCliUpdates(
-  installed: { id: string; version?: string }[],
+  installed: { id: string; version?: string; binPath?: string }[],
   doFetch: FetchLike,
   now: number,
 ): Promise<CliUpdateInfo[]> {
-  const out = await Promise.all(installed.map(async ({ id, version }): Promise<CliUpdateInfo | null> => {
+  const out = await Promise.all(installed.map(async ({ id, version, binPath }): Promise<CliUpdateInfo | null> => {
     const pkg = CLI_NPM_PACKAGE[id]
     const cur = parseSemver(version)
     if (!pkg || !cur) return null
@@ -86,7 +95,8 @@ export async function checkCliUpdates(
     }
     const latestCore = parseSemver(latest ?? undefined)
     if (!latestCore) return null
-    return { id, installed: cur, latest: latestCore, hasUpdate: compareVersions(latestCore, cur) === 1, npmPackage: pkg }
+    const command = updateCommand({ id, npmPackage: pkg, binPath, realPath: safeRealpath(binPath), exists: existsSync })
+    return { id, installed: cur, latest: latestCore, hasUpdate: compareVersions(latestCore, cur) === 1, npmPackage: pkg, command }
   }))
   return out.filter((x): x is CliUpdateInfo => x !== null)
 }

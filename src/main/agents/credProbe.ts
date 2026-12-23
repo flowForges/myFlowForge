@@ -4,17 +4,17 @@ import { execa } from 'execa'
  * 「这台机器上,这个 provider 到底登录了没有」。
  *
  * ★★为什么必须有:`detect.ts` 只查 **bin 在不在**。远程/无头场景下你看不见那台机器,
- *  于是流程是「建会话 → 发消息 → 等半天 → 才发现根本没登录」(设计文档第九节第 2 条)。
+ *  于是流程是「建会话 → 发消息 → 等半天 → 才发现根本未登录」(设计文档第九节第 2 条)。
  *
  * ★★★三态,不是两态。**`unknown` 是这里最重要的一个值。**
  *  设计文档那张表里一半 CLI 写着「待测」—— 对那些,我们**没有**判断依据。
- *  把「不知道」显示成「没登录」是在撒谎:用户会去重新登录一个本来好好的 provider,
- *  然后发现问题还在。所以只有拿到**否定的证据**才说没登录,拿不到就闭嘴。
+ *  把「不知道」显示成「未登录」是在撒谎:用户会去重新登录一个本来好好的 provider,
+ *  然后发现问题还在。所以只有拿到**否定的证据**才说未登录,拿不到就闭嘴。
  *
  * ★下面每一条 `args` 和 `parse` 都是 2026-08-30 在本机**真跑过**的:
  *  `claude auth status` 回一段 JSON(`{"loggedIn":true,...}`);
  *  `codex login status` 回一行人话(`Logged in using ChatGPT`);
- *  `cursor-agent status` 在没登录时回 `Not logged in`(本机实测就是这个状态);
+ *  `cursor-agent status` 在未登录时回 `Not logged in`(本机实测就是这个状态);
  *  `opencode auth list` 回 `0 credentials`。
  *  **没跑过的一律不写进这张表**(gemini / qwen / qoder / copilot 的 status …),写了就是在猜。
  */
@@ -25,7 +25,7 @@ export type AuthState = 'ok' | 'missing' | 'unknown'
  * 环境变量里有 key 就当登录了 —— 而且**优先于**问 CLI。
  *
  * ★理由:`ANTHROPIC_API_KEY` 摆在那儿时,`claude auth status` 很可能仍然报 `loggedIn:false`
- *  (它说的是 OAuth 那条路),但请求照样能发出去。先看 env 才不会把一台能用的机器标成没登录。
+ *  (它说的是 OAuth 那条路),但请求照样能发出去。先看 env 才不会把一台能用的机器标成未登录。
  */
 const ENV_KEYS: Record<string, string[]> = {
   claude: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'],
@@ -37,7 +37,7 @@ const ENV_KEYS: Record<string, string[]> = {
   // dsh 的 key 有两条路:环境变量,或者 `dsh web` 的 Models 页写进 ~/.dsh/.credentials.yaml。
   // env 这条是**唯一便宜的正面证据**;它没有 `dsh auth status` 之类的子命令(实测 --help 只有
   // --profile/--patch/--dump-*),所以拿不到 env 就老实报 unknown —— 见文件头,不许把「不知道」
-  // 说成「没登录」。
+  // 说成「未登录」。
   deepseek: ['DEEPSEEK_API_KEY'],
 }
 
@@ -60,7 +60,7 @@ export function stripAnsi(s: string): string {
 function matchLogin(out: string): AuthState {
   const t = stripAnsi(out).toLowerCase()
   // ★★否定判断必须在前:「not logged in」里**包含**「logged in」,顺序反了就永远报已登录 ——
-  //  而那正好是最坏的方向(把没登录说成登录了,人还是会等半天)。
+  //  而那正好是最坏的方向(把未登录说成登录了,人还是会等半天)。
   if (/not logged in|no credentials|please (run )?login|未登录|没有登录/.test(t)) return 'missing'
   if (/logged in|已登录/.test(t)) return 'ok'
   return 'unknown'
@@ -130,7 +130,7 @@ export async function probeAuth(
   try {
     return probe.parse(await run(bin, probe.args, env, timeoutMs))
   } catch {
-    // 跑不起来 / 超时 —— 这是「不知道」,**不是**「没登录」。见文件头。
+    // 跑不起来 / 超时 —— 这是「不知道」,**不是**「未登录」。见文件头。
     return 'unknown'
   }
 }

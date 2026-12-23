@@ -252,7 +252,7 @@ export const BUILTIN_PROVIDERS: BuiltinProviderMeta[] = [
     //  ★不要拿 npm 上的 `agy` / `antigravity` 顶上:那俩是 0.0.0 的占位包,不是这个 CLI。
     installCmd: '按 Antigravity 官网(antigravity.google)的说明安装,命令行工具是 agy',
     authCmd: 'agy',
-    installHelp: '装好后先跑一次 agy（不带参数）用 Google 账号登录 —— 没登录的话模型列表和任何一轮对话都会直接报 authentication failed。装完若命令找不到，跑 agy install 配置 PATH。',
+    installHelp: '装好后先跑一次 agy（不带参数）用 Google 账号登录 —— 未登录的话模型列表和任何一轮对话都会直接报 authentication failed。装完若命令找不到，跑 agy install 配置 PATH。',
   },
   {
     id: 'deepseek',

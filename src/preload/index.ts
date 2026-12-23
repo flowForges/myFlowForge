@@ -5,6 +5,7 @@ import type { PluginSnapshot } from '@shared/plugins'
 import type { CouncilConfig, CouncilSeat, CouncilState } from '@shared/council'
 import type { HostInput, HostStatusView, RemoteHostView } from '@shared/remote/hostView'
 import { CU_OVERLAY_ARG } from '@shared/cuOverlayArg'
+import { SHOT_ARG, type ShotInit, type ShotResult, type PermCardState } from '@shared/shotArg'
 import type { CuOverlayState } from '@shared/computerUse'
 
 const api = {
@@ -51,7 +52,7 @@ const api = {
   checkExitIp: (scope: 'agent' | 'app' = 'agent'): Promise<{ ip: string; region: string; via: 'proxy' | 'direct' }> =>
     ipcRenderer.invoke(scope === 'app' ? CH.netCheckAppExitIp : CH.netCheckExitIp),
   // 查各 CLI 是否有新版(只提示):传入已探测到的安装版本,返回可确定有/无新版的那些(未知包/查不到的略过)。
-  checkCliUpdates: (installed: { id: string; version?: string }[]): Promise<import('../main/agents/cliLatest').CliUpdateInfo[]> => ipcRenderer.invoke(CH.agentsCliUpdates, installed),
+  checkCliUpdates: (installed: { id: string; version?: string; binPath?: string }[]): Promise<import('../main/agents/cliLatest').CliUpdateInfo[]> => ipcRenderer.invoke(CH.agentsCliUpdates, installed),
   scanContext: (workspacePath?: string) => ipcRenderer.invoke(CH.contextScan, workspacePath),
   scanGlobalContext: (): Promise<import('@shared/types').AgentContextMeta> => ipcRenderer.invoke(CH.contextScanGlobal),
   createWorkspace: (opts: unknown) => ipcRenderer.invoke(CH.workspaceCreate, opts),
@@ -456,6 +457,16 @@ const api = {
     return () => { ipcRenderer.removeListener(CH.mainOpenSession, l) }
   },
   mainOpenUnlock: (): Promise<void> => ipcRenderer.invoke(CH.mainOpenUnlock),
+  /** 全局快捷键截好的图 → 当前会话的输入框。 */
+  onMainAttachImage: (cb: (img: { name: string; dataBase64: string }) => void) => {
+    // 回执:有输入框接住了。主进程收不到回执就改成复制到剪贴板
+    const l = (_e: unknown, img: { name: string; dataBase64: string }) => { cb(img); ipcRenderer.send(CH.mainAttachImageAck) }
+    ipcRenderer.on(CH.mainAttachImage, l)
+    return () => { ipcRenderer.removeListener(CH.mainAttachImage, l) }
+  },
+  /** 这个 app 现在占了多少内存(Electron 进程 + 它拉起的 agent / 终端)。 */
+  appMemory: (): Promise<import('../main/perf/memorySnapshot').MemorySnapshot> => ipcRenderer.invoke(CH.appMemory),
+  appMemoryRelease: (): Promise<{ stopped: number }> => ipcRenderer.invoke(CH.appMemoryRelease),
   /** 额度用完的会话(侧栏标记)。 */
   chatLimitList: (): Promise<{ workspacePath: string; sessionId: string; resetsAt?: number }[]> => ipcRenderer.invoke(CH.chatLimitList),
   onChatLimitSessions: (cb: (list: { workspacePath: string; sessionId: string; resetsAt?: number }[]) => void) => {
@@ -680,6 +691,25 @@ const api = {
     },
   },
 }
+// 截图浮层和权限拖拽卡片(src/main/windows/screenshot.ts)用同一份 preload + SHOT_ARG,只拿到这几个调用。
+const forgeShotApi = {
+  onInit: (cb: (init: ShotInit) => void) => {
+    const l = (_e: unknown, init: ShotInit) => cb(init)
+    ipcRenderer.on(CH.shotInit, l)
+    return (): void => { ipcRenderer.removeListener(CH.shotInit, l) }
+  },
+  ready: () => ipcRenderer.invoke(CH.shotReady),
+  done: (r: ShotResult) => ipcRenderer.invoke(CH.shotDone, r),
+  onPermState: (cb: (s: PermCardState) => void) => {
+    const l = (_e: unknown, s: PermCardState) => cb(s)
+    ipcRenderer.on(CH.permCardState, l)
+    return (): void => { ipcRenderer.removeListener(CH.permCardState, l) }
+  },
+  /** 必须在 dragstart 里同步调:主进程拿 webContents.startDrag 把 .app 拖出去 */
+  permDrag: () => ipcRenderer.send(CH.permCardDrag),
+  permRelaunch: () => ipcRenderer.invoke(CH.permCardRelaunch),
+  permClose: () => ipcRenderer.invoke(CH.permCardClose),
+}
 // The computer-use overlay (src/main/windows/cuOverlay.ts) loads this same preload with CU_OVERLAY_ARG. It gets these
 // five calls and nothing else: no `window.forge`, so a page in that window can't reach any other channel.
 const cuOverlayApi = {
@@ -696,6 +726,8 @@ const cuOverlayApi = {
   drag: (phase: 'start' | 'move' | 'end') => ipcRenderer.invoke(CH.cuOverlayDrag, phase),
 }
 if (process.argv.includes(CU_OVERLAY_ARG)) contextBridge.exposeInMainWorld('cuOverlay', cuOverlayApi)
+else if (process.argv.includes(SHOT_ARG)) contextBridge.exposeInMainWorld('forgeShot', forgeShotApi)
 else contextBridge.exposeInMainWorld('forge', api)
 export type ForgeApi = typeof api
 export type CuOverlayBridge = typeof cuOverlayApi
+export type ForgeShotBridge = typeof forgeShotApi

@@ -1,0 +1,76 @@
+html, body, #shot-root { margin: 0; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+html[data-mode='shot'], html[data-mode='shot'] body { background: #000; }
+html[data-mode='perm'], html[data-mode='perm'] body { background: transparent; }
+body { font: 13px/1.4 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+
+/* ── 截图浮层 */
+.shot-root { position: fixed; inset: 0; overflow: hidden; }
+.shot-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.shot-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .42); pointer-events: none; }
+.shot-hole { position: absolute; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .42); pointer-events: none; }
+.shot-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.shot-frame { position: absolute; box-sizing: border-box; border: 1.5px solid #2f8cff; pointer-events: none; }
+.shot-frame-win { border: 3px solid #2f8cff; }
+.shot-size {
+  position: absolute; left: -1px; top: -27px; white-space: nowrap;
+  background: rgba(20, 20, 22, .82); color: #fff; font: 12px ui-monospace, Menlo, monospace;
+  padding: 3px 8px; border-radius: 5px;
+}
+.shot-handle {
+  position: absolute; width: 8px; height: 8px; box-sizing: border-box;
+  background: #fff; border: 1.5px solid #2f8cff; border-radius: 2px;
+}
+.shot-picked { position: absolute; box-sizing: border-box; border: 1px dashed rgba(255, 255, 255, .9); outline: 1px dashed rgba(0, 0, 0, .5); pointer-events: none; }
+.shot-text {
+  position: absolute; margin: 0; padding: 2px; min-width: 40px; min-height: 1.3em;
+  field-sizing: content; resize: none; overflow: hidden; line-height: 1.3;
+  background: rgba(0, 0, 0, .12); border: 1px dashed rgba(255, 255, 255, .9); border-radius: 3px; outline: none;
+  caret-color: currentColor;
+}
+
+.shot-bar, .shot-sub {
+  position: absolute; display: flex; align-items: center; gap: 2px;
+  background: rgba(28, 28, 31, .96); border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 10px; padding: 4px; color: #e6e6e6;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+}
+.shot-bar button, .shot-sub button {
+  height: 32px; min-width: 32px; display: grid; place-items: center; border: 0; border-radius: 7px;
+  background: transparent; color: inherit; cursor: pointer; padding: 0;
+}
+.shot-bar button:hover:not(:disabled), .shot-sub button:hover { background: rgba(255, 255, 255, .1); }
+.shot-bar button.on { background: #2f8cff; color: #fff; }
+.shot-bar button:disabled { opacity: .35; cursor: default; }
+.shot-bar .go { display: flex; gap: 4px; padding: 0 12px 0 9px; background: #34c759; color: #062b12; font-weight: 600; font-size: 13px; }
+.shot-bar .go:hover { background: #42d667 !important; }
+.sep { width: 1px; height: 20px; background: rgba(255, 255, 255, .14); margin: 0 4px; }
+.shot-sub { padding: 4px 8px; }
+.shot-sub .dot { min-width: 0; width: 18px; height: 18px; border-radius: 50%; margin: 0 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.shot-sub .dot.on { outline: 2px solid #fff; outline-offset: 2px; }
+.shot-sub .sz { min-width: 28px; height: 28px; }
+.shot-sub .sz i { display: block; border-radius: 50%; background: #bbb; }
+.shot-sub .sz.on i { background: #fff; }
+.shot-sub .sz.on { background: rgba(255, 255, 255, .1); }
+
+/* ── 权限拖拽卡片 */
+.perm-card {
+  position: fixed; inset: 4px; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+  padding: 0 12px 0 10px; border-radius: 14px;
+  background: rgba(255, 255, 255, .96); border: 1px solid rgba(0, 0, 0, .12); color: #1d1d1f;
+}
+@media (prefers-color-scheme: dark) {
+  .perm-card { background: rgba(40, 40, 44, .96); border-color: rgba(255, 255, 255, .12); color: #f2f2f2; }
+}
+.perm-app {
+  width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 12px; cursor: grab;
+  background: rgba(47, 140, 255, .1); outline: 1.5px dashed rgba(47, 140, 255, .7); outline-offset: 2px;
+}
+.perm-card.ok .perm-app { outline: none; background: transparent; cursor: default; }
+.perm-app img { width: 48px; height: 48px; pointer-events: none; }
+.perm-app span { font-weight: 700; color: #2f8cff; }
+.perm-arrow { font-size: 20px; color: #2f8cff; animation: perm-bob 1.2s ease-in-out infinite; }
+@keyframes perm-bob { 50% { transform: translateY(-4px); } }
+.perm-card b { font-size: 14px; font-weight: 600; flex: 1; }
+.perm-go { border: 0; border-radius: 8px; padding: 6px 14px; background: #2f8cff; color: #fff; font-weight: 600; cursor: pointer; }
+.perm-x { border: 0; background: transparent; color: inherit; opacity: .45; cursor: pointer; font-size: 13px; padding: 4px; }
+.perm-x:hover { opacity: .9; }

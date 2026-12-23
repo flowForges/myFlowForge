@@ -1252,7 +1252,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     }
     // ★这一轮结束后进程还留着跑后台任务:任务数给输入框那个停止,CLI 自己起的下一轮走同一条泳道、开一条新回复。
     const background: ChatBackgroundHooks = {
-      onRunning: (n, stop) => chatQueue.setBackground(payload.workspacePath, payload.sessionId, n, stop),
+      onRunning: (n, stop, tasks) => chatQueue.setBackground(payload.workspacePath, payload.sessionId, n, stop, tasks),
       onConfirm: (req) => toolConfirm({ ...req, background: true }),
       onExit: () => {
         drainChatGates(payload.workspacePath, { sessionId: payload.sessionId, type: 'confirm', scope: 'background' })
@@ -1563,20 +1563,22 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // setState(payload))。漏掉任一出口,那条路径送出去的会话就没有 lastMessageAt,侧栏回落 createdAt ——
   // 而切会话是高频操作,于是几乎总是显示创建时间。所以统一走下面这两个出口函数,不要再手写裸 broadcast。
   const sessionsOut = (wsPath: string, file: SessionsFile): SessionsFile => withLastMessageAt(wsPath, file)
-  const broadcastSessions = (wsPath: string, file: SessionsFile): void => {
-    broadcast(CH.sessionsChanged, { workspacePath: wsPath, file: sessionsOut(wsPath, file) })
+  // ★返回广播出去的那一份:「广播 + 返回」的出口直接 return 它,不再把 N 个消息文件 stat 第二遍
+  //  (会话多的工作区,每切一次会话主线程就要多走一轮同步 fs)。
+  const broadcastSessions = (wsPath: string, file: SessionsFile): SessionsFile => {
+    const out = sessionsOut(wsPath, file)
+    broadcast(CH.sessionsChanged, { workspacePath: wsPath, file: out })
+    return out
   }
   on(CH.sessionList, (_e, wsPath: string) => sessionsOut(wsPath, readSessions(wsPath)))
   on(CH.sessionNew, (_e, wsPath: string) => {
     if (isArchivedWorkspace(wsPath)) throw new Error('工作区已归档，恢复后才能继续。')
     const file = newSession(wsPath)
-    broadcastSessions(wsPath, file)
-    return sessionsOut(wsPath, file)
+    return broadcastSessions(wsPath, file)
   })
   on(CH.sessionSwitch, (_e, a: { workspacePath: string; sessionId: string }) => {
     const file = switchSession(a.workspacePath, a.sessionId)
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   on(CH.sessionClose, (_e, a: { workspacePath: string; sessionId: string }) => {
     const file = closeSession(a.workspacePath, a.sessionId)
@@ -1586,8 +1588,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
       drainChatGates(a.workspacePath, { sessionId: a.sessionId })
       forgetComputerUse(a.workspacePath, a.sessionId, true)   // 档、令牌、门一起作废;会话没了,动作记录也删
     }
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   // 「在 <App> 中继续」(只接本机窗口):松手(claude 收掉留驻进程 / codex 等 app-server 退出)→ open -a → 复制会话 id。
   //  ★排队的消息不动 —— 用户回来再发时照样过发送前的占用检查。
@@ -1609,8 +1610,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   })
   on(CH.sessionRename, (_e, a: { workspacePath: string; sessionId: string; title: string }) => {
     const file = renameSession(a.workspacePath, a.sessionId, a.title)
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   on(CH.sessionSetPermission, (_e, a: { workspacePath: string; sessionId: string; mode: import('@shared/permissions').PermissionMode }) => {
     return sessionsOut(a.workspacePath, applyPermission(a.workspacePath, a.sessionId, a.mode, _e?.client?.label ?? '本机'))
@@ -1619,24 +1619,20 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // 的样子走标准的 落盘 + 广播 + sessionsOut 出口即可,不需要 applyPermission 那条特殊路径。
   on(CH.sessionSetBrowserUse, (_e, a: { workspacePath: string; sessionId: string; mode: import('@shared/types').ChatSession['browserUse'] }) => {
     const file = setSessionBrowserUse(a.workspacePath, a.sessionId, a.mode)
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   // codex 快速档:同浏览器开关,只是落盘的会话级设置 —— 落盘 + 广播 + sessionsOut。
   on(CH.sessionSetFast, (_e, a: { workspacePath: string; sessionId: string; fast: boolean }) => {
     const file = setSessionFast(a.workspacePath, a.sessionId, a.fast === true)
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   on(CH.sessionSetEffort, (_e, a: { workspacePath: string; sessionId: string; effort: string | null }) => {
     const file = setSessionEffort(a.workspacePath, a.sessionId, isEffort(a.effort) ? a.effort : undefined)
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   on(CH.sessionSetModel, (_e, a: { workspacePath: string; sessionId: string; agentId: string; modelId: string }) => {
     const file = setSessionModel(a.workspacePath, a.sessionId, a.agentId, a.modelId)
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   // 对话式工作流(2026-07-30):enter=把选定工作流配置固化成 session 上的 WorkflowSessionState(停在阶段0,
   // 不自动跑);advance=推进到下一阶段(跨进扇出阶段时用 run2 的 launchRun 启动执行尾段 run,记下 runId);
@@ -1748,8 +1744,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   })
   on(CH.workflowExit, (_e, a: { workspacePath: string; sessionId: string }) => {
     const file = setSessionWorkflow(a.workspacePath, a.sessionId, undefined)
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   // Change 2(doc-as-contract):进代码开发前读技术方案文档,抽每项目那节预填简报 + 报告文档是否存在。
   on(CH.workflowPrepareBriefs, (_e, a: { workspacePath: string; stageKey: string; projects: string[] }): { docExists: boolean; docPath: string; sections: Record<string, string> } => {
@@ -1766,14 +1761,12 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     if (!s?.workflowSession) return readSessions(a.workspacePath)
     const next: WorkflowSessionState = { ...s.workflowSession, phase: 'done', currentIndex: s.workflowSession.stages.length }
     const file = setSessionWorkflow(a.workspacePath, a.sessionId, next)
-    broadcastSessions(a.workspacePath, file)
-    return sessionsOut(a.workspacePath, file)
+    return broadcastSessions(a.workspacePath, file)
   })
   on(CH.sessionContinueFrom, (_e, a: { wsPath: string; source: import('@shared/types').SourceId; externalId: string; title: string; filePaths: string[] }) => {
     if (isArchivedWorkspace(a.wsPath)) throw new Error('工作区已归档，恢复后才能继续。')
     const file = continueFrom(a.wsPath, a)
-    broadcastSessions(a.wsPath, file)
-    return sessionsOut(a.wsPath, file)
+    return broadcastSessions(a.wsPath, file)
   })
   on(CH.sessionAgentIds, (_e, a: { workspacePath: string; sessionId: string }) => agentSessionsForId(a.workspacePath, a.sessionId, chatQueue.runningProvider(a.workspacePath, a.sessionId)))
   on(CH.chatResolve, (_e, a: { id: string; decision: 'allow' | 'deny' | 'modify'; value?: string; choice?: number; answers?: AskAnswers; response?: string; selection?: { stages: string[]; stageProjects: Record<string, string[]>; hooks?: string[] }; workspacePath: string }) => {

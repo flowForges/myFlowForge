@@ -72,8 +72,8 @@ describe('index.ts computer-use wiring', () => {
     expect(SRC).toContain('void cuRuntime.startup()')
   })
 
-  it('I-1: every method-table channel passes the sender check (main window or overlay) before the router', () => {
-    expect(SRC).toContain('ipcMain.handle(channel, (e, ...args) => cuSenderAllowed(channel, e.sender.id, () => [mainWinRef?.webContents.id, cuOverlay.webContentsId()])')
+  it('I-1: every method-table channel passes the sender check (main window, overlay or settings window) before the router', () => {
+    expect(SRC).toContain('ipcMain.handle(channel, (e, ...args) => cuSenderAllowed(channel, e.sender.id, () => [mainWinRef?.webContents.id, cuOverlay.webContentsId(), settingsWindow()?.webContents.id])')
     expect(SRC).toContain(': NOT_LOCAL)')
   })
 

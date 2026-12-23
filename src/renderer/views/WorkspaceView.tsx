@@ -1952,7 +1952,7 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
           </ContinueCtx.Provider>
         </div>
         <BusyElsewhereStrip app={chat.blockedApp} onRetry={() => chat.retryBlocked()} />
-        <BackgroundStrip count={chat.backgroundTasks} onStop={() => chat.stop()} />
+        <BackgroundStrip count={chat.backgroundTasks} tasks={chat.backgroundList} onStop={() => chat.stop()} />
         {chat.queue.length > 0 && (
           // Same horizontal inset as .composer-wrap so the queue lines up exactly with the input box
           // (it's a sibling of the Composer, which is padded in by composer-wrap — without this the

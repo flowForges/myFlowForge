@@ -151,7 +151,7 @@ export interface ChatTask {
  */
 export interface ChatBackgroundHooks {
   /** 还在跑的后台任务数变了。stop 杀掉整棵进程树;任务数是 0 但进程还在时也给(CLI 自己那一轮可能还在跑);进程退出后是 null。 */
-  onRunning(count: number, stop: (() => void) | null): void
+  onRunning(count: number, stop: (() => void) | null, tasks?: { id: string; desc: string; since: number }[]): void
   /** 没有这一轮的时候后台子代理要权限。 */
   onConfirm?(req: ConfirmReq): Promise<ConfirmDecision>
   /**

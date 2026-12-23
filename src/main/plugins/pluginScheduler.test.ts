@@ -456,3 +456,19 @@ describe('PluginScheduler', () => {
     })
   })
 })
+
+describe('启动延迟(startDelayMs)', () => {
+  it('要起 CLI 的插件启动时先等一会再跑,别的马上跑', async () => {
+    const plugins = [{ ...makePlugin('qoder-usage'), provider: 'qoder' }, makePlugin('other')]
+    const { deps, runSpy, setTimerSpy } = makeDeps(plugins)
+    const sched = new PluginScheduler({ ...deps, startDelayMs: (p) => (p.provider === 'qoder' ? 40_000 : 0) })
+    sched.start()
+    await Promise.resolve()
+    expect(runSpy.mock.calls.map(c => c[0].id)).toEqual(['other'])
+    const delayed = setTimerSpy.mock.calls.find(c => c[1] === 40_000)
+    expect(delayed).toBeTruthy()
+    delayed![0]()
+    await Promise.resolve()
+    expect(runSpy.mock.calls.map(c => c[0].id)).toContain('qoder-usage')
+  })
+})

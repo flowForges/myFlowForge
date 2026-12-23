@@ -9,6 +9,9 @@ import { fetchClaudeUsage } from './claude'
 import { fetchGeminiUsage } from './gemini'
 import { fetchCursorUsage } from './cursor'
 import { fetchQoderUsage } from './qoder'
+import { fetchCopilotUsage } from './copilot'
+import { fetchKimiUsage } from './kimi'
+import { fetchDeepseekUsage } from './deepseek'
 import { mergeClaudeRateLimit, type ClaudeRateLimitInfo } from './claudeLive'
 import { getPluginScheduler } from '../plugins/pluginSchedulerRef'
 import type { PluginScheduler } from '../plugins/pluginScheduler'
@@ -23,9 +26,13 @@ export const DEFAULT_FETCHERS: Record<string, Fetcher> = {
   codex: (http, cred) => fetchCodexUsage(http, undefined, cred),
   claude: (http, cred) => fetchClaudeUsage(http, undefined, cred),
   gemini: (http, cred) => fetchGeminiUsage(http, undefined, cred),
-  // Auto-read via sqlite is stubbed; a user-pasted cookie (cred) bypasses it and works directly.
-  cursor: (http, cred) => fetchCursorUsage(http, { runSqlite: () => { throw new Error('需要 sqlite 支持') } }, cred),
-  qoder: (_http, cred) => fetchQoderUsage(cred),
+  cursor: (http, cred) => fetchCursorUsage(http, undefined, cred),
+  qoder: (http, cred) => fetchQoderUsage(http, cred),
+  copilot: (http, cred) => fetchCopilotUsage(http, cred),
+  kimi: (http, cred) => fetchKimiUsage(http, cred),
+  // Reasonix 和 dsh 都是 DeepSeek 的 key,显示的是同一个账户余额
+  reasonix: (http, cred) => fetchDeepseekUsage(http, cred),
+  deepseek: (http, cred) => fetchDeepseekUsage(http, cred),
 }
 
 // Strip token-shaped substrings from any error before it reaches the UI/logs.

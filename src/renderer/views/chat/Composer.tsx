@@ -216,6 +216,9 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   // ★只在会话内活着(不进 draftStore):它只是认图用的,丢了不影响任何语义,而把几张图的 dataURL
   //  塞进草稿缓存反而是几 MB 的常驻内存。
   const { thumbs, setThumbs, preview, setPreview, openPreview } = useAttachThumbs(attachments)
+  // 正在存盘的图:远程主机上存盘要先把字节传过去,几秒钟里框里什么都没有,像是粘贴没生效。
+  // 字节在手上,先画一格缩略图占位,存好后换成真附件。
+  const [uploading, setUploading] = useState<{ key: string; name: string; src: string }[]>([])
   /** 绘图:null = 没开;'' = 新建空白画布;其它 = 在这张图(dataUrl)上标注。 */
   const [sketchOn, setSketchOn] = useState<string | null>(null)
   useEffect(() => { if (dk) draftStore[dk] = { text, attachments } }, [dk, text, attachments])
@@ -458,7 +461,7 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
   function send() {
     if (councilGo) { councilSetupRef.current?.start(); return }
     const t = text.trim()
-    if (!t || effectiveDisabled) return
+    if (!t || effectiveDisabled || uploading.length) return
     if (interjecting && council && councilActive) {
       // 插话只带文字;附件留在框里,不悄悄丢。
       council.interject(councilActive.id, t)
@@ -595,10 +598,15 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
       })
       // 剪贴板截图没有真名字(Chrome 一律 image.png),改成 img-时分秒;用户自己起的名字原样保留。
       let att: Attachment | null = null
+      const name = pastedFileNameForFile(file.name, new Date())
+      const key = `${name}::${Math.random()}`
+      if (file.type.startsWith('image/')) setUploading(prev => [...prev, { key, name, src: `data:${file.type};base64,${dataBase64}` }])
       try {
-        att = await onPaste({ name: pastedFileNameForFile(file.name, new Date()), dataBase64 })
+        att = await onPaste({ name, dataBase64 })
       } catch {
         att = null
+      } finally {
+        setUploading(prev => prev.filter(u => u.key !== key))
       }
       if (!att) continue
       // 缩略图:字节就在手上,不必再读盘。三张图都叫 img-xxxxxx.png,一眼看图比读名字快得多。
@@ -608,6 +616,19 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
     }
     return saved
   }
+
+  // 全局快捷键截的图(主进程推过来):和粘贴一张图走同一条路 —— 存盘、缩略图、进附件。
+  useEffect(() => window.forge?.onMainAttachImage?.(async (img) => {
+    if (!onPaste) return
+    let att: Attachment | null = null
+    const key = `${img.name}::${Math.random()}`
+    setUploading(prev => [...prev, { key, name: img.name, src: `data:image/png;base64,${img.dataBase64}` }])
+    try { att = await onPaste(img) } catch { att = null } finally { setUploading(prev => prev.filter(u => u.key !== key)) }
+    if (!att) return
+    setThumbs(prev => ({ ...prev, [att!.path]: `data:image/png;base64,${img.dataBase64}` }))
+    setAttachments(prev => [...prev, att!])
+    taRef.current?.focus()
+  }), [onPaste])
 
   async function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const cd = e.clipboardData
@@ -749,6 +770,12 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
               </span>
             )
           })}
+          {uploading.map(u => (
+            <span className="attach-chip is-image is-uploading" key={u.key} title={u.name} aria-busy="true">
+              <span className="attach-view"><img className="attach-thumb" src={u.src} alt="" /></span>
+              <span className="attach-name">{u.name}</span>
+            </span>
+          ))}
         </div>
         {preview ? <Lightbox src={preview.src} alt={preview.alt} onClose={() => setPreview(null)} /> : null}
         {sketchOn !== null && (
@@ -1144,7 +1171,7 @@ export function Composer({ providers, disabled, busy, readOnly, archived, runnin
           ) : councilGo ? (
             <button className="send council-go" id="sendBtn" title="开始讨论 (回车)" disabled={!councilCanStart} onClick={send}>开始讨论</button>
           ) : (
-            <button className={`send${queueing ? ' queueing' : ''}`} id="sendBtn" title={browserConflict ?? cuConflict ?? (runQueued ? lockedReason : busy ? '执行中 · 发送将进入队列' : '发送 (回车)')} disabled={effectiveDisabled || readOnly || ((browserBlocked || cuBlocked) && !interjecting)} onClick={send}>{SEND_ARROW}</button>
+            <button className={`send${queueing ? ' queueing' : ''}`} id="sendBtn" title={browserConflict ?? cuConflict ?? (runQueued ? lockedReason : busy ? '执行中 · 发送将进入队列' : '发送 (回车)')} disabled={effectiveDisabled || readOnly || uploading.length > 0 || ((browserBlocked || cuBlocked) && !interjecting)} onClick={send}>{SEND_ARROW}</button>
           )}
         </div>
         {/* 「完全访问」+「每次询问」的冲突横幅:紧跟在工具栏(浏览器 chip 所在行)下方。此时发送按钮和

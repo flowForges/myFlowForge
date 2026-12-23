@@ -3,7 +3,8 @@ import './logcon.css'
 import type { ProviderInfo } from '@shared/types'
 import type { StatusbarUsage } from '@shared/plugins'
 import { getBuiltinProvider } from '@shared/providerCatalog'
-import { UsagePopover, peakPct, usageLevel } from './UsagePopover'
+import { MemoryChip } from './MemoryChip'
+import { UsagePopover, money, peakPct, usageLevel } from './UsagePopover'
 import { agentIcon } from '../components/AgentLogo'
 import { HostSwitcher } from './HostSwitcher'
 import type { HostDisplay } from '@shared/remote/hostView'
@@ -62,6 +63,9 @@ export function StatusBar({ providers, sbLog, sbTerm, sbHost, usageByProvider, u
           const icon = agentIcon(p.id, meta?.glyph ?? p.displayName.slice(0, 1).toUpperCase())
           const usage = usageByProvider?.[p.id]
           const peak = usage ? peakPct(usage) : undefined
+          // 没有时间窗口、只有余额的(DeepSeek 按量计费):直接显示余额
+          const balance = peak === undefined && usage?.credits?.balance !== undefined && usage.credits.currency
+            ? money(usage.credits.balance, usage.credits.currency) : undefined
           const pillContent = (
             <>
               <span className="d" />
@@ -70,6 +74,7 @@ export function StatusBar({ providers, sbLog, sbTerm, sbHost, usageByProvider, u
               </span>
               {/* 名字要么都显示、要么都不显示 —— 有的有有的没有,一排看着是乱的 */}
               {showAgentNames && <span className="sb-mname">{p.displayName}</span>}
+              {balance && <span className="sb-usage ok"><span className="sb-upct">{balance}</span></span>}
               {peak !== undefined && (
                 <span className={`sb-usage ${usageLevel(peak)}`}>
                   <span className="sb-ubar"><span className="sb-ufill" style={{ width: `${peak}%` }} /></span>
@@ -122,6 +127,7 @@ export function StatusBar({ providers, sbLog, sbTerm, sbHost, usageByProvider, u
           </button>
         )}
 
+        <MemoryChip />
         {update && (
           <span
             className={'it sb-ver' + (update.checkFailed ? ' failed' : '')}

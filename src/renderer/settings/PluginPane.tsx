@@ -21,13 +21,17 @@ function fmtCooldown(ms: number): string {
 }
 
 // Per-provider guidance for the manual credential field. Claude/Codex/Gemini are auto-read from the
-// local keychain/files; Cursor works with a pasted cookie; Qoder can ONLY be supplied manually.
+// local keychain/files / CLIs; a pasted value overrides the auto-read.
 const CRED_HINT: Record<string, string> = {
   claude: '通常自动从钥匙串读取，无需填写；如读取失败可粘贴 access token 覆盖。',
   codex: '通常自动从 ~/.codex/auth.json 读取，无需填写；如失败可粘贴 access token 覆盖。',
   gemini: '通常自动从 ~/.gemini 读取，无需填写；如失败可粘贴 access token 覆盖。',
-  cursor: '粘贴 Cursor 的 WorkosCursorSessionToken cookie 即可读取额度。',
-  qoder: 'Qoder 凭据已加密无法自动读取，需手动粘贴 token。',
+  cursor: '自动读取 Cursor 的登录;失败时可粘贴 WorkosCursorSessionToken。',
+  qoder: '自动通过 qodercli 查询;没装 qodercli 时粘贴 Qoder 个人访问令牌。',
+  copilot: '自动读取 Copilot CLI / gh 的登录;失败时可粘贴 GitHub 令牌。',
+  kimi: '自动读取 Kimi Code 的登录;失败时可粘贴 Kimi Code API key。',
+  reasonix: '自动读取 Reasonix 配置的 DeepSeek key;失败时可粘贴。',
+  deepseek: '自动读取 DEEPSEEK_API_KEY;失败时可粘贴。',
 }
 
 function PluginIcon() {

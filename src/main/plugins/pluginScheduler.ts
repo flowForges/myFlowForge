@@ -44,6 +44,8 @@ export interface SchedulerDeps {
   nowMs?: () => number
   setTimer?: (fn: () => void, ms: number) => unknown
   clearTimer?: (h: unknown) => void
+  /** app 启动时这个插件第一次跑之前等多久(毫秒)。默认 0 = 马上跑。只影响 start(),不影响之后装上 / 改过的。 */
+  startDelayMs?: (p: InstalledPlugin) => number
 }
 
 // 只有「会产出数据」的插件才进调度:功能插件(宠物市场之类)没有可执行入口也没有扩展点,跑它必然失败。
@@ -77,6 +79,7 @@ export class PluginScheduler {
       nowMs: deps.nowMs ?? (() => Date.now()),
       setTimer: deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms)),
       clearTimer: deps.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>)),
+      startDelayMs: deps.startDelayMs ?? (() => 0),
     }
   }
 
@@ -87,7 +90,9 @@ export class PluginScheduler {
       // Register in timers with a placeholder so runOne() knows to re-arm after completing
       this.timers.set(p.id, undefined as unknown)
       this.armed.set(p.id, p)
-      void this.runOne(p)
+      const wait = this.deps.startDelayMs(p)
+      if (wait > 0) this.arm(p, wait)
+      else void this.runOne(p)
     }
   }
 

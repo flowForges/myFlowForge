@@ -57,7 +57,7 @@ describe('detectProviders', () => {
     }
     const out = await detectProviders({ slow: hang }, process.env, 50)
     // `auth: 'unknown'` —— 没装上的 provider 不去问它登录没有(见 credProbe:三态里
-    // 「不知道」是默认,只有拿到否定证据才说没登录)。
+    // 「不知道」是默认,只有拿到否定证据才说未登录)。
     expect(out).toEqual([{ id: 'slow', displayName: 'Slow', installed: false, models: [], bin: '', binPath: '', custom: true, auth: 'unknown' }])
   })
 

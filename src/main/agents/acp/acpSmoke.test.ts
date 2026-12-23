@@ -16,7 +16,7 @@ import type { AgentProvider } from '../types'
  * 想看门是不是真的经 ACP 升上来:`FORGE_ACP_SMOKE_PROMPT='run the shell command: ls'`(门一律拒)。
  * 只跑某几个:`FORGE_ACP_SMOKE_ONLY=copilot,qwen`。
  *
- * ★走的是 provider.chat() 本身(真实的 ACP 参数 + 回落),不是另抄一份。没装 / 没登录不算失败,只打印出来。
+ * ★走的是 provider.chat() 本身(真实的 ACP 参数 + 回落),不是另抄一份。没装 / 未登录不算失败,只打印出来。
  * ★权限门一律拒:prompt 是无害的「回一个词」,不该有任何工具调用;万一有,也不放行。
  * ★只打印事件,不打印 env —— 不会把任何凭据带进输出。
  */

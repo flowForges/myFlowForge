@@ -822,10 +822,15 @@ describe('registerIpc broadcast wiring', () => {
     sent.length = 0
 
     // sessionSwitch
-    await invokeHandler(CH.sessionSwitch, { workspacePath: '/ws/b', sessionId: 's1' })
+    const { sessionLastMessageMtime } = await import('../chat/chatStore') as any
+    sessionLastMessageMtime.mockClear()
+    const switched = await invokeHandler(CH.sessionSwitch, { workspacePath: '/ws/b', sessionId: 's1' })
     const switchBcast = sent.find(([c, p]) => c === CH.sessionsChanged && (p as any).workspacePath === '/ws/b')
     expect(switchBcast).toBeTruthy()
     expect((switchBcast![1] as any).file).toEqual(enriched(sessionFile1))
+    // 返回值就是广播出去的那一份:每个会话的消息文件只 stat 一次,不是「广播一遍 + 返回再一遍」
+    expect(switched).toBe((switchBcast![1] as any).file)
+    expect(sessionLastMessageMtime).toHaveBeenCalledTimes(sessionFile1.sessions.length)
 
     sent.length = 0
 

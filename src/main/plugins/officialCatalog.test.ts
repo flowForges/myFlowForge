@@ -35,17 +35,17 @@ afterEach(() => {
 })
 
 describe('officialCatalog', () => {
-  it('lists 5 official providers + the pet-market feature, none labelled 示例', async () => {
+  it('lists 9 official providers + the pet-market feature, none labelled 示例', async () => {
     const c = await listCatalog()
-    expect(c.filter(e => e.provider).map(e => e.provider).sort()).toEqual(['claude', 'codex', 'cursor', 'gemini', 'qoder'])
+    expect(c.filter(e => e.provider).map(e => e.provider).sort()).toEqual(['claude', 'codex', 'copilot', 'cursor', 'deepseek', 'gemini', 'kimi', 'qoder', 'reasonix'])
     expect(c.some(e => e.id === PET_MARKET_PLUGIN_ID && e.type === 'pet-market')).toBe(true)
     expect(c.every(e => e.available)).toBe(true)
     expect(c.some(e => /示例/.test(e.name) || /示例/.test(e.description))).toBe(false)
     expect(c.every(e => e.id.startsWith('forge-official-'))).toBe(true)
   })
 
-  it('OFFICIAL_PROVIDERS has the 5 providers', () => {
-    expect(OFFICIAL_PROVIDERS.length).toBe(5)
+  it('OFFICIAL_PROVIDERS has the 9 providers', () => {
+    expect(OFFICIAL_PROVIDERS.length).toBe(9)
   })
 
   it('listCatalog 标记已安装项', async () => {
@@ -106,7 +106,7 @@ describe('autoInstallUsagePlugins', () => {
   it('★本机装了的 CLI 自动装上额度插件;每个只装一次,卸掉不再装回', async () => {
     const { autoInstallUsagePlugins } = await import('./officialCatalog')
     const marker = join(base, 'usage-autoinstall.json')
-    expect(autoInstallUsagePlugins(['claude', 'codex', 'qoder'], marker)).toEqual(['codex', 'claude'])
+    expect(autoInstallUsagePlugins(['claude', 'codex', 'qoder'], marker)).toEqual(['codex', 'claude', 'qoder'])
     writeJsonMock.mockClear()
     // 第二次(比如用户把它们卸了):不再装
     expect(autoInstallUsagePlugins(['claude', 'codex'], marker)).toEqual([])

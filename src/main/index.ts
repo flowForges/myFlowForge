@@ -1,5 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, screen, session, shell, systemPreferences, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, powerMonitor, screen, session, shell, systemPreferences, Tray } from 'electron'
 import { probeSshHost } from './remote/sshProbe'
+import { createScreenshot, createPermCard } from './windows/screenshot'
+import { buildSnapshot, readPs, type AppMetric } from './perf/memorySnapshot'
+import { stopIdleLingeringChats } from './agents/providers/claude'
 import { openSettingsWindow, settingsWindow, type SettingsNav } from './windows/settingsWindow'
 import { setRateLimitSink } from './agents/rateLimitSink'
 import { ingestClaudeRateLimit } from './usage/usageService'
@@ -539,10 +542,37 @@ app.whenReady().then(() => {
     if (!petWin || petWin.isDestroyed()) return
     if (petWin.isVisible()) petWin.hide(); else petWin.showInactive()
   }
+  // 截图浮层 + 权限拖拽卡片:惰性建,第一次按截图键(或电脑操作去开权限)才有
+  const shotPage = (w: BrowserWindow, query: string) => {
+    if (process.env['ELECTRON_RENDERER_URL']) void w.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/shot.html?${query}`)
+    else void w.loadFile(join(__dirname, '../renderer/shot.html'), { search: query })
+  }
+  let permCardRef: ReturnType<typeof createPermCard> | null = null
+  const permCard = () => (permCardRef ??= createPermCard({ preload: join(__dirname, '../preload/index.js'), loadPage: shotPage }))
+  let shooterRef: ReturnType<typeof createScreenshot> | null = null
+  const shooter = () => (shooterRef ??= createScreenshot({
+    preload: join(__dirname, '../preload/index.js'),
+    loadPage: shotPage,
+    perm: permCard(),
+    // 发给 AI:回到主窗口,放进当前会话的输入框。主窗口不在会话页(没有输入框接)→ 0.8 秒内没人回执就复制到剪贴板
+    onSend: (img) => {
+      showMainWindow()
+      const toClipboard = () => clipboard.writeImage(nativeImage.createFromBuffer(Buffer.from(img.dataBase64, 'base64')))
+      const w = mainWinRef
+      if (!w || w.isDestroyed()) { toClipboard(); return }
+      let taken = false
+      const onAck = (e: Electron.IpcMainEvent) => { if (e.sender.id === w.webContents.id) taken = true }
+      ipcMain.on(CH.mainAttachImageAck, onAck)
+      w.webContents.send(CH.mainAttachImage, img)
+      setTimeout(() => { ipcMain.removeListener(CH.mainAttachImageAck, onAck); if (!taken) toClipboard() }, 800)
+    },
+  }))
   const applyGlobalShortcuts = () => {
     const { failed } = registerGlobalShortcuts(readSettings().keybindings.overrides, {
       'toggle-main-window': toggleMainWindow,
       'toggle-pet': togglePet,
+      // 截图发给 AI:框选 → 回到主窗口 → 放进当前会话的输入框
+      screenshot: () => { void shooter().start() },
       // 急停:只在有会话开着电脑操作时向系统注册(没开过电脑操作的人,⌃⌥⌘⎋ 还归系统 / 别的 app)
       ...(cuShell?.shortcutHandlers() ?? {}),
     })
@@ -788,7 +818,12 @@ app.whenReady().then(() => {
     helperPath: cuHelperPath,
     makeDriver: () => createDriver(process.platform, { helperPath: cuHelperPath, ownerPid: process.pid, log: (m) => logInfo('computer-use', m) }),
     startBridge: startCuBridge,
-    openExternal: (url) => shell.openExternal(url),
+    // 去系统设置开权限:顺带贴一张「把 App 拖进列表」的卡片(macOS)
+    openExternal: (url) => {
+      const kind = url.includes('Privacy_Accessibility') ? 'ax' : url.includes('Privacy_ScreenCapture') ? 'screen' : null
+      if (kind) { permCard().show(kind); return }
+      return shell.openExternal(url)
+    },
     emit: (e) => cuShell?.emit(e),
     note: cuSystemNote({ broadcast: broadcastWithNotify, appendMessage }),
     // 急停 / 视觉校验失败 / 2000 步:停掉那一轮(和界面上的「停止」同一条路)
@@ -860,7 +895,7 @@ app.whenReady().then(() => {
   hub.addSink(router.localEvent)
 
   for (const channel of Object.keys(methodTable)) {
-    ipcMain.handle(channel, (e, ...args) => cuSenderAllowed(channel, e.sender.id, () => [mainWinRef?.webContents.id, cuOverlay.webContentsId()])
+    ipcMain.handle(channel, (e, ...args) => cuSenderAllowed(channel, e.sender.id, () => [mainWinRef?.webContents.id, cuOverlay.webContentsId(), settingsWindow()?.webContents.id])
       ? router.invoke(channel, {
       // ctx.emit = 「回给发起这次调用的那个窗口」,不是广播。窗口可能在异步 handler 跑到一半时
       // 被关掉,send 会抛;吞掉即可 —— 原先那两处 e.sender.send 本来就各自套着 try/catch。
@@ -871,7 +906,7 @@ app.whenReady().then(() => {
       // 但 computer-use:resolve 的 allow/deny 只认浮窗这一个 webContents。
       client: { id: 'local', label: '本机', fromOverlay: e.sender.id === cuOverlay.webContentsId() },
     }, args)
-      // I-1:computer-use:* 只认主窗口和浮窗(宠物窗共用 preload)
+      // I-1:computer-use:* 只认主窗口、浮窗和设置窗口(宠物窗共用 preload;设置窗口的「电脑操作」页要查权限 / 去授权)
       : NOT_LOCAL)
   }
   // rc3:浮窗胶囊拖动。只认浮窗自己的 webContents,能做的也只有挪浮窗(光标位置主进程自己读)。
@@ -932,6 +967,29 @@ app.whenReady().then(() => {
     settingsWindow()?.webContents.send(CH.mainContextEvent, mainContext)
   })
   ipcMain.handle(CH.mainContextGet, () => mainContext)
+  // ── 内存:状态栏那颗标签。★问的是**这台电脑**上的这个 app,不经远程路由。
+  const windowLabelOf = (pid: number): string | undefined => {
+    const wins: [BrowserWindow | null | undefined, string][] = [[mainWinRef, '主窗口'], [settingsWindow(), '设置'], [petWin, '宠物']]
+    for (const [w, label] of wins) {
+      try { if (w && !w.isDestroyed() && w.webContents.getOSProcessId() === pid) return label } catch { /* gone */ }
+    }
+    return undefined
+  }
+  ipcMain.handle(CH.appMemory, async () => buildSnapshot({
+    mainPid: process.pid,
+    metrics: app.getAppMetrics() as AppMetric[],
+    windowLabel: windowLabelOf,
+    ps: await readPs(),
+  }))
+  // 「释放内存」:清掉网页缓存 / 代码缓存,收掉手上已经没活的后台 claude 进程。正在跑的一个不碰。
+  ipcMain.handle(CH.appMemoryRelease, async () => {
+    let stopped = 0
+    try { stopped = await stopIdleLingeringChats() } catch { /* 收不掉就算了 */ }
+    for (const w of BrowserWindow.getAllWindows()) {
+      try { await w.webContents.session.clearCache(); await w.webContents.session.clearCodeCaches({}) } catch { /* 窗口没了 */ }
+    }
+    return { stopped }
+  })
   // ── 手机端网关(决策 3:与 app 同生共死)。
   //    ★端在**这个进程里**,用的就是上面那张 methodTable 和同一条广播总线 hub ——
   //    所以手机和本机窗口面对的是**同一份核心**:同一张权限门表、同一份会话状态。
@@ -1036,12 +1094,15 @@ app.whenReady().then(() => {
     run: makeRun({ runHost: (p) => runPlugin(p) }),
     readPlugins,
     broadcast: (snap) => hub.broadcast(CH.pluginsChanged, snap),
+    // ★Qoder 的额度得起一个 qodercli 才问得到(一个就一两百 MB)。启动那一阵 CLI 检测正忙,
+    //  它晚 40 秒再跑,别和启动挤在一起。别的额度都是一个 HTTP 请求,马上跑。
+    startDelayMs: (p) => (p.provider === 'qoder' ? 40_000 : 0),
   })
   setPluginScheduler(scheduler)
   scheduler.start()
   // 本机装了哪些 CLI 就替它们装上官方额度插件(每个只装一次,卸掉不再装回)。
   void (async () => {
-    const bins: Record<string, string> = { claude: 'claude', codex: 'codex', gemini: 'gemini', cursor: 'cursor-agent' }
+    const bins: Record<string, string> = { claude: 'claude', codex: 'codex', gemini: 'gemini', cursor: 'cursor-agent', qoder: 'qodercli', copilot: 'copilot', kimi: 'kimi', reasonix: 'reasonix', deepseek: 'dsh' }
     const found: string[] = []
     for (const [id, bin] of Object.entries(bins)) if (await lookupBin(bin, buildAgentEnv({ proxy: '' }))) found.push(id)
     const added = autoInstallUsagePlugins(found, join(app.getPath('userData'), 'usage-autoinstall.json'))

@@ -4,7 +4,7 @@ import { probeAuth, PROBES, stripAnsi } from './credProbe'
 const run = (out: string) => vi.fn(async () => out)
 
 describe('probeAuth · 三态', () => {
-  it('★没有探测方案的 provider 一律 unknown —— 不知道就闭嘴,别说成没登录', async () => {
+  it('★没有探测方案的 provider 一律 unknown —— 不知道就闭嘴,别说成未登录', async () => {
     expect(await probeAuth('gemini', 'gemini', {})).toBe('unknown')
     expect(await probeAuth('qwen', 'qwen', {})).toBe('unknown')
     expect(await probeAuth('qoder', 'qoder', {})).toBe('unknown')
@@ -55,7 +55,7 @@ describe('claude · auth status 回 JSON', () => {
     expect(p(noisy)).toBe('ok')
   })
 
-  it('没登录', () => {
+  it('未登录', () => {
     expect(p('{"loggedIn": false}')).toBe('missing')
   })
 

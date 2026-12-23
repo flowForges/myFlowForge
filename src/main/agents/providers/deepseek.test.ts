@@ -26,7 +26,7 @@ process.stdout.write('我改好了三个文件。\\n')
 process.exit(0)
 `
 
-// 没登录时的真实收尾（原样抄自本机 0.1.2-rc.1 的输出）。诊断走 stderr，stdout 一个字都没有。
+// 未登录时的真实收尾（原样抄自本机 0.1.2-rc.1 的输出）。诊断走 stderr，stdout 一个字都没有。
 const BODY_UNAUTH = `
 process.stderr.write('\\ndsh: MISSING_CREDENTIAL: llm-deepseek: no API key for provider route "deepseek-official"; store DEEPSEEK_API_KEY through the credentials service (the web Models page writes it), or export DEEPSEEK_API_KEY in the launching environment\\n')
 process.exit(1)
@@ -109,7 +109,7 @@ describe('deepseek (dsh) provider', () => {
     expect(st.logs.map(l => l.text)).not.toContain('dsh: reasoning:')
   })
 
-  it('★没登录时那条 MISSING_CREDENTIAL 必须原样露出来，不许被当成推理折叠掉', async () => {
+  it('★未登录时那条 MISSING_CREDENTIAL 必须原样露出来，不许被当成推理折叠掉', async () => {
     const p = makeDeepseekProvider({ bin: withBody(BODY_UNAUTH), defaultModels: [] })
     const { cb, st } = mkRunCb()
     const r = await p.run(task(), cb, {}).done
@@ -118,7 +118,7 @@ describe('deepseek (dsh) provider', () => {
     const diag = st.logs.find(l => l.text.includes('MISSING_CREDENTIAL'))!
     expect(diag).toBeTruthy()
     expect(diag.level).toBe('info')
-    expect(diag.kind).toBeUndefined()   // 不是推理 —— 折叠起来用户就看不见「你没登录」了
+    expect(diag.kind).toBeUndefined()   // 不是推理 —— 折叠起来用户就看不见「你未登录」了
   })
 
   it('★★stdout 全程静默时，stderr 的字节也要报 onActivity —— 否则一轮长思考在 UI 上就是死的', async () => {

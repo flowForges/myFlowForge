@@ -10,7 +10,7 @@ import type { Attachment } from './types'
 //  gemini / qwen 本机未登录,探针跳过;它们的只读是结构性的:ACP 对非读工具的权限请求在 readonly 下一律拒绝
 //  (acpProvider)、--approval-mode plan、且不退回 run(),所以保留。
 // ★2026-10-23 加入 qoder / pi / opencode / trae / kimi:只读档改成硬工具白名单,依据文档 / 本机 --help / 发布包源码核对
-//  (verified from docs/source 2026-10-23, not live-probed —— 本机都没登录;登录后跑 `scripts/council-smoke.ts probe <id>`):
+//  (verified from docs/source 2026-10-23, not live-probed —— 本机都未登录;登录后跑 `scripts/council-smoke.ts probe <id>`):
 //  qoder    --permission-mode dont_ask(要问的一律拒)+ --tools Read Grep Glob + 拒 Edit/Write/Bash + --strict-mcp-config,只读绝不带 --dangerously-skip-permissions
 //  pi       --tools read,grep,find,ls --no-extensions --no-approve(没列的工具模型看不到,pi 没有审批层,不会挂)
 //  opencode env 注入 forge-readonly agent("*":"deny",只放 read/grep/glob/list)+ OPENCODE_PERMISSION 兜底 + OPENCODE_DISABLE_PROJECT_CONFIG=1 + --agent

@@ -254,8 +254,8 @@ describe('service wiring', () => {
   })
 
   it('ownAccelerators lists every global binding after overrides, the stop one included', () => {
-    expect(ownAccelerators({})).toEqual(['CommandOrControl+Alt+F', 'CommandOrControl+Shift+P', 'Control+Alt+Command+Escape'])
-    expect(ownAccelerators({ 'toggle-pet': '', 'computer-use-stop': 'Control+Alt+Command+F12' })).toEqual(['CommandOrControl+Alt+F', 'Control+Alt+Command+F12'])
+    expect(ownAccelerators({})).toEqual(['CommandOrControl+Alt+F', 'CommandOrControl+Shift+P', 'CommandOrControl+Shift+X', 'Control+Alt+Command+Escape'])
+    expect(ownAccelerators({ 'toggle-pet': '', 'computer-use-stop': 'Control+Alt+Command+F12' })).toEqual(['CommandOrControl+Alt+F', 'CommandOrControl+Shift+X', 'Control+Alt+Command+F12'])
   })
 })
 

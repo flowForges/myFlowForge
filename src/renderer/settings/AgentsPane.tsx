@@ -1,6 +1,8 @@
+import { updateCommand } from '@shared/agents/updateCommand'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { ProviderInfo, AgentsConfig, CustomAgent, ModelInfo } from '@shared/types'
-import { BUILTIN_PROVIDERS } from '@shared/providerCatalog'
+import { BUILTIN_PROVIDERS, getBuiltinProvider } from '@shared/providerCatalog'
+import { agentIcon } from '../components/AgentLogo'
 import { TIMEZONE_OPTIONS } from '@shared/timezones'
 import { useSettings } from '../state/useSettings'
 import { usePathPicker } from '../state/PathPicker'
@@ -52,6 +54,16 @@ function CliGuide({ info }: { info?: ProviderInfo }) {
       <div className="cli-cmd-row"><code>{info.authCmd || info.displayName}</code><RunBtn cmd={info.authCmd} /><CliCopyBtn text={info.authCmd || ''} label="复制登录命令" /></div>
       {info.installHelp && <div className="cli-guide-note" style={{ marginTop: 8 }}>{info.installHelp}</div>}
     </div>
+  )
+}
+
+/** 代理的官方图标(和状态栏、输入框里是同一枚):品牌底色 + SVG,没有 SVG 就是首字母。 */
+function AgentMark({ id, name }: { id: string; name: string }) {
+  const meta = getBuiltinProvider(id)
+  return (
+    <span className="ag2-logo" aria-hidden="true" style={{ background: meta?.brandBg ?? 'var(--surface-2)', color: meta?.brandColor ?? 'var(--fg-2)' }}>
+      {agentIcon(id, meta?.glyph ?? name.slice(0, 1).toUpperCase())}
+    </span>
   )
 }
 
@@ -147,7 +159,7 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
   // Per-provider save state: { [id]: 'idle' | 'saving' | error-string }
   const [modelSaveState, setModelSaveState] = useState<Record<string, string | 'saving'>>({})
   // CLI 有新版提示(只提示):{ [id]: { latest, npmPackage } }，仅收录 hasUpdate 的。查不到/无 npm 包的略过。
-  const [cliUpdates, setCliUpdates] = useState<Record<string, { latest: string; npmPackage: string }>>({})
+  const [cliUpdates, setCliUpdates] = useState<Record<string, { latest: string; npmPackage: string; command?: string }>>({})
   // Per-provider timezone selection, seeded from detection and updated optimistically on change.
   const [tzByProvider, setTzByProvider] = useState<Record<string, string>>({})
   // 新版:一行一个代理,同一时间只展开一个;位置 / 时区点「更改…」才出编辑框。
@@ -160,12 +172,12 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
   // Query each installed CLI's latest npm version and keep only the ones with an update. Best-effort:
   // any failure just leaves the map empty (no pill), never blocks the pane.
   const checkUpdates = useCallback(async (det: ProviderInfo[]) => {
-    const installedWithVer = det.filter(d => d.installed && d.version).map(d => ({ id: d.id, version: d.version }))
+    const installedWithVer = det.filter(d => d.installed && d.version).map(d => ({ id: d.id, version: d.version, binPath: d.binPath }))
     if (!installedWithVer.length || !window.forge.checkCliUpdates) return
     try {
       const res = await window.forge.checkCliUpdates(installedWithVer)
-      const map: Record<string, { latest: string; npmPackage: string }> = {}
-      for (const u of res) if (u.hasUpdate) map[u.id] = { latest: u.latest, npmPackage: u.npmPackage }
+      const map: Record<string, { latest: string; npmPackage: string; command?: string }> = {}
+      for (const u of res) if (u.hasUpdate) map[u.id] = { latest: u.latest, npmPackage: u.npmPackage, command: u.command }
       setCliUpdates(map)
     } catch { /* courtesy hint — ignore failures */ }
   }, [])
@@ -209,6 +221,32 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
   }, [checkUpdates])
   useEffect(() => { void load() }, [load])
 
+  // ★「在终端执行」更新之后:终端里跑完要一会儿,回来不该还挂着「有新版」(2026-12-23 用户 M3)。
+  //  点了之后每 8 秒重新检测一次,版本号变了就停;最多 5 分钟。切回设置窗口时也立刻查一次。
+  const watchRef = useRef<{ id: string; from?: string; until: number; timer: ReturnType<typeof setInterval> } | null>(null)
+  const recheck = useCallback(async () => {
+    const w = watchRef.current
+    if (!w) return
+    if (Date.now() > w.until) { clearInterval(w.timer); watchRef.current = null; return }
+    try {
+      const det = await (window.forge.detectProviders({ force: true }) as Promise<ProviderInfo[]>)
+      setDetected(det)
+      void checkUpdates(det)
+      const now = det.find(d => d.id === w.id)?.version
+      if (now && now !== w.from) { clearInterval(w.timer); watchRef.current = null }
+    } catch { /* 下一轮再试 */ }
+  }, [checkUpdates])
+  const runUpdate = (id: string, command: string) => {
+    void window.forge.mainRunInTerminal(command)
+    if (watchRef.current) clearInterval(watchRef.current.timer)
+    watchRef.current = { id, from: detected.find(d => d.id === id)?.version, until: Date.now() + 5 * 60_000, timer: setInterval(() => void recheck(), 8000) }
+  }
+  useEffect(() => {
+    const onFocus = () => { if (watchRef.current) void recheck() }
+    window.addEventListener('focus', onFocus)
+    return () => { window.removeEventListener('focus', onFocus); if (watchRef.current) clearInterval(watchRef.current.timer) }
+  }, [recheck])
+
   const info = (id: string) => detected.find(d => d.id === id)
   const installed = (id: string) => info(id)?.installed ?? false
   // While the first detection round-trip is pending show a lightweight placeholder
@@ -217,10 +255,10 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
     if (detecting && !info(id)) return <span className="agent-badge off">检测中…</span>
     if (!installed(id)) return <span className="agent-badge off">未检测</span>
     // ★★「装了」不等于「登录了」。远程/无头那台机器你看不见,不说的话流程是
-    //  「建会话 → 发消息 → 等半天 → 才发现没登录」(设计文档第九节)。
+    //  「建会话 → 发消息 → 等半天 → 才发现未登录」(设计文档第九节)。
     // ★只有拿到**否定证据**(auth === 'missing')才画这一枚;`unknown` 照旧画「已检测」——
-    //  一半 CLI 我们根本没有判断依据,把不知道说成没登录同样是在浪费人的时间。
-    if (info(id)?.auth === 'missing') return <span className="agent-badge warn">没登录</span>
+    //  一半 CLI 我们根本没有判断依据,把不知道说成未登录同样是在浪费人的时间。
+    if (info(id)?.auth === 'missing') return <span className="agent-badge warn">未登录</span>
     return <span className="agent-badge ok">已检测</span>
   }
   const browse = async (id: string) => {
@@ -365,10 +403,11 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
             {i === firstMissing && <div className="ag2-sec">未安装 · {rows.length - firstMissing}</div>}
             <div className={`ag2-row${open ? ' open' : ''}${ok ? '' : ' missing'}${flashId === b.id ? ' agent-flash' : ''}`} data-agent-row={b.id}>
               <button type="button" className="ag2-line" aria-expanded={open} onClick={() => setOpenId(open ? null : b.id)}>
+                <AgentMark id={b.id} name={b.name} />
                 <span className="ag2-name" title={b.name}>{b.name}</span>
                 {ok && inf?.version && <span className="ag2-ver">{inf.version}</span>}
                 {ok && upd && <span className="ag2-new">有新版 {upd.latest}</span>}
-                {ok && inf?.auth === 'missing' && <span className="ag2-warn">没登录</span>}
+                {ok && inf?.auth === 'missing' && <span className="ag2-warn">未登录</span>}
                 {detecting && !inf && <span className="ag2-ver">检测中…</span>}
                 <span className="ag2-sp" />
                 <svg className="ag2-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
@@ -439,16 +478,19 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
                     )}
                   </div>
                 )}
-                {ok && upd && (
-                  <div className="ag2-kv">
-                    <span className="ag2-k">更新</span>
-                    <code className="ag2-v ag2-mono" title={`npm i -g ${upd.npmPackage}@latest`}>npm i -g {upd.npmPackage}@latest</code>
-                    {typeof window.forge?.mainRunInTerminal === 'function' && (
-                      <button type="button" className="set-btn ag2-mini primary" onClick={() => void window.forge.mainRunInTerminal(`npm i -g ${upd.npmPackage}@latest`)}>在终端执行</button>
-                    )}
-                    <CliCopyBtn text={`npm i -g ${upd.npmPackage}@latest`} label="复制" />
-                  </div>
-                )}
+                {ok && upd && (() => {
+                  const cmd = upd.command ?? updateCommand({ id: b.id, npmPackage: upd.npmPackage, binPath: inf?.binPath })
+                  return (
+                    <div className="ag2-kv">
+                      <span className="ag2-k">更新</span>
+                      <code className="ag2-v ag2-mono" title={cmd}>{cmd}</code>
+                      {typeof window.forge?.mainRunInTerminal === 'function' && (
+                        <button type="button" className="set-btn ag2-mini primary" onClick={() => runUpdate(b.id, cmd)}>在终端执行</button>
+                      )}
+                      <CliCopyBtn text={cmd} label="复制" />
+                    </div>
+                  )
+                })()}
                 {ok && b.id === 'codex' && (
                   <div className="ag2-kv">
                     <span className="ag2-k">逐字输出</span>

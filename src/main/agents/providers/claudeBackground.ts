@@ -75,6 +75,8 @@ export interface BackgroundGate {
   readonly parked: boolean
   /** 还在跑的后台任务数。 */
   readonly running: number
+  /** 还在跑的后台任务(给界面列出来:是什么、跑了多久)。 */
+  tasks(): { id: string; desc: string; since: number }[]
   /** 这个 id 是不是一个还在跑的后台任务。实测 2.1.312:后台子代理的 can_use_tool.agent_id 就是它的 task_id。 */
   isRunningTask(id: string): boolean
   /** 下一条用户消息要接到这个进程上了:解除停车、撤掉回收计时,这一轮的 result 再重新判。 */
@@ -110,6 +112,12 @@ export function makeBackgroundGate(opts: {
 }): BackgroundGate {
   const graceMs = opts.graceMs ?? BG_GRACE_MS
   const running = new Set<string>()
+  /** 后台任务是什么:task_started 带的 description(CLI 给 Bash 命令 / 子代理的那句话)和开始时间。 */
+  const info = new Map<string, { desc: string; since: number }>()
+  const describe = (o: any): string => {
+    const d = o?.description ?? o?.task?.description ?? o?.summary ?? o?.prompt ?? o?.command
+    return typeof d === 'string' ? d.trim().slice(0, 160) : ''
+  }
   const ownedBySub = new Set<string>()
   const topLevelBg = new Set<string>()       // 主代理自己开的后台任务
   const bgToolUseIds = new Set<string>()
@@ -142,6 +150,7 @@ export function makeBackgroundGate(opts: {
         case 'task_started': {
           if (typeof obj.task_id !== 'string' || obj.is_backgrounded !== true) break
           running.add(obj.task_id)
+          if (!info.has(obj.task_id)) info.set(obj.task_id, { desc: describe(obj), since: Date.now() })
           if (obj.owned_by_subagent === true) ownedBySub.add(obj.task_id)
           else topLevelBg.add(obj.task_id)
           if (typeof obj.tool_use_id === 'string') bgToolUseIds.add(obj.tool_use_id)
@@ -153,6 +162,8 @@ export function makeBackgroundGate(opts: {
           running.clear()
           for (const t of obj.tasks) if (typeof t?.task_id === 'string') {
             running.add(t.task_id)
+            const prev = info.get(t.task_id)
+            if (!prev || !prev.desc) info.set(t.task_id, { desc: describe(t) || prev?.desc || '', since: prev?.since ?? Date.now() })
             if (!ownedBySub.has(t.task_id)) topLevelBg.add(t.task_id)
           }
           break
@@ -195,6 +206,7 @@ export function makeBackgroundGate(opts: {
     isBackgroundLaunch: (id, text) => bgToolUseIds.has(id) || (typeof text === 'string' && LAUNCH_RECEIPT.test(text)),
     get parked() { return parked },
     get running() { return running.size },
+    tasks: () => [...running].map(id => ({ id, desc: info.get(id)?.desc ?? '', since: info.get(id)?.since ?? Date.now() })),
     isRunningTask: (id) => running.has(id),
     unpark() { if (!finished) { parked = false; cancelGrace() } },
     expectInput() { if (!finished) inputPending = true },

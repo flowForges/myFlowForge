@@ -139,6 +139,33 @@ export function extractAliasMapFromFile(path: string, deps: ExtractDeps = {}): R
   return out
 }
 
+/**
+ * ★★2.1.35x 起 claude 包里**没有**那张 `opus:"claude-…"` 对照表了,模型 ID 变成散落的字符串常量
+ *  (2026-12-23 用户 M3 上 2.1.355:「没在 claude 安装包里找到模型表」)。
+ * ★不去猜「每个家族最新的 ID」:包里同时躺着还没对你开放的新型号(实测 2.1.355 里就有 claude-opus-5-6),
+ *  猜中一个用不了的,发消息时才报错。
+ * 兜底改成直接用**别名** —— `--model opus` 永远有效,由 CLI 自己解析到它当前的默认版本。
+ *  只列包里确实出现过的家族(没有 fable 的老版本就不列 fable)。
+ */
+const ALIAS_FALLBACK: Record<Alias, string> = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', fable: 'Fable' }
+function familiesInFile(path: string, deps: ExtractDeps): Alias[] {
+  const readChunks = deps.readChunks ?? readFileChunks
+  const seen = new Set<Alias>()
+  try {
+    let carry = ''
+    for (const chunk of readChunks(path)) {
+      const combined = carry + chunk
+      for (const a of ALIASES) if (!seen.has(a) && combined.includes(`claude-${a}-`)) seen.add(a)
+      if (seen.size === ALIASES.length) break
+      carry = combined.slice(-CARRY)
+    }
+  } catch { return [] }
+  return ALIASES.filter(a => seen.has(a))
+}
+export function aliasFallbackModels(families: readonly Alias[]): Model[] {
+  return families.map(a => ({ id: a, label: ALIAS_FALLBACK[a], description: `${a} → claude 当前默认的 ${ALIAS_FALLBACK[a]}` }))
+}
+
 export interface ClaudeModelsLiveDeps extends ResolveBinDeps, ExtractDeps {
   /** Resolve the `claude` launcher on PATH (injected for tests). */
   which?: (env: NodeJS.ProcessEnv) => Promise<string>
@@ -162,5 +189,8 @@ export async function readClaudeModelsLive(
   const launcher = bin && isAbsolute(bin) ? bin : (await which(env)) || bin
   const realBin = resolveRealClaudeBin(launcher, deps)
   if (!realBin) return []
-  return aliasMapToModels(extractAliasMapFromFile(realBin, deps))
+  const map = extractAliasMapFromFile(realBin, deps)
+  if (Object.keys(map).length) return aliasMapToModels(map)
+  // 新版 claude:没有对照表 → 用别名
+  return aliasFallbackModels(familiesInFile(realBin, deps))
 }

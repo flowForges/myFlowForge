@@ -337,13 +337,18 @@ describe('createCuOverlay', () => {
 describe('preload: the overlay gets only its five calls', () => {
   const SRC = readFileSync(join(process.cwd(), 'src/preload/index.ts'), 'utf8')
   it('with OVERLAY_ARG it exposes cuOverlay and not forge; otherwise forge and not cuOverlay', () => {
-    expect(SRC).toMatch(/if \(process\.argv\.includes\(CU_OVERLAY_ARG\)\) contextBridge\.exposeInMainWorld\('cuOverlay', cuOverlayApi\)\nelse contextBridge\.exposeInMainWorld\('forge', api\)/)
-    expect(SRC.match(/exposeInMainWorld\(/g)).toHaveLength(2)
+    expect(SRC).toMatch(/if \(process\.argv\.includes\(CU_OVERLAY_ARG\)\) contextBridge\.exposeInMainWorld\('cuOverlay', cuOverlayApi\)\nelse if \(process\.argv\.includes\(SHOT_ARG\)\) contextBridge\.exposeInMainWorld\('forgeShot', forgeShotApi\)\nelse contextBridge\.exposeInMainWorld\('forge', api\)/)
+    expect(SRC.match(/exposeInMainWorld\(/g)).toHaveLength(3)
   })
   it('the bridge is onState / resolve / stop / openMain / drag over the local-only channels', () => {
     const body = SRC.slice(SRC.indexOf('const cuOverlayApi = {'), SRC.indexOf('if (process.argv.includes(CU_OVERLAY_ARG))'))
     expect([...body.matchAll(/^  (\w+):/gm)].map((m) => m[1])).toEqual(['onState', 'resolve', 'stop', 'openMain', 'drag'])
     expect([...body.matchAll(/CH\.(\w+)/g)].map((m) => m[1]).sort()).toEqual(['cuOpenMain', 'cuOverlayDrag', 'cuOverlayState', 'cuOverlayState', 'cuResolve', 'cuStop'])
     expect(body).not.toMatch(/ipcRenderer\.send\(/)
+  })
+  it('截图浮层 / 权限卡片的 forgeShot 只走 shot:* / perm-card:* 这几条', () => {
+    const body = SRC.slice(SRC.indexOf('const forgeShotApi = {'), SRC.indexOf('// The computer-use overlay (src/main/windows/cuOverlay.ts)'))
+    expect([...body.matchAll(/^  (\w+):/gm)].map((m) => m[1])).toEqual(['onInit', 'ready', 'done', 'onPermState', 'permDrag', 'permRelaunch', 'permClose'])
+    expect(new Set([...body.matchAll(/CH\.(\w+)/g)].map((m) => m[1]))).toEqual(new Set(['shotInit', 'shotReady', 'shotDone', 'permCardState', 'permCardDrag', 'permCardRelaunch', 'permCardClose']))
   })
 })

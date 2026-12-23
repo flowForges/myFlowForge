@@ -159,3 +159,15 @@ describe('readClaudeModelsLive', () => {
     expect(out).toEqual([])
   })
 })
+
+describe('新版 claude 没有对照表时:用别名', async () => {
+  const { readClaudeModelsLive } = await import('./claudeModels')
+  it('★只列包里出现过的家族,ID 就是别名本身', async () => {
+    const blob = 'xx claude-haiku-5-5claude-sonnet-5-5anthropic.claude-opus-4-1 claude-opus-5-6 '
+    const ms = await readClaudeModelsLive('/x/claude', {}, {
+      which: async () => '/x/claude', realpath: (p) => p, statSize: () => 5_000_000, existsSync: () => true,
+      readChunks: () => [blob],
+    })
+    expect(ms.map(m => m.id)).toEqual(['opus', 'sonnet', 'haiku'])
+  })
+})

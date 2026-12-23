@@ -7,7 +7,7 @@ export interface QueuedItem extends QueuedTask { index: number }
 /** 当前这一轮的插话能力(provider 句柄上的 interject,见 AgentSession.interject)。 */
 export type InterjectFn = (text: string, attachments?: Attachment[], via?: string) => Promise<boolean>
 // ★runningPayload 不放进 running:running 原样广播给渲染端/手机,这里只是主进程自己要查的那份载荷。
-interface Lane { busy: boolean; queue: QueuedTask[]; running: { id: string; text: string; sessionId: string; provider: string } | null; runningPayload?: ChatSendPayload; activeCancel: (() => void) | null; activeInterject: InterjectFn | null; background: number; backgroundStop: (() => void) | null; adopted: { provider: string; run: () => Promise<unknown> }[]; runningAdopted: boolean; blocked?: string }
+interface Lane { busy: boolean; queue: QueuedTask[]; running: { id: string; text: string; sessionId: string; provider: string } | null; runningPayload?: ChatSendPayload; activeCancel: (() => void) | null; activeInterject: InterjectFn | null; background: number; backgroundTasks?: { id: string; desc: string; since: number }[]; backgroundStop: (() => void) | null; adopted: { provider: string; run: () => Promise<unknown> }[]; runningAdopted: boolean; blocked?: string }
 
 /** 排着的这条和正在跑的那一轮是同一个 provider(插话只能并进同一个 provider 的那一轮)。 */
 const sameProvider = (lane: Lane, t: QueuedTask): boolean => !!lane.running && lane.running.provider === t.payload.agent
@@ -69,11 +69,13 @@ export class ChatQueue {
   }
 
   /** 这个会话还有几个后台任务在跑(这一轮已经结束,进程还留着)。stop 杀掉它们。 */
-  setBackground(ws: string, sid: string, count: number, stop: (() => void) | null): void {
+  setBackground(ws: string, sid: string, count: number, stop: (() => void) | null, tasks?: { id: string; desc: string; since: number }[]): void {
     const lane = this.lane(ws, sid)
     lane.backgroundStop = stop
-    if (lane.background === count) return
+    const sig = (t?: { id: string; desc: string }[]) => (t ?? []).map(x => `${x.id}:${x.desc}`).join('|')
+    if (lane.background === count && sig(lane.backgroundTasks) === sig(tasks)) return
     lane.background = count
+    lane.backgroundTasks = count > 0 ? tasks : undefined
     this.emit(ws)
   }
 
@@ -265,6 +267,7 @@ export class ChatQueue {
       runningSessionId: running[0]?.sessionId ?? null,
       runningSessionIds: running.map(r => r.sessionId),
       backgroundTasks: Object.fromEntries([...this.lanes(ws)].filter(([, l]) => l.background > 0).map(([sid, l]) => [sid, l.background])),
+      backgroundList: Object.fromEntries([...this.lanes(ws)].filter(([, l]) => l.background > 0 && l.backgroundTasks?.length).map(([sid, l]) => [sid, l.backgroundTasks!])),
       blocked: Object.fromEntries([...this.lanes(ws)].filter(([, l]) => !!l.blocked).map(([sid, l]) => [sid, l.blocked!])),
     }
   }

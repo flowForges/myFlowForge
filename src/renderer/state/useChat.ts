@@ -26,6 +26,7 @@ export interface ChatApi {
   running: { id: string; text: string } | null
   /** 这个会话留在后台还在跑的任务数(这一轮已经结束)。 */
   backgroundTasks: number
+  backgroundList: { id: string; desc: string; since: number }[]
   /** 会话互通:这个会话正在这个 App 里进行,发出的消息被拦在队列里(吸附区阻断条)。没拦着 = null。 */
   blockedApp: string | null
   /** 阻断条上的「重试」:被拦下的那条重新发。 */
@@ -98,6 +99,7 @@ export function useChat(
   const [busy, setBusy] = useState(false)
   const [queue, setQueue] = useState<ChatQueueItem[]>([])
   const [backgroundTasks, setBackgroundTasks] = useState(0)
+  const [backgroundList, setBackgroundList] = useState<{ id: string; desc: string; since: number }[]>([])
   const [blockedApp, setBlockedApp] = useState<string | null>(null)
   const [running, setRunning] = useState<{ id: string; text: string } | null>(null)
   const api = useRef(window.forge)
@@ -189,6 +191,7 @@ export function useChat(
       const mine = e.runningTurns.find(r => r.sessionId === sid)
       setRunning(mine ? { id: mine.id, text: mine.text } : null)
       setBackgroundTasks(e.backgroundTasks?.[sid] ?? 0)
+      setBackgroundList(e.backgroundList?.[sid] ?? [])
       setBlockedApp(e.blocked?.[sid] ?? null)
     })
     // ★★大段工具输出**不跟着历史下发**,点开那张工具卡时再单独取(见 chat/toolOutput.ts)。
@@ -227,6 +230,7 @@ export function useChat(
       const mine = e.runningTurns.find(r => r.sessionId === sid)
       setRunning(mine ? { id: mine.id, text: mine.text } : null)
       setBackgroundTasks(e.backgroundTasks?.[sid] ?? 0)
+      setBackgroundList(e.backgroundList?.[sid] ?? [])
       setBlockedApp(e.blocked?.[sid] ?? null)
     })
     return () => { off() }
@@ -473,5 +477,5 @@ export function useChat(
     void api.current.chatStop({ workspacePath, sessionId })
   }, [workspacePath, sessionId])
 
-  return { messages, streamingIds, historyLoading, confirms, asks, plans, busy, queue, running, backgroundTasks, blockedApp, retryBlocked, send, resolveConfirm, resolveAsk, resolvePlan, cancelQueued, interject, clearQueue, stop }
+  return { messages, streamingIds, historyLoading, confirms, asks, plans, busy, queue, running, backgroundTasks, backgroundList, blockedApp, retryBlocked, send, resolveConfirm, resolveAsk, resolvePlan, cancelQueued, interject, clearQueue, stop }
 }

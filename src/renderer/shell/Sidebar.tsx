@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useHost } from '../state/useHostKey'
 import type { AgentState, ChatSession, ContentSearchHit } from '@shared/types'
 import { fmtShortTime } from '@shared/relTime'
@@ -266,6 +266,20 @@ function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, dr
     if (next && next !== s.title) onRenameSession?.(s.id, next)
   }
 
+  // 会话行的回调全走这一份**永不变**的 act(内部转给最新的闭包),SessionRow 的 memo 才挡得住。
+  const sessLatest = useRef({ onPickInTree, onSwitchSession, onPinSession, onCloseSession, beginRename, commitRename, setDraftTitle, setEditingSessionId, setSessMenuFor })
+  sessLatest.current = { onPickInTree, onSwitchSession, onPinSession, onCloseSession, beginRename, commitRename, setDraftTitle, setEditingSessionId, setSessMenuFor }
+  const sessAct = useMemo<SessionRowAct>(() => ({
+    open: (ws, sid) => { const l = sessLatest.current; l.onPickInTree?.(); l.onSwitchSession?.(ws, sid) },
+    beginRename: (s) => sessLatest.current.beginRename(s),
+    commitRename: (s) => sessLatest.current.commitRename(s),
+    cancelRename: () => sessLatest.current.setEditingSessionId(null),
+    draft: (t) => sessLatest.current.setDraftTitle(t),
+    menu: (sid) => sessLatest.current.setSessMenuFor(sid),
+    pin: (ws, sid, p) => sessLatest.current.onPinSession?.(ws, sid, p),
+    close: (sid) => sessLatest.current.onCloseSession?.(sid),
+  }), [])
+
   const collapsed = !hideHeader && !open
   return (
     <div className={`ws-group${collapsed ? ' closed' : ''}${draggable ? ' flat' : ''}`}>
@@ -414,69 +428,34 @@ function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, dr
                   {(() => {
                     const itemSessions = sessionsByWs![item.id]
                     const multi = itemSessions.length > 1
+                    const now = Date.now()
+                    // ★每一行都是 memo 过的 SessionRow,这里只递原始值 + 一份稳定的 act:
+                    //  App 任何一次重渲(流式事件、计时器、设置回写…)都会走到这儿,几百行会话
+                    //  若每次都整行重画,点一下工作区 / 会话就要等上百毫秒。
                     return itemSessions.map(s => {
+                      const pinned = isPinned(pinnedSessions, item.id, s.id)
+                      const running = !!runningSessionIds?.has(s.id)
                       const editing = editingSessionId === s.id
                       return (
-                        <button
+                        <SessionRow
                           key={s.id}
-                          className={`ws-sess${s.id === activeSessionId && !(pinSelected && isPinned(pinnedSessions, item.id, s.id)) ? ' on' : ''}${runningSessionIds?.has(s.id) ? ' is-running' : ''}`}
-                          title={s.title}
-                          onClick={() => { onPickInTree?.(); onSwitchSession?.(item.id, s.id) }}
-                          onDoubleClick={e => { e.stopPropagation(); beginRename(s) }}
-                          onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setSessMenuFor(s.id) }}
-                        >
-                          {sessMenuFor === s.id && (
-                            <SessionMenu
-                              pinned={isPinned(pinnedSessions, item.id, s.id)}
-                              onPin={onPinSession ? p => onPinSession(item.id, s.id, p) : undefined}
-                              onRename={onRenameSession ? () => beginRename(s) : undefined}
-                              onClose={multi && onCloseSession ? () => onCloseSession(s.id) : undefined}
-                              onOpenChange={o => { if (!o) setSessMenuFor(null) }}
-                            />
-                          )}
-                          {/* 未读复用这颗本来就有的会话圆点(让它亮起来),不再在行尾另加一颗 —— 一行里两颗
-                              圆点既冗余又把时间挤到中间。运行中优先于未读:正在跑的那颗要保持脉冲。 */}
-                          <span className={'sd ' + s.mode
-                            + (runningSessionIds?.has(s.id) ? ' run'
-                              : isSessionUnread(unread, item.id, s.id) ? ' unread' : '')} />
-                          <span className="ws-sess-ico" aria-hidden="true">{BUBBLE_ICON}</span>
-                          {editing ? (
-                            <input
-                              className="ws-sess-edit"
-                              value={draftTitle}
-                              autoFocus
-                              onClick={e => e.stopPropagation()}
-                              onChange={e => setDraftTitle(e.target.value)}
-                              onBlur={() => commitRename(s)}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') { e.preventDefault(); commitRename(s) }
-                                if (e.key === 'Escape') { e.preventDefault(); setEditingSessionId(null) }
-                              }}
-                            />
-                          ) : (
-                            <span className="ws-sess-name">{s.title}</span>
-                          )}
-                          {/* #2: accent(focus) 与 run(running) 在所有主题里几乎同色,单靠底色/左条分不清「当前查看」与
-                              「正在跑 agent」。用正交通道:焦点=实心左条(CSS),运行=脉冲点 + 这个「运行中」标签(动效+文字)。 */}
-                          {/* 有状态时,时间那一格换成一枚图标(运行中 / 等你确认 / 等你输入);平时是时间。 */}
-                          {!editing && (() => {
-                            const st = sessionState(s.id, runningSessionIds, gateSessionIds?.confirm, gateSessionIds?.input, gateSessionIds?.limit)
-                            return st
-                              ? <SessionStateIcon state={st} />
-                              : <span className="ws-sess-time" title="最后对话时间">{fmtShortTime(s.lastMessageAt ?? s.createdAt, Date.now())}</span>
-                          })()}
-                          {(() => { const b = sessionBadge(s); return b.kind !== 'new'
-                            ? <span className={`ws-sess-badge ${b.kind}`}>{b.label}</span> : null })()}
-                          {multi && (
-                            <span
-                              className="ws-sess-x"
-                              title="关闭会话"
-                              onClick={e => { e.stopPropagation(); onCloseSession?.(s.id) }}
-                            >
-                              {X_ICON}
-                            </span>
-                          )}
-                        </button>
+                          wsId={item.id}
+                          s={s}
+                          on={s.id === activeSessionId && !(pinSelected && pinned)}
+                          running={running}
+                          unread={!running && isSessionUnread(unread, item.id, s.id)}
+                          state={sessionState(s.id, runningSessionIds, gateSessionIds?.confirm, gateSessionIds?.input, gateSessionIds?.limit)}
+                          timeLabel={fmtShortTime(s.lastMessageAt ?? s.createdAt, now)}
+                          multi={multi}
+                          editing={editing}
+                          draftTitle={editing ? draftTitle : ''}
+                          menuOpen={sessMenuFor === s.id}
+                          pinned={pinned}
+                          canPin={!!onPinSession}
+                          canRename={!!onRenameSession}
+                          canClose={!!onCloseSession}
+                          act={sessAct}
+                        />
                       )
                     })
                   })()}
@@ -489,6 +468,109 @@ function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, dr
     </div>
   )
 }
+
+interface SessionRowAct {
+  open: (wsId: string, sid: string) => void
+  beginRename: (s: ChatSession) => void
+  commitRename: (s: ChatSession) => void
+  cancelRename: () => void
+  draft: (title: string) => void
+  menu: (sid: string | null) => void
+  pin: (wsId: string, sid: string, pinned: boolean) => void
+  close: (sid: string) => void
+}
+
+interface SessionRowProps {
+  wsId: string
+  s: ChatSession
+  on: boolean
+  running: boolean
+  unread: boolean
+  state: SessionState | null
+  timeLabel: string
+  multi: boolean
+  editing: boolean
+  draftTitle: string
+  menuOpen: boolean
+  pinned: boolean
+  canPin: boolean
+  canRename: boolean
+  canClose: boolean
+  act: SessionRowAct
+}
+
+/**
+ * ★会话对象每次广播 / IPC 返回都是**新的**(主进程整份重发),按引用比 memo 永远失效 ——
+ *  这里只比这一行真正画出来的那几个字段。
+ */
+function sameSessionRow(a: SessionRowProps, b: SessionRowProps): boolean {
+  for (const k of Object.keys(a) as (keyof SessionRowProps)[]) {
+    if (k !== 's' && a[k] !== b[k]) return false
+  }
+  const x = a.s, y = b.s
+  return x === y || (x.id === y.id && x.title === y.title && x.mode === y.mode && x.readonly === y.readonly
+    && !!x.external === !!y.external && x.continuedFrom === y.continuedFrom)
+}
+
+/** 「按工作区」视图里的一条会话。 */
+const SessionRow = memo(function SessionRow({ wsId, s, on, running, unread, state, timeLabel, multi, editing, draftTitle, menuOpen, pinned, canPin, canRename, canClose, act }: SessionRowProps) {
+  const b = sessionBadge(s)
+  return (
+    <button
+      className={`ws-sess${on ? ' on' : ''}${running ? ' is-running' : ''}`}
+      title={s.title}
+      onClick={() => act.open(wsId, s.id)}
+      onDoubleClick={e => { e.stopPropagation(); act.beginRename(s) }}
+      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); act.menu(s.id) }}
+    >
+      {menuOpen && (
+        <SessionMenu
+          pinned={pinned}
+          onPin={canPin ? p => act.pin(wsId, s.id, p) : undefined}
+          onRename={canRename ? () => act.beginRename(s) : undefined}
+          onClose={multi && canClose ? () => act.close(s.id) : undefined}
+          onOpenChange={o => { if (!o) act.menu(null) }}
+        />
+      )}
+      {/* 未读复用这颗本来就有的会话圆点(让它亮起来),不再在行尾另加一颗 —— 一行里两颗
+          圆点既冗余又把时间挤到中间。运行中优先于未读:正在跑的那颗要保持脉冲。 */}
+      <span className={'sd ' + s.mode + (running ? ' run' : unread ? ' unread' : '')} />
+      <span className="ws-sess-ico" aria-hidden="true">{BUBBLE_ICON}</span>
+      {editing ? (
+        <input
+          className="ws-sess-edit"
+          value={draftTitle}
+          autoFocus
+          onClick={e => e.stopPropagation()}
+          onChange={e => act.draft(e.target.value)}
+          onBlur={() => act.commitRename(s)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') { e.preventDefault(); act.commitRename(s) }
+            if (e.key === 'Escape') { e.preventDefault(); act.cancelRename() }
+          }}
+        />
+      ) : (
+        <span className="ws-sess-name">{s.title}</span>
+      )}
+      {/* #2: accent(focus) 与 run(running) 在所有主题里几乎同色,单靠底色/左条分不清「当前查看」与
+          「正在跑 agent」。用正交通道:焦点=实心左条(CSS),运行=脉冲点 + 这个「运行中」标签(动效+文字)。 */}
+      {/* 有状态时,时间那一格换成一枚图标(运行中 / 等你确认 / 等你输入);平时是时间。 */}
+      {!editing && (state
+        ? <SessionStateIcon state={state} />
+        : <span className="ws-sess-time" title="最后对话时间">{timeLabel}</span>)}
+      {b.kind !== 'new' ? <span className={`ws-sess-badge ${b.kind}`}>{b.label}</span> : null}
+      {multi && (
+        <span
+          className="ws-sess-x"
+          title="关闭会话"
+          onClick={e => { e.stopPropagation(); act.close(s.id) }}
+        >
+          {X_ICON}
+        </span>
+      )}
+    </button>
+  )
+}, sameSessionRow)
 
 interface ArchiveDockProps {
   items: WorkspaceItem[]
@@ -602,17 +684,39 @@ function RecentRowButton({ r, now, activeId, activeSessionId, runningSessionIds,
   )
 }
 
+type RecentRowProps = Parameters<typeof RecentRowButton>[0]
+/**
+ * 「最近」列表专用的 memo 版:比的是这一行**画出来的结果**(选中 / 运行 / 未读 / 色相 / 时间文字 / 标题),
+ * 不比 Set、行对象这些每次重渲都换新的引用。★只给不带 children / tail / lead / onContextMenu 的行用。
+ */
+function sameRecentRow(a: RecentRowProps, b: RecentRowProps): boolean {
+  const x = a.r, y = b.r, id = y.session.id
+  return a.onSwitchSession === b.onSwitchSession && a.className === b.className
+    && !a.children && !b.children && !a.tail && !b.tail && !a.lead && !b.lead && !a.onContextMenu && !b.onContextMenu
+    && x.wsId === y.wsId && x.wsName === y.wsName && x.session.id === id && x.session.title === y.session.title
+    && (x.wsId === a.activeId && x.session.id === a.activeSessionId) === (y.wsId === b.activeId && id === b.activeSessionId)
+    && !!a.runningSessionIds?.has(x.session.id) === !!b.runningSessionIds?.has(id)
+    && isSessionUnread(a.unread, x.wsId, x.session.id) === isSessionUnread(b.unread, y.wsId, id)
+    && wsHue(x.wsName, a.workspaceHues?.[x.wsId]) === wsHue(y.wsName, b.workspaceHues?.[y.wsId])
+    && (x.at === y.at && a.now === b.now || fmtShortTime(x.at, a.now) === fmtShortTime(y.at, b.now))
+}
+const RecentRowMemo = memo(RecentRowButton, sameRecentRow)
+
 /** 「最近」视图和搜索结果里的会话:两行,第二行是所属工作区(彩色小方块 + 名字)和时间。 */
-function RecentList({ rows, grouped, activeId, activeSessionId, runningSessionIds, unread, workspaceHues, onSwitchSession }: RecentListProps) {
+function RecentList({ rows, grouped, activeId, activeSessionId, runningSessionIds, unread, workspaceHues, onSwitchSession: onSwitchProp }: RecentListProps) {
   const now = Date.now()
   const buckets = grouped ? bucketRecent(rows, now) : [{ label: '', rows }]
+  // 上层每次递来的都是新闭包;包成一个不变的转发,行的 memo 才挡得住。
+  const switchRef = useRef(onSwitchProp)
+  switchRef.current = onSwitchProp
+  const onSwitchSession = useMemo(() => (w: string, sid: string) => switchRef.current?.(w, sid), [])
   return (
     <>
       {buckets.map(b => (
         <div key={b.label || 'all'} className="sb-recent-group">
           {b.label && <div className="sb-sec">{b.label}</div>}
           {b.rows.map(r => (
-            <RecentRowButton key={`${r.wsId}::${r.session.id}`} r={r} now={now} activeId={activeId} activeSessionId={activeSessionId}
+            <RecentRowMemo key={`${r.wsId}::${r.session.id}`} r={r} now={now} activeId={activeId} activeSessionId={activeSessionId}
               runningSessionIds={runningSessionIds} unread={unread} workspaceHues={workspaceHues} onSwitchSession={onSwitchSession} />
           ))}
         </div>
@@ -783,7 +887,11 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
     window.addEventListener(FOCUS_SIDEBAR_SEARCH, focus)
     return () => window.removeEventListener(FOCUS_SIDEBAR_SEARCH, focus)
   }, [])
-  const allWs = groups.flatMap(g => g.items).filter(i => !i.archived).map(i => ({ id: i.id, name: i.name }))
+  const allWsRaw = groups.flatMap(g => g.items).filter(i => !i.archived).map(i => ({ id: i.id, name: i.name }))
+  // ★按内容稳住引用:groups 每次重渲都是新数组,下面「最近」那一大串排序 / 分桶靠它做 memo 依赖。
+  const allWsKey = allWsRaw.map(w => `${w.id}\u0000${w.name}`).join('\u0001')
+  const allWs = useMemo(() => allWsRaw, [allWsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const recent = useMemo(() => (view === 'recent' && !collapsed ? recentRows(allWs, sessionsByWs) : []), [view, collapsed, allWs, sessionsByWs])
   const results = searching ? searchSidebar(query, allWs, sessionsByWs) : null
   const content = useContentSearch(query, allWs.map(w => w.id), searchContent)
   const [contentShown, setContentShown] = useState(CONTENT_PAGE)
@@ -898,7 +1006,7 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
         ) : view === 'recent' && !collapsed ? (
           <>
             {pinnedBlock}
-            <RecentList rows={recentRows(allWs, sessionsByWs)} grouped activeId={activeId} activeSessionId={pinSelected ? undefined : activeSessionId}
+            <RecentList rows={recent} grouped activeId={activeId} activeSessionId={pinSelected ? undefined : activeSessionId}
               runningSessionIds={runningSessionIds} unread={unread ?? EMPTY_UNREAD} workspaceHues={workspaceHues}
               onSwitchSession={(w, sid) => { setPickedInTree(true); onSwitchSession?.(w, sid) }} />
           </>

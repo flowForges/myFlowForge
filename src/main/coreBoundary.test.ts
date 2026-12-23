@@ -34,6 +34,7 @@ const SHELL_ALLOWLIST = [
   'windows/mainWindow.ts',
   'windows/petWindow.ts',
   'windows/settingsWindow.ts',   // 设置独立窗口(BrowserWindow)
+  'windows/screenshot.ts',       // 截图发给 AI(剪贴板 / screencapture)
   'windows/windowRegistry.ts',
 ].sort()
 

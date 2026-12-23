@@ -1,6 +1,6 @@
 import { execa } from 'execa'
-import { existsSync } from 'node:fs'
-import { isAbsolute } from 'node:path'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
 import type { AgentProvider } from './types'
 import type { ProviderInfo, ModelInfo } from '@shared/types'
 import { BUILTIN_IDS as CATALOG_BUILTIN_IDS, getBuiltinProvider } from '@shared/providerCatalog'
@@ -21,12 +21,53 @@ let codexFastTierRefreshed = false
 export function resetCodexFastTierRefresh(): void { codexFastTierRefreshed = false }
 const BUILTIN_IDS = new Set(CATALOG_BUILTIN_IDS)
 
+/**
+ * ★起 CLI 的检测(--version / 登录状态 / 模型列表)同一时刻最多跑这么多个。
+ *  用户 2026-12-23:「每次启动 app 会占很大的内存,电脑很卡」—— 启动时十几个 node CLI 同时冷启动,
+ *  每个 100~300MB,一齐压上来。排队跑,峰值就只有两三个的量。
+ */
+const SPAWN_SLOTS = 3
+let spawnActive = 0
+const spawnWaiters: (() => void)[] = []
+/** 占一个槽跑 fn。超时由调用方的 withTimeout 管 —— 这里在 fn 结束 **或** 超时那一刻就让出槽。 */
+async function gated<T>(fn: () => Promise<T>, ms: number, fallback: T): Promise<T> {
+  if (spawnActive >= SPAWN_SLOTS) await new Promise<void>(r => spawnWaiters.push(r))
+  spawnActive++
+  try { return await withTimeout(fn(), ms, fallback) } finally {
+    spawnActive--
+    spawnWaiters.shift()?.()
+  }
+}
+
+/** bin 真实文件的修改时间:CLI 更新过,这个就会变。读不到返回 undefined。 */
+export function binMtime(binPath: string): number | undefined {
+  try { return statSync(realpathSync(binPath)).mtimeMs } catch { return undefined }
+}
+
 // Resolve a bin name to its absolute path (so the UI can show *where* it was found).
 // Already-absolute paths pass through; bare names are looked up on PATH (which/where per platform).
 async function resolveBinPath(bin: string | undefined, env: NodeJS.ProcessEnv): Promise<string> {
   if (!bin) return ''
   if (isAbsolute(bin)) return bin
   return (await lookupBin(bin, env)) ?? bin
+}
+
+/**
+ * 不跑 CLI,直接从安装位置读版本:npm 装的读 node_modules 里它那个包的 package.json;
+ * claude 官方安装版的真实路径是 ~/.local/share/claude/versions/<版本>。读不到返回 undefined。
+ */
+export function versionFromInstall(binPath: string): string | undefined {
+  let real: string
+  try { real = realpathSync(binPath) } catch { return undefined }
+  const norm = real.replace(/\\/g, '/')
+  const native = norm.match(/\/versions\/(\d+\.\d+\.\d+[^/]*)$/)
+  if (native) return native[1]
+  const m = norm.match(/^(.*?\/node_modules\/(?:@[^/]+\/)?[^/]+)\//)
+  if (!m) return undefined
+  try {
+    const v = (JSON.parse(readFileSync(join(m[1], 'package.json'), 'utf8')) as { version?: unknown }).version
+    return typeof v === 'string' && v ? v : undefined
+  } catch { return undefined }
 }
 
 // Resolve to `fallback` if the promise neither resolves nor rejects within `ms`.
@@ -60,7 +101,7 @@ export interface DetectOptions {
   // known-good agent. A force detect passes false to honor the probe and clear genuinely-gone CLIs.
   trustPersisted?: boolean
   // Injectable for tests: persist the detection snapshot. Defaults to writing agents.json.
-  persist?: (updates: { id: string; installed: boolean; binPath: string; version: string; at: number }[]) => void
+  persist?: (updates: { id: string; installed: boolean; binPath: string; version: string; at: number; mtime?: number }[]) => void
   /**
    * 可注入:查登录状态。默认走 `credProbe.probeAuth`。
    * ★只对**已装上**的 provider 查 —— 没装的 CLI 问它登录没有毫无意义,还白花一次 spawn。
@@ -91,19 +132,28 @@ export async function detectProviders(
   const persist = opts.persist ?? defaultPersist
 
   const defaultSchedule = (providerId: string, providers: Record<string, AgentProvider>, provEnv: NodeJS.ProcessEnv) => {
-    void refreshProviderModels(providerId, providers, provEnv).then(() => opts.broadcast?.())
+    void gated(() => refreshProviderModels(providerId, providers, provEnv), 60_000, undefined).then(() => opts.broadcast?.())
   }
   const scheduleRefresh = opts.scheduleRefresh ?? defaultSchedule
 
   const NOT_INSTALLED: CliProbe = { installed: false, version: '' }
-  const persistUpdates: { id: string; installed: boolean; binPath: string; version: string; at: number }[] = []
+  const persistUpdates: { id: string; installed: boolean; binPath: string; version: string; at: number; mtime?: number }[] = []
   const infos = await Promise.all(Object.values(registry).map(async (p) => {
     const provCfg = agentsCfg.providers.find(c => c.id === p.id)
     // Single `--version` spawn per bin gives both installed + version (all current providers'
     // detect() is exactly `execa(bin, ['--version'])`, and getCliVersion used to re-spawn it).
     // If the probe says "not installed", still fall back to p.detect() so providers with
     // custom detection logic (or bin-less test fakes) keep working.
-    const probe = p.bin ? await withTimeout(probeCli(p.bin, env), timeoutMs, NOT_INSTALLED) : NOT_INSTALLED
+    // ★快路:上次检测到了、程序文件一点没动(修改时间对得上)→ 版本号照用,不再起一次 CLI。
+    //  CLI 一更新,真实文件就换了,时间对不上,自然会重新问。只在非强制检测时走(重新检测照旧全问一遍)。
+    const cachedBin = provCfg?.detectedInstalled && provCfg.detectedBinPath && provCfg.detectedVersion && provCfg.detectedMtime
+      ? provCfg.detectedBinPath : ''
+    const fresh = trustPersisted && !!cachedBin && !!p.bin
+      && binMtime(cachedBin) === provCfg!.detectedMtime
+      && await resolveBinPath(p.bin, env) === cachedBin
+    const probe: CliProbe = fresh
+      ? { installed: true, version: provCfg!.detectedVersion! }
+      : p.bin ? await gated(() => probeCli(p.bin!, env), timeoutMs, NOT_INSTALLED) : NOT_INSTALLED
     const probeInstalled = probe.installed || await withTimeout(p.detect(), timeoutMs, false)
     // Definitive presence check (which/abs-path exists) — distinct from `probeInstalled`, which
     // conflates "genuinely absent" with "present but --version flaked/timed out".
@@ -120,12 +170,14 @@ export async function detectProviders(
     if (probeInstalled) {
       binPath = await resolveBinPath(p.bin, env)
       version = probe.version
-      persistUpdates.push({ id: p.id, installed: true, binPath, version, at: nowMs })
+      persistUpdates.push({ id: p.id, installed: true, binPath, version, at: nowMs, mtime: binMtime(binPath) })
     } else if (present && (wasInstalled || installed)) {
       // Bin is definitively there but --version flaked/timed out: refresh the resolved path, keep
       // the last-known version, do NOT wipe (this is the force-reset-safe path).
       binPath = await resolveBinPath(p.bin, env)
-      version = provCfg?.detectedVersion ?? ''
+      // ★刚更新完的 CLI 第一次 --version 常常很慢(系统要先扫一遍新二进制),超时了就沿用老版本号 ——
+      //  于是「更新完回来还是有新版」。先从安装目录读真实版本,读不到才用记住的。
+      version = versionFromInstall(binPath) ?? provCfg?.detectedVersion ?? ''
       persistUpdates.push({ id: p.id, installed: true, binPath, version, at: nowMs })
     } else if (!trustPersisted && wasInstalled) {
       // Explicit 重新检测 AND the bin is definitively absent → clear the sticky flag (genuinely gone).
@@ -141,14 +193,14 @@ export async function detectProviders(
     // ★登录状态和模型列表一起并发拿(都只在装上了才有意义)。
     //  ★`withTimeout` 兜一层:一个卡住的 `<bin> auth status` 不能把整排 agent 拖没。
     const auth: AuthState = installed
-      ? await withTimeout(probeAuthState(p.id, p.bin, env), timeoutMs, 'unknown' as AuthState)
+      ? await gated(() => probeAuthState(p.id, p.bin, env), timeoutMs, 'unknown' as AuthState)
       : 'unknown'
 
     let models: ModelInfo[] = []
     if (installed) {
       const cachedModels = provCfg?.modelsCache ?? []
       const fetchedAt = provCfg?.modelsFetchedAt ?? 0
-      models = cachedModels.length > 0 ? cachedModels : await p.listModels(env).catch(() => [])
+      models = cachedModels.length > 0 ? cachedModels : await gated(() => p.listModels(env).catch(() => [] as ModelInfo[]), timeoutMs, [] as ModelInfo[])
       // ★codex 的缓存若是在「快速档」字段出现之前写的(没有一条带 fastTier),也当过期刷一次 ——
       //  否则老用户要等满 7 天,输入框上的「⚡ 快速」chip 才会出现。刷过之后每条都有 fastTier,不会反复刷。
       //  ★每个进程只为这个原因刷一次:~/.codex/models_cache.json 不在时 listModelsLive 返回 [],刷新保留旧缓存,
@@ -179,15 +231,16 @@ export async function detectProviders(
 
 // Merge detection snapshots into agents.json (creating provider entries as needed). Only writes when
 // something actually changed, to avoid churning the file on every detect.
-function defaultPersist(updates: { id: string; installed: boolean; binPath: string; version: string; at: number }[]): void {
+function defaultPersist(updates: { id: string; installed: boolean; binPath: string; version: string; at: number; mtime?: number }[]): void {
   try {
     const cfg = readAgentsConfig()
     let changed = false
     for (const u of updates) {
       let pc = cfg.providers.find(c => c.id === u.id)
       if (!pc) { pc = { id: u.id, binOverride: '', env: {}, modelsCache: [], modelsFetchedAt: 0 }; cfg.providers.push(pc) }
-      if (pc.detectedInstalled !== u.installed || pc.detectedVersion !== u.version || pc.detectedBinPath !== u.binPath) {
+      if (pc.detectedInstalled !== u.installed || pc.detectedVersion !== u.version || pc.detectedBinPath !== u.binPath || pc.detectedMtime !== u.mtime) {
         pc.detectedInstalled = u.installed; pc.detectedBinPath = u.binPath; pc.detectedVersion = u.version; pc.detectedAt = u.at
+        if (u.mtime !== undefined) pc.detectedMtime = u.mtime; else delete pc.detectedMtime
         changed = true
       }
     }

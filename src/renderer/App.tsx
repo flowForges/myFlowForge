@@ -194,28 +194,29 @@ export function App() {
   // load/reload, so without this the sidebar's relative time stays stale right after a new turn. Any
   // chat-queue event for a workspace stamps it "now" so its sidebar time refreshes to 刚刚 immediately.
   const [recentActivity, setRecentActivity] = useState<Map<string, number>>(new Map())
-  useEffect(() => {
-    const off = window.forge.onChatQueueEvent((e: ChatQueueEvent) => {
-      setBusyWs(prev => {
-        const live = workspaceLive(e)
-        if (live === prev.has(e.workspacePath)) return prev
-        const n = new Set(prev)
-        if (live) n.add(e.workspacePath); else n.delete(e.workspacePath)
-        return n
-      })
-      setRunningSessByWs(prev => {
-        const cur = prev.get(e.workspacePath)
-        const next = liveChatSessions(e)
-        // Skip the state churn when the running-session set is unchanged (order-insensitive).
-        if ((cur ?? []).length === next.length && (cur ?? []).every(s => next.includes(s))) return prev
-        const n = new Map(prev)
-        if (next.length) n.set(e.workspacePath, next); else n.delete(e.workspacePath)
-        return n
-      })
-      setRecentActivity(prev => { const n = new Map(prev); n.set(e.workspacePath, Date.now()); return n })
+  const applyQueueEvent = useCallback((e: ChatQueueEvent, stamp = true) => {
+    setBusyWs(prev => {
+      const live = workspaceLive(e)
+      if (live === prev.has(e.workspacePath)) return prev
+      const n = new Set(prev)
+      if (live) n.add(e.workspacePath); else n.delete(e.workspacePath)
+      return n
     })
-    return () => { off() }
+    setRunningSessByWs(prev => {
+      const cur = prev.get(e.workspacePath)
+      const next = liveChatSessions(e)
+      // Skip the state churn when the running-session set is unchanged (order-insensitive).
+      if ((cur ?? []).length === next.length && (cur ?? []).every(s => next.includes(s))) return prev
+      const n = new Map(prev)
+      if (next.length) n.set(e.workspacePath, next); else n.delete(e.workspacePath)
+      return n
+    })
+    if (stamp) setRecentActivity(prev => { const n = new Map(prev); n.set(e.workspacePath, Date.now()); return n })
   }, [])
+  useEffect(() => {
+    const off = window.forge.onChatQueueEvent((e: ChatQueueEvent) => applyQueueEvent(e))
+    return () => { off() }
+  }, [applyQueueEvent])
   // User feedback (2026-07-20): a RUNNING workflow's session dot didn't light. `engine.run.sessionId`
   // below only covers the LEGACY orchestrator run — now unreachable (run2 is the sole workflow path),
   // so a run2 run's owning session never lit. Track each workspace's live run2 run's owning session
@@ -388,6 +389,17 @@ export function App() {
   const [sidebarSearching, setSidebarSearching] = useState(false)
   const sidebarView = settings?.appearance.sidebarView ?? 'workspaces'
   const allLivePaths = useMemo(() => home.workspaces.filter(w => !w.archived).map(w => w.path), [home.workspaces])
+  // chatQueueEvent 只在变化时才发:页面重新加载 / 工作区列表刚到时,已经在跑的轮次不会再来一次事件,
+  // 侧栏的运行图标就一直不亮。这里按工作区拉一次现状补上(不算「刚有动静」,不刷新时间)。
+  const livePathsKey = allLivePaths.join('\n')
+  useEffect(() => {
+    let dead = false
+    for (const p of allLivePaths) {
+      void window.forge.chatQueueState?.({ workspacePath: p }).then(e => { if (!dead && e) applyQueueEvent(e, false) }, () => {})
+    }
+    return () => { dead = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [livePathsKey, applyQueueEvent])
   /**
    * 拉哪些工作区的会话。★以前只拉「展开了的」那几个 —— 于是点开一个工作区要等一次 IPC 往返,
    *  看起来像「点一下没反应、再点一下才出来」。会话列表本身很小(一个 json),一次全拉:
@@ -400,7 +412,8 @@ export function App() {
   const sessionsByWs = useSessionsMulti(sessionPaths, hostKey)
   // Merge active workspace's live sessions (from useSessions) so active-ws session ops remain instant.
   // 空的实时列表不覆盖缓存 —— 切换工作区那一帧会话行不能整段消失,见 sessionsMap.ts。
-  const sessionsMap = mergeActiveSessions(sessionsByWs, activeWsId, sessions.sessions)
+  // ★memo:不 memo 的话每次 App 重渲都是一份新对象,侧栏 / 首页拿到的永远是「变了」。
+  const sessionsMap = useMemo(() => mergeActiveSessions(sessionsByWs, activeWsId, sessions.sessions), [sessionsByWs, activeWsId, sessions.sessions])
   // Session ids with something actually executing right now: an in-flight chat turn (per-workspace, from
   // the chat queue) plus the live orchestrator run (which carries its own sessionId). Drives the sidebar
   // per-session dot so multiple concurrently-running sessions each light up, not just the workspace pill.
@@ -428,7 +441,7 @@ export function App() {
     for (const sid of run2SessByWs.values()) s.add(sid) // live run2 workflow's owning session (see above)
     return s
   }, [runningSessByWs, engine.run?.status, engine.run?.sessionId, run2SessByWs])
-  const onToggleExpand = (id: string) => setExpandedWs(s => { const n = toggleExpanded(s, id); saveExpanded([...n]); return n })
+  const onToggleExpand = useCallback((id: string) => setExpandedWs(s => { const n = toggleExpanded(s, id); saveExpanded([...n]); return n }), [])
   // Entering a workspace (after create / navigate) should open it expanded so its session list — and the
   // just-restored active session — are visible without a second click. Add-only (never collapses).
   const expandWorkspace = (id: string) => setExpandedWs(s => { const n = ensureExpanded(s, id); if (n !== s) saveExpanded([...n]); return n })
@@ -861,7 +874,7 @@ export function App() {
               setActiveId(wsId); setView('ws')
             })()
           }}
-          expandedIds={new Set(expandedPaths)}
+          expandedIds={expandedWs}
           sessionsByWs={sessionsMap}
           runningSessionIds={runningSessionIds}
           onToggleExpand={onToggleExpand}
