@@ -10,8 +10,10 @@ describe('settingsFrame', () => {
   it('keeps the header reachable when dragged far away', () => {
     const size = { w: 760, h: 560 }
     // centred left edge = 420, top = 220
-    expect(clampOffset({ x: -5000, y: -5000 }, size, 1600, 1000)).toEqual({ x: 80 - 760 - 420, y: -220 })
-    expect(clampOffset({ x: 5000, y: 5000 }, size, 1600, 1000)).toEqual({ x: 1600 - 80 - 420, y: 1000 - 50 - 220 })
+    expect(clampOffset({ x: -5000, y: -5000 }, size, 1600, 1000)).toEqual({ x: -404, y: -204 })
+    expect(clampOffset({ x: 5000, y: 5000 }, size, 1600, 1000)).toEqual({ x: 404, y: 204 })
+    // 比 app 还大:钉在中间
+    expect(clampOffset({ x: 300, y: 300 }, { w: 1700, h: 1100 }, 1600, 1000)).toEqual({ x: 0, y: 0 })
     expect(clampOffset({ x: 30, y: -40 }, size, 1600, 1000)).toEqual({ x: 30, y: -40 })
   })
   it('parses a stored size and rejects junk', () => {

@@ -52,17 +52,17 @@ describe('WorkspaceView — 当前对话只渲染最近 N 条', () => {
     expect(chat(container).queryByText('第0条')).toBeNull()                       // 修前:这条也会被渲染出来
     expect(chat(container).getByText(`第${TOTAL - LIVE_WINDOW}条`)).toBeTruthy()  // 窗口里最早的那条在
     expect(chat(container).queryByText(`第${TOTAL - LIVE_WINDOW - 1}条`)).toBeNull()
-    expect(screen.getByRole('button', { name: `加载更早 ${TOTAL - LIVE_WINDOW} 条` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: `↑ 还有 ${TOTAL - LIVE_WINDOW} 条更早的消息` })).toBeTruthy()
   }, 60_000)
 
   it('点「加载更早」把更早的放出来;放完之后按钮消失', async () => {
     const { container } = render(<WorkspaceView engine={engine} providers={providers} workspacePath="/ws" />)
-    const btn = await screen.findByRole('button', { name: `加载更早 ${TOTAL - LIVE_WINDOW} 条` }, { timeout: 15_000 })
+    const btn = await screen.findByRole('button', { name: `↑ 还有 ${TOTAL - LIVE_WINDOW} 条更早的消息` }, { timeout: 15_000 })
     fireEvent.click(btn)
     // 一步放出 LIVE_WINDOW_STEP 条,这里一步就够把 25 条全放出来
     expect(TOTAL - LIVE_WINDOW).toBeLessThanOrEqual(LIVE_WINDOW_STEP)
     await waitFor(() => expect(chat(container).getByText('第0条')).toBeTruthy(), { timeout: 15_000 })
-    expect(screen.queryByRole('button', { name: /加载更早/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /更早的消息/ })).toBeNull()
   }, 60_000)
 
   it('不长的会话不出按钮,一条不少(日常对话一个像素都不变)', async () => {
@@ -70,6 +70,6 @@ describe('WorkspaceView — 当前对话只渲染最近 N 条', () => {
     ;(window as any).forge.chatHistory = vi.fn(async () => short)
     const { container } = render(<WorkspaceView engine={engine} providers={providers} workspacePath="/ws" />)
     await waitFor(() => expect(chat(container).getByText('第0条')).toBeTruthy(), { timeout: 15_000 })
-    expect(screen.queryByRole('button', { name: /加载更早/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /更早的消息/ })).toBeNull()
   }, 60_000)
 })

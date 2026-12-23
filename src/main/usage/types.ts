@@ -1,5 +1,5 @@
-import type { StatusbarUsage } from '@shared/plugins'
-export type { StatusbarUsage }
+import type { StatusbarUsage, NamedUsageWindow, UsageCredits } from '@shared/plugins'
+export type { StatusbarUsage, NamedUsageWindow, UsageCredits }
 
 export type UsageWindow = { used: number; limit: number; resetAt?: number }
 

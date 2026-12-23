@@ -11,7 +11,7 @@ import type { PushKind } from './message'
  * ★形状照着 `botBridge.observe` 来 —— 那份已经把这四路的边角踩完了。
  */
 
-type ChatEventLike = { workspacePath?: string; sessionId?: string | null; type?: string; id?: string }
+type ChatEventLike = { workspacePath?: string; sessionId?: string | null; type?: string; id?: string; note?: boolean }
 type Run2EventLike = { workspacePath?: string; event?: { id?: string; kind?: string } }
 
 type GateEventLike = {
@@ -41,7 +41,7 @@ export function pushEventFrom(channel: string, payload: unknown): PushSource | n
     if (!target.workspacePath) return null
     if (p.type === 'confirm-request') return { kind: 'confirm', target, eventId: p.id }
     if (p.type === 'ask-request') return { kind: 'ask', target, eventId: p.id }
-    if (p.type === 'done') return { kind: 'done', target }
+    if (p.type === 'done' && !p.note) return { kind: 'done', target }
     return null
   }
 

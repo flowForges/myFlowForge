@@ -1,3 +1,4 @@
+import { effectiveProxy } from '../net/systemProxy'
 import { toBase64 } from '@shared/remote/e2e'
 import type { MethodTable } from '../ipc/invokeCtx'
 import { daemonTable } from '../ipc/channelRouting'
@@ -141,7 +142,7 @@ export function createRelayController(deps: {
         //  既不报错也不关闭,就是不回。2026-08-31 真机上就是这么卡住的。
         //  ★用 appProxy 不用 agentProxy:拨中转是**这个 app 自己**在上网(和字体、壁纸、
         //   更新检查同一类),不是 coding agent 的出口。
-        proxy: readSettings().appProxy,
+        proxy: effectiveProxy(readSettings().appProxy),
         onLog: log,
         onStatus: () => announce(),
       })

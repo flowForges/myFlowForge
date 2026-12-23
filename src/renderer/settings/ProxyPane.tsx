@@ -1,41 +1,90 @@
+import { useEffect, useState } from 'react'
 import { TermProxyPane } from './TermProxyPane'
 
 /**
- * 代理设置。★Q4:原本一个值同时被两拨人用 —— agent 的出口(跑在**那台机器**上)和 app 自身的
- * 网络(检查更新/拉壁纸/拉插件目录,由**你面前这台设备**发出)。远程之后这俩必然不同:
- * 云服务器不需要代理,你的笔记本需要。所以拆成两段,而且分属两边。
+ * 代理(2026-12-22 简化)。
  *
- * 复用同一个 TermProxyPane —— 它那套「检测出口 IP / 常用地址 / 如实的保存状态」是踩出来的,
- * 两段都该有,不该为了拆分重写一遍。
- *
- * ★★但复用必须把**标题和出口检测的对象**一起传下去。2026-09-11 用户原话:「有两套一模一样的
- *  设置代理和检查出口,很让人懵逼啊」—— 当时 TermProxyPane 自带写死的 `<h4>终端代理</h4>` 和
- *  同一句说明,这里又在它外面各摆了一个小标题,于是一屏上出现四个标题、两块长得完全一样的面板;
- *  更糟的是两个「检测出口 IP」按钮问的是同一条代理(主进程只认 agentProxy),下面那个在说谎。
+ * ★★用户:「本应用联网的作用是什么?」「公司有自己的代理软件,我们设置不了」。改成:
+ *  - 默认 **跟随系统**:系统里设了什么(含公司代理软件、PAC)就用什么;系统没设就直连。
+ *  - 每一行写的是**哪台机器**的代理。平时只有一行「代理」,本机的 agent 和 app 自己(更新、壁纸)都用它。
+ *  - 连着远程主机时多一行「<那台> 的代理」:那台上的 agent 用它(跟随**那台**的系统)。
+ *    本机这一行此时只管 app 自己的请求 —— 它们始终从你面前这台发出。
+ * 取值:'' / 'system' = 跟随系统,'direct' = 不走代理,其它 = 指定地址。
  */
-export function ProxyPane({ agentProxy, appProxy, onChange }: {
+type Mode = 'system' | 'direct' | 'custom'
+const modeOf = (v: string): Mode => (v === '' || v === 'system' ? 'system' : v === 'direct' ? 'direct' : 'custom')
+
+function ProxyChoice({ id, title, value, detected, onChange, scope }: {
+  id: string; title: string; value: string; detected?: string | null; onChange: (v: string) => void; scope: 'agent' | 'app'
+}) {
+  const mode = modeOf(value)
+  const [custom, setCustom] = useState(mode === 'custom' ? value : '')
+  useEffect(() => { if (modeOf(value) === 'custom') setCustom(value) }, [value])
+  const pick = (m: Mode) => {
+    if (m === 'system') onChange('system')
+    else if (m === 'direct') onChange('direct')
+    else onChange(custom || 'http://127.0.0.1:7897')
+  }
+  return (
+    <div className="set-group px-group">
+      <h4>{title}</h4>
+      <div className="px-modes" role="radiogroup" aria-label={title}>
+        {([['system', '跟随系统'], ['direct', '不走代理'], ['custom', '指定地址']] as const).map(([m, label]) => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} className={`px-mode${mode === m ? ' on' : ''}`} data-mode={m} onClick={() => pick(m)}>
+            <i />{label}
+            {m === 'system' && mode === 'system' && detected !== undefined && (
+              <span className="px-det">{detected ? detected : '系统里没设,直连'}</span>
+            )}
+          </button>
+        ))}
+      </div>
+      {mode === 'custom' && (
+        <TermProxyPane scope={scope} title="" desc="" termProxy={value} onChange={(v) => onChange(v || 'direct')} bare />
+      )}
+      {mode !== 'custom' && <ExitIp scope={scope} id={id} />}
+    </div>
+  )
+}
+
+function ExitIp({ scope, id }: { scope: 'agent' | 'app'; id: string }) {
+  const [st, setSt] = useState<'idle' | 'loading' | { ip: string; region: string; via: 'proxy' | 'direct' } | { error: string }>('idle')
+  return (
+    <div className="proxy-exitip" id={`exit-${id}`}>
+      <button type="button" className="btn-ghost" disabled={st === 'loading'} onClick={async () => {
+        setSt('loading')
+        try { setSt(await window.forge.checkExitIp(scope)) } catch { setSt({ error: '检测失败(超时或网络不可达)' }) }
+      }}>{st === 'loading' ? '检测中…' : '检测出口 IP'}</button>
+      {typeof st === 'object' && 'ip' in st && <span className="proxy-exitip-result">出口 IP <code>{st.ip}</code>{st.region ? ` · ${st.region}` : ''}<span className="proxy-exitip-via">{st.via === 'proxy' ? '(经代理)' : '(直连)'}</span></span>}
+      {typeof st === 'object' && 'error' in st && <span className="proxy-exitip-err">{st.error}</span>}
+    </div>
+  )
+}
+
+export function ProxyPane({ agentProxy, appProxy, onChange, remoteLabel }: {
   agentProxy: string
   appProxy: string
   onChange: (patch: { agentProxy?: string; appProxy?: string }) => void
+  /** 连着远程主机时那台的名字;本机时为 null。 */
+  remoteLabel?: string | null
 }) {
+  const [detected, setDetected] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (typeof window.forge?.netSystemProxy !== 'function') return
+    void window.forge.netSystemProxy().then((v) => setDetected(v || null)).catch(() => {})
+  }, [])
+  if (!remoteLabel) {
+    // 本机:一行管两样(agent + app 自己),写的时候两个字段一起写。
+    return (
+      <div>
+        <ProxyChoice id="local" scope="app" title="代理" value={appProxy} detected={detected}
+          onChange={(v) => onChange({ appProxy: v, agentProxy: v })} />
+      </div>
+    )
+  }
   return (
     <div>
-      <TermProxyPane
-        scope="agent"
-        title="编码代理的出口 · 跟机器走"
-        desc="agent(codex / claude 等)跑在你当前连着的那台机器上,这条是它访问外网时用的;切到别的主机会看到那台自己的设置。"
-        termProxy={agentProxy}
-        onChange={(v) => onChange({ agentProxy: v })}
-      />
-      <div style={{ marginTop: 24 }}>
-        <TermProxyPane
-          scope="app"
-          title="应用自身的网络 · 跟这台设备走"
-          desc="检查更新、下载字体、拉壁纸和宠物市场走的是这一条 —— 这些请求由你面前这台设备发出,和远程主机无关,连去哪台机器都不会变。"
-          termProxy={appProxy}
-          onChange={(v) => onChange({ appProxy: v })}
-        />
-      </div>
+      <ProxyChoice id="local" scope="app" title="代理" value={appProxy} detected={detected} onChange={(v) => onChange({ appProxy: v })} />
+      <ProxyChoice id="remote" scope="agent" title={`${remoteLabel} 的代理`} value={agentProxy} onChange={(v) => onChange({ agentProxy: v })} />
     </div>
   )
 }

@@ -19,14 +19,14 @@ describe('MessageStream windowing', () => {
     )
     const rows = container.querySelectorAll('.msg')
     expect(rows.length).toBe(60)
-    expect(screen.getByRole('button', { name: /加载更早/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /更早的消息/ })).toBeInTheDocument()
   })
 
   it('clicking 加载更早 increases rendered count by 50 (to 110)', () => {
     const { container } = render(
       <MessageStream messages={make200()} streamingIds={new Set()} windowSize={60} />,
     )
-    fireEvent.click(screen.getByRole('button', { name: /加载更早/ }))
+    fireEvent.click(screen.getByRole('button', { name: /更早的消息/ }))
     const rows = container.querySelectorAll('.msg')
     expect(rows.length).toBe(110)
   })
@@ -36,7 +36,7 @@ describe('MessageStream windowing', () => {
       <MessageStream messages={make200()} streamingIds={new Set()} />,
     )
     expect(container.querySelectorAll('.msg').length).toBe(200)
-    expect(screen.queryByRole('button', { name: /加载更早/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /更早的消息/ })).not.toBeInTheDocument()
   })
 
   it('index passed to Message is start+i (data-user-msg uses real index)', () => {

@@ -33,3 +33,15 @@ describe('App settings + theme', () => {
     expect(document.documentElement.getAttribute('data-density')).toBe('compact')
   })
 })
+
+describe('设置:有独立窗口就开独立窗口', () => {
+  it('★点齿轮 → openSettingsWindow,不再画窗口内的弹层', async () => {
+    const { fireEvent, screen } = await import('@testing-library/react')
+    const open = vi.fn(async () => {})
+    ;(window as any).forge.openSettingsWindow = open
+    render(<App />)
+    fireEvent.click(await screen.findByLabelText('设置'))
+    expect(open).toHaveBeenCalledWith({ pane: 'appearance', focusProvider: undefined })
+    expect(document.querySelector('.settings-overlay.on')).toBeNull()
+  })
+})

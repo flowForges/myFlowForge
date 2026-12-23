@@ -40,26 +40,26 @@ describe('NotificationsPane', () => {
     expect(screen.getByText('询问').className).not.toContain('on')
   })
 
-  it('★两段是分开的:设备这段叫「收哪些」,机器那段叫「哪些值得通知」', () => {
-    // Q1 的整个意义就在这儿:一个是设备偏好(手机只想收要我答门的),
-    // 一个是机器上的事实(这台机器上一轮跑完算不算一件值得通知的事)。混成一个开关就没法各管各的。
-    render(<NotificationsPane notifications={notifications} onNotificationsChange={() => {}} closeAction="ask" onCloseActionChange={() => {}} {...evProps} hostLabel="云服务器" />)
-    expect(screen.getByText(/这台设备收哪些/)).toBeTruthy()
-    expect(screen.getByText(/哪些事件值得通知/)).toBeTruthy()
-    // 标题和说明里都提到了机器名 —— 这正是「说清是哪台」的意思,所以用 getAllByText。
-    expect(screen.getAllByText(/云服务器/).length).toBeGreaterThan(0)
-  })
-  it('机器那段的开关回写的是 notifyEvents,不是 notifications', () => {
+  it('★本机:只有一组开关,改一次同时写这台设备和这台机器', () => {
     const onEv = vi.fn()
     const onNotif = vi.fn()
     render(<NotificationsPane notifications={notifications} onNotificationsChange={onNotif} closeAction="ask" onCloseActionChange={() => {}} notifyEvents={notifyEvents} onNotifyEventsChange={onEv} />)
+    expect(screen.queryByLabelText('执行完成时(事件)')).toBeNull()
+    fireEvent.click(screen.getByLabelText('执行完成时'))
+    expect(onNotif).toHaveBeenCalledWith({ done: !notifications.done })
+    expect(onEv).toHaveBeenCalledWith({ done: !notifications.done })
+  })
+  it('★连着远程主机:多出「<那台> 上哪些事件通知」一组,只写 notifyEvents', () => {
+    const onEv = vi.fn()
+    const onNotif = vi.fn()
+    render(<NotificationsPane notifications={notifications} onNotificationsChange={onNotif} closeAction="ask" onCloseActionChange={() => {}} notifyEvents={notifyEvents} onNotifyEventsChange={onEv} hostLabel="云服务器" />)
+    expect(screen.getByText('云服务器 上哪些事件通知')).toBeTruthy()
     fireEvent.click(screen.getByLabelText('执行完成时(事件)'))
-    expect(onEv).toHaveBeenCalledWith({ done: false })
+    expect(onEv).toHaveBeenCalledWith({ done: !notifyEvents.done })
     expect(onNotif).not.toHaveBeenCalled()
   })
-  it('设备那段的总开关关掉,不影响机器那段(它们本来就不是一件事)', () => {
-    render(<NotificationsPane notifications={{ enabled: false, confirm: true, input: true, done: false }} onNotificationsChange={() => {}} closeAction="ask" onCloseActionChange={() => {}} {...evProps} />)
-    expect((screen.getByLabelText('需要确认时') as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByLabelText('需要确认时(事件)') as HTMLButtonElement).disabled).toBe(false)
+  it('没有说明小字', () => {
+    const { container } = render(<NotificationsPane notifications={notifications} onNotificationsChange={() => {}} closeAction="ask" onCloseActionChange={() => {}} {...evProps} />)
+    expect(container.querySelectorAll('.set-row .d').length).toBe(0)
   })
 })

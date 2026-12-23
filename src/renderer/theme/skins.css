@@ -281,6 +281,54 @@
     radial-gradient(4px 8px at 70% 22%, rgba(185,165,232,.40), transparent);
 }
 
+/* ---------- 书香 Gilded Page(light · 米白书页 + 烫金)---------- */
+:root[data-skin="gilded"] {
+  /* 底色:接近纯白、只留一丝暖意(书页),和「柑橘」的奶油黄拉开 */
+  --bg: #fbfaf6; --bg-2: #f6f4ee; --sidebar: #f5f2ea;
+  --surface: #ffffff; --surface-2: #f8f6f0;
+  --fg: #2a2418; --fg-2: #463d2b; --muted: #6a5f48; --faint: #8a7f66;
+  --border: #ece7da; --border-2: #ddd5c2;
+  /* 金:亮金而不是棕金。按钮上用深色字(亮金上白字看不清) */
+  --accent: #d6a20e; --accent-dim: color-mix(in oklab, #e6b422 18%, transparent); --on-accent: #2a1e02;
+  --run: #c9940a;
+  --glass-window: color-mix(in srgb, #fbfaf6 58%, transparent);
+  --glass-panel: color-mix(in srgb, #ffffff 55%, transparent);
+  --glass-sidebar: color-mix(in srgb, #f5f2ea 55%, transparent);
+}
+[data-skin="gilded"] .skin-motif {
+  background:
+    radial-gradient(56% 42% at 92% -6%, rgba(242,196,48,.26), transparent 62%),
+    radial-gradient(70% 40% at 4% 112%, rgba(214,162,14,.10), transparent 64%),
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(160,130,60,.04) 31px 32px);
+}
+/* 主按钮做出一点烫金的光泽 */
+[data-skin="gilded"] .set-btn.primary, [data-skin="gilded"] .np-add, [data-skin="gilded"] .btn.pri {
+  background: linear-gradient(180deg, #f2c94c, #d6a20e); border-color: #c39207; color: #2a1e02;
+}
+
+/* ---------- 星河 Galaxy(dark · 深蓝夜空 + 星点)---------- */
+:root[data-skin="galaxy"] {
+  --bg: #0b1226; --bg-2: #0e1730; --sidebar: #091021;
+  --surface: #1c2742; --surface-2: #263252;
+  --fg: #eef2ff; --fg-2: #c8d3f0; --muted: #a9b6da; --faint: #8392bd;
+  --border: #1f2a48; --border-2: #2b3a62;
+  --accent: #7ea6ff; --accent-dim: color-mix(in oklab, #7ea6ff 16%, transparent); --on-accent: #08102a;
+  --run: #8fb3ff;
+  --glass-window: color-mix(in srgb, #0b1226 86%, transparent);
+  --glass-panel: color-mix(in srgb, #131d38 84%, transparent);
+  --glass-sidebar: color-mix(in srgb, #091021 84%, transparent);
+}
+[data-skin="galaxy"] .skin-motif {
+  background:
+    radial-gradient(1.5px 1.5px at 14% 20%, rgba(255,255,255,.85), transparent),
+    radial-gradient(1px 1px at 36% 12%, rgba(255,236,190,.8), transparent),
+    radial-gradient(1.5px 1.5px at 58% 30%, rgba(206,220,255,.75), transparent),
+    radial-gradient(1px 1px at 78% 16%, rgba(255,255,255,.7), transparent),
+    radial-gradient(1.5px 1.5px at 88% 46%, rgba(255,210,122,.75), transparent),
+    radial-gradient(1px 1px at 26% 56%, rgba(255,255,255,.5), transparent),
+    linear-gradient(128deg, transparent 30%, rgba(126,166,255,.14) 48%, rgba(255,210,122,.08) 60%, transparent 76%);
+}
+
 /* 皮肤生效时统一软化边框:所有 border 换成随该皮肤 --fg 的半透明色(与壁纸模式 global.css:57-60 同法),
    让整窗的分隔线 / 卡片外框 / 顶栏底栏切割不再是硬黑线。放在各皮肤块之后,覆盖它们各自设的 --border。
    这是对「黑色分割线太多」的通盘处理:一次性作用于所有走 var(--border) 的接缝,无需逐个组件改。 */

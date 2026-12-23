@@ -1,5 +1,32 @@
+import type { IncomingMessage } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import { createRelayCore, parseJoin, type RelaySocket, type Role } from './core.js'
+import { RELAY_CLOSE_CODES, createRelayCore, parseJoin, type QuotaConfig, type RelaySocket, type Role } from './core.js'
+
+/**
+ * 这条连接的来源 IP。
+ * ★★只有 `trustProxy` 时才看头:直接暴露在公网上时,`X-Forwarded-For` 谁都能伪造,
+ *  信了它按 IP 的限制就等于没有。套了 Caddy / nginx 时 socket 地址永远是反代自己(127.0.0.1),
+ *  这时**必须**开 `TRUST_PROXY=1`,否则所有人共用一个 IP 名额。
+ * ★XFF 取**最右边**那个:反代是往后追加的,最右边是它亲眼看到的对端;左边的都可能是客户端自己写的。
+ */
+export function clientIp(req: IncomingMessage, trustProxy: boolean): string | undefined {
+  const norm = (ip: string | undefined) => {
+    const v = ip?.trim()
+    if (!v) return undefined
+    return v.startsWith('::ffff:') ? v.slice(7) : v
+  }
+  if (trustProxy) {
+    const cf = req.headers['cf-connecting-ip']
+    if (typeof cf === 'string' && cf.trim()) return norm(cf)
+    const xff = req.headers['x-forwarded-for']
+    const raw = Array.isArray(xff) ? xff.join(',') : xff
+    if (raw) {
+      const parts = raw.split(',').map((p) => p.trim()).filter(Boolean)
+      if (parts.length) return norm(parts[parts.length - 1])
+    }
+  }
+  return norm(req.socket.remoteAddress)
+}
 
 /**
  * Node / Docker 适配器(设计文档第八节的 `node.ts`)。
@@ -33,12 +60,20 @@ export type RelayOptions = {
    * ★给了 `server` 就**不要**再传 `port`/`host` 去 listen:由调用方去 listen。
    */
   server?: import('node:http').Server
+  /** 配额。不给 = 不限(改这一刀之前的行为)。可执行入口用 `quotaFromEnv(process.env)`。 */
+  quota?: Partial<QuotaConfig>
+  /** 信不信反代给的 `X-Forwarded-For` / `CF-Connecting-IP`。见 `clientIp`。 */
+  trustProxy?: boolean
+  /** 时钟,测试用。 */
+  now?: () => number
   onLog?: (msg: string) => void
 }
 
 export type RelayHandle = {
   port: number
   stats: () => { rooms: number; connections: number }
+  /** 今天的总量和各项上限。只有聚合数字。 */
+  usage: ReturnType<typeof createRelayCore>['usage']
   close: () => Promise<void>
 }
 
@@ -47,7 +82,8 @@ export async function startRelay(opts: RelayOptions): Promise<RelayHandle> {
   const joinTimeoutMs = opts.joinTimeoutMs ?? 10_000
   const maxFrameBytes = opts.maxFrameBytes ?? 32 * 1024 * 1024
   const pingMs = opts.pingMs ?? 30_000
-  const core = createRelayCore()
+  const core = createRelayCore({ quota: opts.quota, now: opts.now })
+  const trustProxy = opts.trustProxy ?? false
   /** 上一轮 ping 之后有没有收到过 pong。挂在 socket 上,免得再开一张表。 */
   const alive = new WeakMap<WebSocket, boolean>()
 
@@ -62,7 +98,8 @@ export async function startRelay(opts: RelayOptions): Promise<RelayHandle> {
     })
   }
 
-  wss.on('connection', (ws: WebSocket) => {
+  wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+    const ip = clientIp(req, trustProxy)
     const sock: RelaySocket = {
       send: (d) => {
         // 对面可能已经断了。中转绝不能因为一条连接挂了就崩 —— 它服务的是别人的所有会话。
@@ -91,26 +128,30 @@ export async function startRelay(opts: RelayOptions): Promise<RelayHandle> {
     const timer = setTimeout(() => {
       if (!joined) {
         log('踢掉一条迟迟不 join 的连接')
-        sock.close(4408, 'join timeout')
+        sock.close(RELAY_CLOSE_CODES.join_timeout, 'join timeout')
       }
     }, joinTimeoutMs)
 
     ws.on('message', (raw: unknown, isBinary: boolean) => {
       // ★二进制帧一律拒。协议是文本的;放行二进制等于多开一条没人测过的路径。
-      if (isBinary) return sock.close(4400, 'binary not supported')
+      if (isBinary) return sock.close(RELAY_CLOSE_CODES.bad_join, 'binary not supported')
       const data = String(raw)
 
       if (!joined) {
         const frame = parseJoin(data)
         if (!frame) {
           log('第一帧不是合法的 join,关掉')
-          return sock.close(4400, 'bad join')
+          return sock.close(RELAY_CLOSE_CODES.bad_join, 'bad join')
         }
-        const res = core.join(sock, frame)
-        if (!res.ok) return sock.close(4409, 'room busy')
+        const res = core.join(sock, frame, { ip })
+        if (!res.ok) {
+          // ★日志里**不写房间号也不写 IP**,只写被拒的原因。
+          if (res.code !== RELAY_CLOSE_CODES.room_busy) log(`拒绝 join:${res.reason} role=${frame.role}`)
+          return sock.close(res.code, res.reason)
+        }
         joined = { room: frame.room, role: frame.role, cid: res.cid }
         clearTimeout(timer)
-        log(`join room=${frame.room.slice(0, 8)}… role=${frame.role}`)
+        log(`join role=${frame.role}`)
         return
       }
       // ★★join 之后这里**不看内容**,原样搬。中转是哑管道 —— 这一行是整个安全模型的落点。
@@ -154,6 +195,7 @@ export async function startRelay(opts: RelayOptions): Promise<RelayHandle> {
   return {
     port,
     stats: core.stats,
+    usage: core.usage,
     close: () =>
       new Promise<void>((res) => {
         if (heartbeat) clearInterval(heartbeat)

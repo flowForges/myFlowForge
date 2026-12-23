@@ -202,6 +202,19 @@ export class PluginScheduler {
     }
   }
 
+  /**
+   * 外部推来的一份最新数据(如 Claude 流里的 rate_limit_event 合并出的额度快照)直接写进结果并广播,
+   * 不跑插件、不动定时器。插件不在调度中 → 返回 false。
+   */
+  pushResult(id: string, type: string, data: unknown): boolean {
+    if (!this.armed.has(id)) return false
+    const prev = this.results.get(id)
+    const now = this.deps.nowMs()
+    this.results.set(id, { ok: true, type, data, at: now, ...(prev?.nextAt !== undefined ? { nextAt: prev.nextAt } : {}) })
+    this.deps.broadcast(this.snapshot())
+    return true
+  }
+
   snapshot(): PluginSnapshot {
     return {
       plugins: this.deps.readPlugins(),

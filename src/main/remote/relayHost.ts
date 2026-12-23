@@ -1,3 +1,4 @@
+import { isRelayReject, relayRejectText } from '@shared/remote/relayReject'
 import { WebSocket } from 'ws'
 import { HttpsProxyAgent } from 'https-proxy-agent'
 import { pickProxy, proxyUsable } from './wsProxy'
@@ -39,12 +40,15 @@ import { hostE2ELink, type E2ELink } from '@shared/remote/e2eChannel'
 /** 现在挂在这个房间里的一台设备。★`cid` 是中转分配的编号,踢人时按它点名。 */
 export type RelayDevice = { cid: string; label: string; since: number; deviceId?: string }
 
+/** 官方中转今天这台用了多少(中转在 join 时推一帧 status:'quota')。 */
+export type RelayUsage = { used: number; limit: number; resetAt?: number }
+
 export type RelayHostStatus =
   | { status: 'off' }
   | { status: 'connecting'; attempt: number }
   /** 连上中转、占住房间了。`peers` = 现在挂着几个客户端,`devices` = 分别是谁。 */
-  | { status: 'online'; peers: number; devices: RelayDevice[] }
-  | { status: 'retrying'; attempt: number; error: string; nextInMs: number }
+  | { status: 'online'; peers: number; devices: RelayDevice[]; usage?: RelayUsage }
+  | { status: 'retrying'; attempt: number; error: string; nextInMs: number; code?: number; usage?: RelayUsage }
   /** 重试也没用的那类(房间被别人占了 / 地址根本不对)。 */
   | { status: 'failed'; error: string }
 
@@ -133,7 +137,8 @@ export function startRelayHost(opts: RelayHostOpts): RelayHostHandle {
   const peers = new Map<string, RelayDevice>()
   const snapshot = (): RelayDevice[] => [...peers.values()].sort((a, b) => a.since - b.since)
   /** 状态里那两个字段永远一起更新 —— 分开写迟早出现「2 台设备」配一个空列表。 */
-  const pushOnline = () => { if (state.status === 'online') setState({ status: 'online', peers: links.size, devices: snapshot() }) }
+  let usage: RelayUsage | undefined
+  const pushOnline = () => { if (state.status === 'online') setState({ status: 'online', peers: links.size, devices: snapshot(), usage }) }
 
   const setState = (s: RelayHostStatus) => {
     state = s
@@ -215,14 +220,14 @@ export function startRelayHost(opts: RelayHostOpts): RelayHostHandle {
     pushOnline()
   }
 
-  const scheduleRetry = (why: string) => {
+  const scheduleRetry = (why: string, code?: number) => {
     dropAllLinks('中转连接断了')
     if (disposed || !backoff) {
       setState({ status: 'off' })
       return
     }
     const delay = Math.min(backoff.maxMs, backoff.baseMs * 2 ** (attempt - 1))
-    setState({ status: 'retrying', attempt, error: why, nextInMs: delay })
+    setState({ status: 'retrying', attempt, error: why, nextInMs: delay, ...(code ? { code } : {}), ...(usage ? { usage } : {}) })
     retryTimer = setTimeout(() => { attempt++; connect() }, delay)
   }
 
@@ -309,9 +314,14 @@ export function startRelayHost(opts: RelayHostOpts): RelayHostHandle {
           //  对面还是老版中转时,唯一的出路仍然是人工:设置 → 手机 里把它踢掉,或重新部署中转。
           return fail(st.error || '中转拒绝了这次连接')
         }
+        if (st.status === 'quota') {
+          if (st.used != null && st.limit != null) usage = { used: st.used, limit: st.limit, resetAt: st.resetAt }
+          pushOnline()
+          return
+        }
         if (st.status === 'waiting' || st.status === 'peer-online') {
           attempt = 1
-          setState({ status: 'online', peers: links.size, devices: snapshot() })
+          setState({ status: 'online', peers: links.size, devices: snapshot(), usage })
         }
         // `peer-offline` 不改状态:房间还占着,只是眼下没人连。逐条连接的生死由
         // 下面的 open/close 信封管,这条状态帧只是个粗粒度提示。
@@ -332,10 +342,13 @@ export function startRelayHost(opts: RelayHostOpts): RelayHostHandle {
       link.receive(env.d)
     })
 
-    sock.on('close', () => {
+    sock.on('close', (code: number, reason: Buffer) => {
       stopBeat()
       if (disposed) { dropAllLinks('已停止'); return }
-      scheduleRetry('和中转的连接断了')
+      // ★官方中转的额度拒绝只给 close code(44xx),不发 error 帧 —— 照常退避重连,
+      //  但把 code 带出去,界面据此说人话(「今天额度用完了」),而不是笼统的「断了」。
+      const why = String(reason ?? '') || '和中转的连接断了'
+      scheduleRetry(isRelayReject(code) ? relayRejectText(code) : why, isRelayReject(code) ? code : undefined)
     })
     // ★必须接住。不接的话 'error' 会变成 uncaught exception 把整个主进程带走。
     //  清理放在 'close' 里做 —— `ws` 在 error 之后总会再发 close。

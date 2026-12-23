@@ -27,14 +27,13 @@ export function SkinsPane({ appearance, onChange }: SkinsPaneProps) {
       <div className="skins-head">
         <div>
           <h4>主题皮肤</h4>
-          <p className="skins-sub">一键把整窗换成一套成套设计的配色与氛围 · 即时生效,不改功能与排版。<b style={{ color: 'var(--fg-2)' }}>再点一次已选皮肤即可取消</b>,或点右侧「恢复默认外观」。皮肤会接管强调色。</p>
         </div>
         <button
           className="skin-reset"
           onClick={() => onChange({ activeSkin: null, autoWallpaperTheme: false })}
           disabled={!active && !autoOn}
           title={active || autoOn ? '取消皮肤与壁纸配色,回到你的基础主题' : '当前就是基础主题(未套皮肤)'}
-        >恢复默认外观</button>
+        >换回基础主题</button>
       </div>
 
       {/* 跟随壁纸配色:算出来的「自动皮肤」。壁纸只提供两个色相,明度阶梯照抄已验证的内置主题,故不会失明。

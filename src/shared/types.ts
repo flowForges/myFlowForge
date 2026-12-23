@@ -285,6 +285,11 @@ export interface ChatAnswerAnchor { at: number; text: string }
 
 export interface ChatMessage {
   id: string
+  /**
+   * 这一轮是因为**订阅额度用完了**失败的。`resetsAt`(ms)= 什么时候能继续,算不出时没有。
+   * ★界面上画成一条「额度用完 · 14:30 后可继续」+「继续」,而不是一行原始报错。
+   */
+  limit?: { resetsAt?: number; provider?: string }
   who: 'user' | 'ai'
   text: string
   /**
@@ -495,7 +500,7 @@ export type ChatEvent = { workspacePath: string; sessionId: string } & (
   // A delegate sub-agent's forge_ask, surfaced as a select (options) / input (no options) card.
   | { type: 'ask-request'; id: string; title: string; options?: { t: string; d: string }[]; agentName?: string }
   | { type: 'ask-resolved'; id: string }
-  | { type: 'done'; message: ChatMessage }
+  | { type: 'done'; message: ChatMessage; /** 系统提示行(不是回复):不弹通知、不推送 */ note?: boolean }
   | { type: 'subagent'; id: string; sub: SubagentCard }
   // A main-agent tool call's live state (the "执行" block). `id` = the assistant message id; `tool`
   // carries the per-tool activity keyed by its own tool id. phase 'start' when the tool_use appears

@@ -1,4 +1,4 @@
-import type { UsageWindow } from './types'
+import type { UsageCredits, UsageWindow } from './types'
 
 function num(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined
@@ -41,4 +41,20 @@ export function normalizeWindow(raw: unknown, nowMs: number): UsageWindow | unde
   if (frac !== undefined) return { used: Math.round((1 - frac) * 100), limit: 100, ...(resetAt !== undefined ? { resetAt } : {}) }
 
   return undefined
+}
+
+// Codex 的 credits:{ has_credits|hasCredits, unlimited, balance("12.5" 或数字) }。
+// 没开通(has_credits=false 且非不限)或什么数都没有 → 不展示。
+export function normalizeBalanceCredits(raw: unknown): UsageCredits | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const o = raw as Record<string, unknown>
+  const unlimited = o.unlimited === true
+  const has = pick(o, ['has_credits', 'hasCredits'])
+  if (has === false && !unlimited) return undefined
+  const b = o.balance
+  const balance = typeof b === 'number' && Number.isFinite(b) ? b
+    : typeof b === 'string' && b.trim() !== '' && Number.isFinite(Number(b)) ? Number(b)
+    : undefined
+  if (!unlimited && balance === undefined) return undefined
+  return { ...(balance !== undefined ? { balance } : {}), ...(unlimited ? { unlimited } : {}) }
 }

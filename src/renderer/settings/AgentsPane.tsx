@@ -24,6 +24,11 @@ function CliCopyBtn({ text, label }: { text: string; label: string }) {
     </button>
   )
 }
+/** 「在终端执行」:回到主窗口,在它的终端里贴上并回车。没有这条 IPC(旧 preload)就不显示。 */
+function RunBtn({ cmd }: { cmd?: string }) {
+  if (!cmd || typeof window.forge?.mainRunInTerminal !== 'function') return null
+  return <button type="button" className="cli-copy" onClick={() => void window.forge.mainRunInTerminal(cmd)}>在终端执行</button>
+}
 function CliGuide({ info }: { info?: ProviderInfo }) {
   if (!info || info.installed || info.custom || (!info.installCmd && !info.authCmd)) return null
   return (
@@ -32,7 +37,7 @@ function CliGuide({ info }: { info?: ProviderInfo }) {
         <span className="cli-guide-title">本机未检测到 {info.displayName}</span>
         <span className="cli-guide-note">用户自行安装并登录后，回到这里重新检测。</span>
       </div>
-      <div className="cli-cmd-row"><code>{info.installCmd || '请按官方文档安装'}</code><CliCopyBtn text={info.installCmd || ''} label="复制安装命令" /></div>
+      <div className="cli-cmd-row"><code>{info.installCmd || '请按官方文档安装'}</code><RunBtn cmd={info.installCmd} /><CliCopyBtn text={info.installCmd || ''} label="复制安装命令" /></div>
       {/* ★★备选安装命令。用户报过「引导里那些命令不一定好使」——
           实测下来最可能的原因是那几条 `curl | bash` 指向 claude.ai / chatgpt.com,
           国内不挂代理连不上,而 npm(或它的镜像)那条路通得多。
@@ -40,10 +45,11 @@ function CliGuide({ info }: { info?: ProviderInfo }) {
       {info.installAltCmd && (
         <div className="cli-cmd-row">
           <code>{info.installAltCmd}</code>
+          <RunBtn cmd={info.installAltCmd} />
           <CliCopyBtn text={info.installAltCmd} label="复制备选命令" />
         </div>
       )}
-      <div className="cli-cmd-row"><code>{info.authCmd || info.displayName}</code><CliCopyBtn text={info.authCmd || ''} label="复制登录命令" /></div>
+      <div className="cli-cmd-row"><code>{info.authCmd || info.displayName}</code><RunBtn cmd={info.authCmd} /><CliCopyBtn text={info.authCmd || ''} label="复制登录命令" /></div>
       {info.installHelp && <div className="cli-guide-note" style={{ marginTop: 8 }}>{info.installHelp}</div>}
     </div>
   )
@@ -77,7 +83,8 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
   useEffect(() => {
     if (!focusProvider) return
     const t = setTimeout(() => {
-      document.querySelector(`[data-agent-row="${CSS.escape(focusProvider)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      setOpenId(focusProvider)
+      document.querySelector(`[data-agent-row="${CSS.escape(focusProvider)}"]`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
       setFlashId(focusProvider); onFocused?.()
       setTimeout(() => setFlashId(null), 1600)
     }, 60)
@@ -143,6 +150,12 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
   const [cliUpdates, setCliUpdates] = useState<Record<string, { latest: string; npmPackage: string }>>({})
   // Per-provider timezone selection, seeded from detection and updated optimistically on change.
   const [tzByProvider, setTzByProvider] = useState<Record<string, string>>({})
+  // 新版:一行一个代理,同一时间只展开一个;位置 / 时区点「更改…」才出编辑框。
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [editBin, setEditBin] = useState<string | null>(null)
+  const [editTz, setEditTz] = useState<string | null>(null)
+  const [addingModel, setAddingModel] = useState<string | null>(null)
+  const [newModel, setNewModel] = useState<Record<string, string>>({})
 
   // Query each installed CLI's latest npm version and keep only the ones with an update. Best-effort:
   // any failure just leaves the map empty (no pill), never blocks the pane.
@@ -309,142 +322,146 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
   }
 
   if (!config) return null
+
+  /** 加一个自定义模型 —— 立刻存,不再要「保存模型」。 */
+  const addCustomModel = (providerId: string) => {
+    const id = (newModel[providerId] ?? '').trim()
+    if (!id) return
+    const rows = [...(modelDrafts[providerId] ?? [])]
+    if (rows.some(r => r.id === id)) { setNewModel(m => ({ ...m, [providerId]: '' })); return }
+    rows.push({ id, label: id })
+    setModelDrafts(prev => ({ ...prev, [providerId]: rows }))
+    setNewModel(m => ({ ...m, [providerId]: '' }))
+    setAddingModel(null)
+    void window.forge.setModels(providerId, rows.map(r => ({ id: r.id, label: r.label || r.id, description: r.description }))).then(() => onChanged?.()).catch(() => {})
+  }
+  const tzLabel = (v: string) => TIMEZONE_OPTIONS.find(t => t.value === v)?.label ?? (v || '跟随系统')
+  const isInstalled = (id: string) => installed(id) || (detecting && !info(id))
+  const rows = [...BUILTINS.filter(b => isInstalled(b.id)), ...BUILTINS.filter(b => !isInstalled(b.id))]
+  const firstMissing = rows.findIndex(b => !isInstalled(b.id))
+
   return (
-    <div className="agents-pane">
-      <div className="set-row">
-        <div className="info"><div className="t">编码代理</div></div>
+    <div className="agents-pane ag2">
+      <div className="ag2-head">
+        <h4>编码代理</h4>
         <button className="set-btn" disabled={busy || detecting} onClick={() => apply(() => window.forge.detectProviders({ force: true }))}>{detecting ? '检测中…' : '重新检测'}</button>
       </div>
-
-      {/* MCP:一个 CLI 现在什么状态,天然该在这一栏 —— 和「装没装」「有哪些模型」放一起。
-          聊天里打 `/mcp` 是同一个面板,只是从另一头进来。 */}
-      <div className="set-row">
-        <div className="info"><div className="t">MCP 服务器</div></div>
-        <button className="set-btn" onClick={() => setMcpOpen(true)}>打开</button>
-      </div>
       {mcpOpen && <McpPanel onClose={() => setMcpOpen(false)} />}
+      <div className="set-row ag2-auto">
+        <div className="info"><div className="t">额度用完后自动继续</div></div>
+        <button className={`toggle${settings?.autoContinueOnLimit ? ' on' : ''}`} aria-label="额度用完后自动继续"
+          onClick={() => update({ autoContinueOnLimit: !settings?.autoContinueOnLimit })} />
+      </div>
 
-      {BUILTINS.map(b => (
-        <div className={`agent-row${flashId === b.id ? ' flash' : ''}`} key={b.id} data-agent-row={b.id}>
-          <div className="agent-row-h">
-            <div className="agent-row-title">
-              {badge(b.id)}
-              <span className="agent-row-name">{b.name}</span>
-              <EnableToggle id={b.id} disabled={isDisabled(b.id)} onToggle={toggleDisabled} />
+      {rows.map((b, i) => {
+        const inf = info(b.id)
+        const ok = installed(b.id)
+        const open = openId === b.id
+        const upd = cliUpdates[b.id]
+        const rs = refreshState[b.id]
+        const refreshErr = rs && rs !== 'loading' && rs !== 'idle' ? rs : null
+        return (
+          <div key={b.id}>
+            {i === firstMissing && <div className="ag2-sec">未安装 · {rows.length - firstMissing}</div>}
+            <div className={`ag2-row${open ? ' open' : ''}${ok ? '' : ' missing'}${flashId === b.id ? ' agent-flash' : ''}`} data-agent-row={b.id}>
+              <button type="button" className="ag2-line" aria-expanded={open} onClick={() => setOpenId(open ? null : b.id)}>
+                <span className="ag2-name" title={b.name}>{b.name}</span>
+                {ok && inf?.version && <span className="ag2-ver">{inf.version}</span>}
+                {ok && upd && <span className="ag2-new">有新版 {upd.latest}</span>}
+                {ok && inf?.auth === 'missing' && <span className="ag2-warn">没登录</span>}
+                {detecting && !inf && <span className="ag2-ver">检测中…</span>}
+                <span className="ag2-sp" />
+                <svg className="ag2-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
+              </button>
+              {ok
+                ? <EnableToggle id={b.id} disabled={isDisabled(b.id)} onToggle={toggleDisabled} />
+                : inf?.installCmd ? <CliCopyBtn text={inf.installCmd} label="复制安装命令" /> : null}
             </div>
-            <div className="agent-row-meta">
-              {info(b.id)?.version && <span className="agent-ver" title="检测到的 CLI 版本">v{info(b.id)!.version}</span>}
-              {cliUpdates[b.id] && (
-                <span
-                  className="agent-ver-new"
-                  title={`有新版 v${cliUpdates[b.id].latest} · 更新命令:npm i -g ${cliUpdates[b.id].npmPackage}@latest`}
-                >有新版 v{cliUpdates[b.id].latest}</span>
-              )}
-              {info(b.id)?.binPath && <span className="agent-path" title={info(b.id)!.binPath}>{info(b.id)!.binPath}</span>}
-            </div>
-            {info(b.id)?.liveModels && (() => {
-              const rs = refreshState[b.id]
-              const loading = rs === 'loading'
-              const errMsg = rs && rs !== 'loading' && rs !== 'idle' ? rs : null
-              return (
-                <div className="agent-row-actions">
-                  <button
-                    className="ghost agent-refresh-models"
-                    disabled={loading}
-                    onClick={() => void handleRefreshModels(b.id)}
-                  >{loading ? '刷新中…' : '刷新模型'}</button>
-                  {errMsg && <span className="agent-refresh-err">{errMsg}</span>}
+            {open && (
+              <div className="ag2-detail">
+                {ok && (
+                  <div className="ag2-kv">
+                    <span className="ag2-k">模型</span>
+                    <div className="ag2-v ag2-chips">
+                      {(modelDrafts[b.id] ?? []).map((m, idx) => (
+                        <span className="ag2-chip" key={m.id + idx} title={m.label && m.label !== m.id ? `${m.label} · ${m.id}` : m.id}>
+                          <span className="ag2-chip-t">{m.id}</span>
+                          <button type="button" className="ag2-chip-x" aria-label={`删除 ${m.id}`} onClick={() => removeModelRow(b.id, idx)}>×</button>
+                        </span>
+                      ))}
+                      {addingModel === b.id ? (
+                        <span className="ag2-addm">
+                          <input autoFocus placeholder="模型 ID" spellCheck={false} value={newModel[b.id] ?? ''}
+                            onChange={e => setNewModel(m => ({ ...m, [b.id]: e.target.value }))}
+                            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomModel(b.id) } if (e.key === 'Escape') setAddingModel(null) }}
+                            onBlur={() => { if (!(newModel[b.id] ?? '').trim()) setAddingModel(null) }} />
+                          <button type="button" className="set-btn" onMouseDown={e => e.preventDefault()} onClick={() => addCustomModel(b.id)}>添加</button>
+                        </span>
+                      ) : (
+                        <button type="button" className="set-btn ag2-mini" onClick={() => setAddingModel(b.id)}>+ 自定义</button>
+                      )}
+                      {inf?.liveModels && (
+                        <button type="button" className="set-btn ag2-mini" disabled={rs === 'loading'} onClick={() => void handleRefreshModels(b.id)}>{rs === 'loading' ? '刷新中…' : '刷新'}</button>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {refreshErr && <div className="ag2-err">{refreshErr}</div>}
+                <div className="ag2-kv">
+                  <span className="ag2-k">位置</span>
+                  {editBin === b.id ? (
+                    <div className="ag2-v ag2-edit">
+                      <input autoFocus placeholder={b.defaultBin} spellCheck={false} value={binDrafts[b.id] ?? ''} onChange={e => setBinDrafts(d => ({ ...d, [b.id]: e.target.value }))} />
+                      <button className="set-btn" onClick={() => browse(b.id)}>选择…</button>
+                      <button className="set-btn primary" disabled={!!rowBusy[b.id]} onClick={() => { void apply(() => window.forge.setAgentBin(b.id, binDrafts[b.id] ?? ''), b.id); setEditBin(null) }}>保存</button>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="ag2-v ag2-mono" title={inf?.binPath || b.defaultBin}>{inf?.binPath || (ok ? b.defaultBin : '没找到')}</span>
+                      <button className="set-btn ag2-mini" onClick={() => setEditBin(b.id)}>{ok ? '更改…' : '已装在别处…'}</button>
+                    </>
+                  )}
+                  {rowSaved[b.id] && <span className="agent-row-saved">已保存</span>}
                 </div>
-              )
-            })()}
-          </div>
-          <div className="agent-row-bin">
-            <input
-              placeholder={`默认 PATH 里的 ${b.defaultBin}（留空即用默认）`}
-              value={binDrafts[b.id] ?? ''}
-              onChange={e => setBinDrafts(d => ({ ...d, [b.id]: e.target.value }))}
-            />
-            <button className="ghost" disabled={!!rowBusy[b.id]} onClick={() => browse(b.id)}>选择…</button>
-            <button
-              disabled={!!rowBusy[b.id]}
-              onClick={() => apply(() => window.forge.setAgentBin(b.id, binDrafts[b.id] ?? ''), b.id)}
-            >{rowBusy[b.id] ? '保存中…' : '保存'}</button>
-            {/* 只在本行给反馈 —— 以前保存 bin 没有任何成功提示,加上全局变灰,就成了"好像全都在保存"。 */}
-            {rowSaved[b.id] && <span className="agent-row-saved">已保存</span>}
-          </div>
-          {/* Per-provider timezone — injected as TZ when this provider spawns; 跟随系统 = no injection */}
-          <div className="agent-tz">
-            <label className="agent-tz-label" htmlFor={`tz-${b.id}`}>时区</label>
-            <select
-              id={`tz-${b.id}`}
-              className="agent-tz-select"
-              value={tzByProvider[b.id] ?? ''}
-              onChange={e => changeTimezone(b.id, e.target.value)}
-            >
-              {TIMEZONE_OPTIONS.map(tz => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
-            </select>
-            <span className="agent-tz-hint">运行此代理时设为该时区（留空跟随系统）</span>
-          </div>
-          {/* Editable model list */}
-          <div className="agent-models">
-            <div className="agent-models-label">
-              可用模型
-              {info(b.id)?.liveModels && <span className="agent-models-hint">本机自动检测 · 可「刷新模型」更新</span>}
-            </div>
-            {(modelDrafts[b.id] ?? []).map((row, idx) => (
-              <div className="agent-model-row" key={idx}>
-                <input
-                  className="agent-model-id"
-                  placeholder="model id"
-                  value={row.id}
-                  onChange={e => setModelRow(b.id, idx, 'id', e.target.value)}
-                />
-                <input
-                  className="agent-model-label"
-                  placeholder="显示名（空则用 id）"
-                  value={row.label}
-                  onChange={e => setModelRow(b.id, idx, 'label', e.target.value)}
-                />
-                <button className="agent-model-del" onClick={() => removeModelRow(b.id, idx)} title="删除">×</button>
+                {ok && (
+                  <div className="ag2-kv">
+                    <span className="ag2-k">时区</span>
+                    {editTz === b.id ? (
+                      <select className="agent-tz-select" autoFocus value={tzByProvider[b.id] ?? ''} onBlur={() => setEditTz(null)}
+                        onChange={e => { changeTimezone(b.id, e.target.value); setEditTz(null) }}>
+                        {TIMEZONE_OPTIONS.map(tz => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
+                      </select>
+                    ) : (
+                      <>
+                        <span className="ag2-v">{tzLabel(tzByProvider[b.id] ?? '')}</span>
+                        <button className="set-btn ag2-mini" onClick={() => setEditTz(b.id)}>更改…</button>
+                      </>
+                    )}
+                  </div>
+                )}
+                {ok && upd && (
+                  <div className="ag2-kv">
+                    <span className="ag2-k">更新</span>
+                    <code className="ag2-v ag2-mono" title={`npm i -g ${upd.npmPackage}@latest`}>npm i -g {upd.npmPackage}@latest</code>
+                    {typeof window.forge?.mainRunInTerminal === 'function' && (
+                      <button type="button" className="set-btn ag2-mini primary" onClick={() => void window.forge.mainRunInTerminal(`npm i -g ${upd.npmPackage}@latest`)}>在终端执行</button>
+                    )}
+                    <CliCopyBtn text={`npm i -g ${upd.npmPackage}@latest`} label="复制" />
+                  </div>
+                )}
+                {ok && b.id === 'codex' && (
+                  <div className="ag2-kv">
+                    <span className="ag2-k">逐字输出</span>
+                    <span className="ag2-v" />
+                    <button className={`toggle${codexTransport === 'app-server' ? ' on' : ''}`} aria-label="codex 逐字输出" onClick={toggleCodexTransport} />
+                  </div>
+                )}
+                {!ok && <CliGuide info={inf} />}
               </div>
-            ))}
-            <p className="agent-models-hint" style={{ fontSize: 11, color: 'var(--faint)', margin: '2px 0 4px' }}>
-              自动检测读不到的模型(如 qoder 的自定义模型 —— 用 modelID 填 ID)可在此手动添加;手动添加的模型会被保留,不会被后续自动刷新覆盖掉。
-            </p>
-            <div className="agent-models-actions">
-              <button className="ghost agent-models-add" onClick={() => addModelRow(b.id)}>添加模型</button>
-              <button
-                className="ghost"
-                disabled={modelSaveState[b.id] === 'saving'}
-                onClick={() => void saveModels(b.id)}
-              >{modelSaveState[b.id] === 'saving' ? '保存中…' : '保存模型'}</button>
-              <button
-                className="ghost agent-models-reset"
-                disabled={modelSaveState[b.id] === 'saving'}
-                onClick={() => void resetModels(b.id)}
-              >恢复默认</button>
-              {modelSaveState[b.id] && modelSaveState[b.id] !== 'saving' && modelSaveState[b.id] !== 'idle' && (
-                <span className="agent-refresh-err">{modelSaveState[b.id]}</span>
-              )}
-            </div>
+            )}
           </div>
-          <CliGuide info={info(b.id)} />
-          {/* ★★codex 专属:驱动通路。放在这一行里(而不是设置的某个角落)是因为
-              它只影响 codex,而人是在这一行判断「codex 现在什么状况」的。 */}
-          {b.id === 'codex' && (
-            <div className="set-row">
-              <div className="info">
-                <div className="t">逐字输出(app-server 通路)</div>
-              </div>
-              <button
-                className={`toggle${codexTransport === 'app-server' ? ' on' : ''}`}
-                aria-label="codex 逐字输出"
-                onClick={toggleCodexTransport}
-              />
-            </div>
-          )}
-        </div>
-      ))}
+        )
+      })}
 
       <div className="set-row" style={{ marginTop: 18 }}>
         <div className="info"><div className="t">自定义代理</div></div>

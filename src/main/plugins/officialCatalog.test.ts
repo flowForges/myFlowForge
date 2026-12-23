@@ -101,3 +101,17 @@ describe('officialCatalog', () => {
     if (!r.ok) expect(r.error).toMatch(/未知/)
   })
 })
+
+describe('autoInstallUsagePlugins', () => {
+  it('★本机装了的 CLI 自动装上额度插件;每个只装一次,卸掉不再装回', async () => {
+    const { autoInstallUsagePlugins } = await import('./officialCatalog')
+    const marker = join(base, 'usage-autoinstall.json')
+    expect(autoInstallUsagePlugins(['claude', 'codex', 'qoder'], marker)).toEqual(['codex', 'claude'])
+    writeJsonMock.mockClear()
+    // 第二次(比如用户把它们卸了):不再装
+    expect(autoInstallUsagePlugins(['claude', 'codex'], marker)).toEqual([])
+    expect(writeJsonMock).not.toHaveBeenCalled()
+    // 后来新装了 gemini:只装它
+    expect(autoInstallUsagePlugins(['claude', 'gemini'], marker)).toEqual(['gemini'])
+  })
+})

@@ -283,6 +283,8 @@ export function connectRemote(opts: ConnectOpts): RemoteClient {
       if (relayUrl) {
         const st = asRelayStatus(text)
         if (st) {
+          // 官方中转的用量帧:只是告诉一声,和链路状态无关。
+          if (st.status === 'quota') return
           // ★原样记下中转说了什么。**不在这儿下结论** —— 判断收在 hopDiagnosis 一处。
           hops.relayStatus = st.status
           if (st.status === 'error') return fail(st.error || '中转拒绝了这次连接')

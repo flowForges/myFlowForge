@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { Titlebar } from './shell/Titlebar'
 import { FOCUS_SIDEBAR_SEARCH, Sidebar } from './shell/Sidebar'
+import { togglePin } from './shell/sidebarLists'
 import { openFindInSession } from './views/chat/FindBar'
 import { useUnread } from './state/useUnread'
 import { ResizeHandle } from './shell/ResizeHandle'
@@ -37,6 +38,7 @@ import { HomeView } from './views/HomeView'
 import { useHome } from './state/useHome'
 import { CreateWorkspace } from './views/CreateWorkspace'
 import { SettingsModal } from './settings/SettingsModal'
+import { renderSettingsPane, type SettingsPaneCtx } from './settings/renderSettingsPane'
 import { liveChatSessions, workspaceLive } from './state/liveSessions'
 import { ProjectPane } from './settings/ProjectPane'
 import { AppearancePane } from './settings/AppearancePane'
@@ -45,8 +47,7 @@ import { NotificationsPane } from './settings/NotificationsPane'
 import { AppIconPane } from './settings/AppIconPane'
 import { ProxyPane } from './settings/ProxyPane'
 import { AgentsPane } from './settings/AgentsPane'
-import { HostsPane } from './settings/HostsPane'
-import { PhonePane } from './settings/PhonePane'
+import { DevicesPane } from './settings/PhonePane'
 import { baseName } from '@shared/pathName'
 import { WorkflowPane } from './settings/WorkflowPane'
 import { CustomStagesPane } from './settings/CustomStagesPane'
@@ -110,6 +111,15 @@ export function App() {
   // 从输入框「管理模型…」进来时,设置 → 编码代理要滚到哪一家
   const [focusProvider, setFocusProvider] = useState<string | null>(null)
   const [unlockOpen, setUnlockOpen] = useState(false)
+  /**
+   * 打开设置。★有独立窗口就用独立窗口(能拖到屏幕任何地方、和 app 并排);
+   *  旧 preload / 测试环境里没有这个方法时,退回窗口内的弹层 —— 两条路渲染的是同一份 renderSettingsPane。
+   */
+  const openSettings = useCallback((pane: string, focus?: string) => {
+    if (typeof window.forge?.openSettingsWindow === 'function') { void window.forge.openSettingsWindow({ pane, focusProvider: focus }); return }
+    if (focus) setFocusProvider(focus)
+    setSettingsPane(pane); setSettingsOpen(true)
+  }, [])
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   // Archive / remove-from-list ask for confirmation before firing (they used to run on a single click).
   const [pendingConfirm, setPendingConfirm] = useState<{ kind: 'archive' | 'remove'; id: string } | null>(null)
@@ -259,11 +269,11 @@ export function App() {
   const [logStore] = useState(createLogStore)
   useLogFeed(logStore)
   const pluginsApi = usePlugins()
-  const { usageByProvider } = pluginsApi
+  const { usageByProvider, usageStatusByProvider } = pluginsApi
   const notifAgentPrev = useRef<Map<string, AgentState>>(new Map())
   const notifRunPrev = useRef<Map<string, AgentState>>(new Map())
   const home = useHome()
-  const { projects, workflows, customStages, providers, addProject, deleteProject, updateProjectBranch, updateProjectAlias, addWorkflow, deleteWorkflow, updateWorkflow, updateStagePrompts, updateStages, upsertCustomStage, deleteCustomStage, redetect } = useConfig()
+  const { projects, workflows, customStages, providers, addProject, deleteProject, updateProjectBranch, updateProjectAlias, reloadConfig, addWorkflow, deleteWorkflow, updateWorkflow, updateStagePrompts, updateStages, upsertCustomStage, deleteCustomStage, redetect } = useConfig()
   const hookLib = useHookLibrary()
   const { settings, update } = useSettings()
   const { key: hostKey, label: hostLabel } = useHost()
@@ -395,6 +405,12 @@ export function App() {
   // the chat queue) plus the live orchestrator run (which carries its own sessionId). Drives the sidebar
   // per-session dot so multiple concurrently-running sessions each light up, not just the workspace pill.
   /** 在等你确认 / 等你输入的会话 id(跨工作区合一份;侧栏按会话 id 查)。 */
+  // 订阅额度用完的会话(主进程按重置时间清掉 / 下次成功时清掉)。
+  const [limitSessions, setLimitSessions] = useState<{ workspacePath: string; sessionId: string; resetsAt?: number }[]>([])
+  useEffect(() => {
+    void window.forge.chatLimitList?.().then(setLimitSessions).catch(() => {})
+    return window.forge.onChatLimitSessions?.(setLimitSessions)
+  }, [hostKey])
   const gateSessionIds = useMemo(() => {
     const confirm = new Set<string>()
     const input = new Set<string>()
@@ -402,8 +418,9 @@ export function App() {
       for (const id of g.confirm) confirm.add(id)
       for (const id of g.input) input.add(id)
     }
-    return { confirm, input }
-  }, [chatGateByWs])
+    const limit = new Set(limitSessions.map(l => l.sessionId))
+    return { confirm, input, limit }
+  }, [chatGateByWs, limitSessions])
   const runningSessionIds = useMemo(() => {
     const s = new Set<string>()
     for (const ids of runningSessByWs.values()) for (const sid of ids) s.add(sid)
@@ -707,6 +724,26 @@ export function App() {
       openWorkspace: (id) => { setActiveId(id); setView('ws') },
     })
   }
+  // ── 和独立设置窗口之间的几件事 ──
+  // 设置窗口里「在 myFlowForge 继续」→ 这里切到那个工作区 / 会话(同原来弹层里那条路)。
+  const openSessionFromSettings = useRef<(path: string, sessionId: string) => void>(() => {})
+  openSessionFromSettings.current = (path, sessionId) => {
+    setActiveId(path); expandWorkspace(path); setView('ws'); home.reload()
+    rememberPick(path, sessionId)
+    void window.forge.sessionSwitch?.({ workspacePath: path, sessionId })
+  }
+  useEffect(() => window.forge.onMainOpenSession?.((a) => openSessionFromSettings.current(a.workspacePath, a.sessionId)), [])
+  useEffect(() => window.forge.onMainOpenUnlock?.(() => setUnlockOpen(true)), [])
+  useEffect(() => window.forge.onMainRunInTerminal?.((cmd) => { setTermOpen(true); void termApi.current?.send(cmd, { run: true }) }), [])
+  // 记忆页按「主窗口当前的工作区 / 会话」显示 —— 推给主进程,设置窗口从那儿拿。
+  useEffect(() => { void window.forge.mainContextSet?.({ wsPath: activeWsId || undefined, sessionId: sessions.activeSessionId ?? undefined }) }, [activeWsId, sessions.activeSessionId])
+  // 设置窗口里改了项目 / 工作流 / Hook 库,主窗口回到前台时重新拉一次(这几样没有跨窗口广播)。
+  useEffect(() => {
+    const onFocus = () => { void reloadConfig(); void hookLib.reload() }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [])
+
   const kbHandlers: Record<string, () => void> = {
     'new-workspace': openWizard,
     'new-session': () => { void sessions.newSession() },
@@ -722,8 +759,8 @@ export function App() {
     'search-sidebar': () => { if (collapsed) setCollapsed(false); requestAnimationFrame(() => window.dispatchEvent(new Event(FOCUS_SIDEBAR_SEARCH))) },
     'find-in-session': () => { if (view === 'ws') openFindInSession() },
     'search-global': () => { if (view === 'ws') { setInspCollapsed(false); setSearchSignal(n => n + 1) } },
-    'toggle-settings': () => { if (settingsOpen) setSettingsOpen(false); else { setSettingsPane('appearance'); setSettingsOpen(true) } },
-    'open-plugins': () => { setSettingsPane('plugins'); setSettingsOpen(true) },
+    'toggle-settings': () => { if (settingsOpen) setSettingsOpen(false); else openSettings('appearance') },
+    'open-plugins': () => { openSettings('plugins') },
   }
   useKeybindings(settings?.keybindings?.overrides ?? {}, kbHandlers)
 
@@ -756,7 +793,7 @@ export function App() {
         view={view}
         onView={handleView}
         crumb={crumb}
-        onOpenSettings={() => { setSettingsPane('appearance'); setSettingsOpen(true) }}
+        onOpenSettings={() => { openSettings('appearance') }}
         notifs={notifs}
         updateAvailable={!!updateCtx.info}
         updateInfo={updateCtx.info}
@@ -772,7 +809,7 @@ export function App() {
           setNotifs(ns => ns.map((x, j) => (j === i ? { ...x, unread: false } : x)))
           const path = n.wsPath || home.workspaces.find(w => w.name === n.wsName)?.path
           if (path) { setActiveId(path); setView('ws'); setNotifOpen(false) }
-          else if (n.settingsPane) { setSettingsPane(n.settingsPane); setSettingsOpen(true); setNotifOpen(false) }
+          else if (n.settingsPane) { openSettings(n.settingsPane); setNotifOpen(false) }
         }}
         canEditWorkspace={!!activeWsId}
         onEditWorkspace={openEdit}
@@ -817,7 +854,12 @@ export function App() {
             // "+" must create the session against ITS path — sessions.newSession is scoped to the
             // active ws — so create it directly, then navigate so useSessions(wsId) loads it active.
             if (!wsId || wsId === activeWsId) { void sessions.newSession(); return }
-            void (async () => { await window.forge.sessionNew?.(wsId); setActiveId(wsId); setView('ws') })()
+            // ★新建的那个要记成本设备在这个工作区的选择 —— 否则切过去时按旧的记忆打开了别的会话(第一个)。
+            void (async () => {
+              const f = await window.forge.sessionNew?.(wsId)
+              if (f?.activeSessionId) rememberPick(wsId, f.activeSessionId)
+              setActiveId(wsId); setView('ws')
+            })()
           }}
           expandedIds={new Set(expandedPaths)}
           sessionsByWs={sessionsMap}
@@ -837,6 +879,8 @@ export function App() {
           onSearchChange={setSidebarSearching}
           clickOpensWorkspace={view === 'home'}
           gateSessionIds={gateSessionIds}
+          pinnedSessions={settings?.pinnedSessions}
+          onPinSession={(ws, sid, pinned) => update({ pinnedSessions: togglePin(settings?.pinnedSessions, ws, sid, pinned) })}
         />
         {!collapsed && view !== 'home' && <ResizeHandle onPointerDown={sidebar.onHandleDown} />}
         <div className="content">
@@ -866,7 +910,7 @@ export function App() {
                 onOpenDir={() => { void home.openDir() }}
                 onQuickFolder={() => { void handleQuickFolder() }}
                 onOpenWorkspace={(m) => { setActiveId(m.path); setView('ws') }}
-                onOpenSettings={() => { setSettingsPane('providers'); setSettingsOpen(true) }}
+                onOpenSettings={() => { openSettings('providers') }}
               />
             : <WorkspaceView
                 engine={engine}
@@ -887,8 +931,8 @@ export function App() {
                 onOpenLog={() => { setAgentLogFilter(null); setLogOpen(true); dock.setFocus('log') }}
                 onOpenTargetChange={setOpenTarget}
                 runningSessionIds={runningSessionIds}
-                onOpenComputerSettings={() => { setSettingsPane('computerUse'); setSettingsOpen(true) }}
-                onManageModels={(agentId) => { setFocusProvider(agentId); setSettingsPane('providers'); setSettingsOpen(true) }}
+                onOpenComputerSettings={() => { openSettings('computerUse') }}
+                onManageModels={(agentId) => { openSettings('providers', agentId) }}
               />}
         </div>
       </div>
@@ -936,6 +980,9 @@ export function App() {
         store={logStore}
         providers={providers}
         usageByProvider={usageByProvider}
+        usageStatusByProvider={usageStatusByProvider}
+        onRefreshUsage={(id) => { void pluginsApi.refresh(id) }}
+        showAgentNames={settings?.appearance.sbAgentNames ?? false}
         sbLog={{
           open: logOpen,
           onToggle: () => setLogOpen(o => !o),
@@ -943,7 +990,7 @@ export function App() {
         sbTerm={{ open: termOpen, onToggle: () => setTermOpen(o => !o) }}
         sbHost={{
           display: settings?.appearance.hostChip ?? 'both',
-          onOpenHosts: () => { setSettingsPane('hosts'); setSettingsOpen(true) },
+          onOpenHosts: () => { openSettings('hosts') },
         }}
         update={{
           currentVersion: updateCtx.currentVersion,
@@ -967,9 +1014,10 @@ export function App() {
         workflows={workflows}
         customStages={customStages}
         providers={providers}
-        onOpenProjectSettings={() => { setWizardOpen(false); setSettingsPane('project'); setSettingsOpen(true) }}
-        onNewWorkflow={() => { setWizardOpen(false); setSettingsPane('workflow'); setSettingsOpen(true) }}
+        onOpenProjectSettings={() => { setWizardOpen(false); openSettings('project') }}
+        onNewWorkflow={() => { setWizardOpen(false); openSettings('workflow') }}
         onAddProject={addProject}
+        onSetProjectAlias={updateProjectAlias}
         onAddWorkflow={addWorkflow}
         onPickPath={() => pickPath('directory', '选择目录')}
         hookLibrary={hookLib.hooks}
@@ -1018,45 +1066,23 @@ export function App() {
         // sends the union of all activated codes and the Worker returns the merged content subsets.
         const cur = settings?.nsfwCodes ?? []
         const next = cur.includes(code) ? cur : [...cur, code]
-        update({ nsfwUnlocked: true, nsfwCodes: next, nsfwCode: code }); setSettingsPane('nsfw'); setSettingsOpen(true)
+        update({ nsfwUnlocked: true, nsfwCodes: next, nsfwCode: code }); openSettings('nsfw')
       }} />}
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} initialPane={settingsPane} showNsfw={!!settings?.nsfwUnlocked} showPetMarket={pluginsApi.plugins.some(p => p.id === PET_MARKET_PLUGIN_ID && p.enabled)} renderPane={(key) => {
-        switch (key) {
-          case 'appearance': return settings ? <AppearancePane appearance={settings.appearance} onChange={(p) => update({ appearance: p })} terminal={settings.terminal} onTerminalChange={(p) => update({ terminal: p })} /> : null
-          case 'wallpaper': return settings ? <BackgroundPane appearance={settings.appearance} onChange={(p) => update({ appearance: p })} /> : null
-          case 'notifications': return settings ? <NotificationsPane notifications={settings.notifications} onNotificationsChange={(p) => update({ notifications: p })} notifyEvents={settings.notifyEvents} onNotifyEventsChange={(p) => update({ notifyEvents: { ...settings.notifyEvents, ...p } })} hostLabel={hostKey === 'local' ? null : hostLabel} closeAction={settings.closeAction} onCloseActionChange={(v) => update({ closeAction: v })} onTest={() => window.forge.notifyTest()} /> : null
-          case 'appIcon': return settings ? <AppIconPane appIcon={settings.appIcon} onChange={(p) => update({ appIcon: p })} /> : null
-          case 'project': return <ProjectPane projects={projects} onAdd={addProject} onDelete={deleteProject} onEditBranch={updateProjectBranch} onEditAlias={updateProjectAlias} />
-          case 'hosts': return settings ? <HostsPane hostChip={settings.appearance.hostChip} onHostChipChange={(v) => update({ appearance: { hostChip: v } })} /> : null
-          case 'phone': return <PhonePane />
-          case 'providers': return <AgentsPane onChanged={redetect} focusProvider={focusProvider} onFocused={() => setFocusProvider(null)} />
-          case 'agents': return <ProxyPane agentProxy={settings?.agentProxy ?? ''} appProxy={settings?.appProxy ?? ''} onChange={(p) => update(p)} />
-          case 'workflow': return <WorkflowPane workflows={workflows} providers={providers} customStages={customStages} onCreate={addWorkflow} onDelete={deleteWorkflow} onUpdateWorkflow={updateWorkflow} onUpdateStagePrompts={updateStagePrompts} onUpdateStages={updateStages} onUpsertCustomStage={upsertCustomStage} />
-          case 'customStages': return <CustomStagesPane customStages={customStages} workflows={workflows} providers={providers} onUpsert={upsertCustomStage} onDelete={deleteCustomStage} />
-          case 'hookLibrary': return <HookLibraryPane hooks={hookLib.hooks} onSave={hookLib.save} onDelete={hookLib.remove} onSetAll={hookLib.setAll} />
-          case 'mcp': return <McpPane />
-          case 'market': return <MarketPane />
-          case 'loads': return <LoadPane />
-          case 'pet': return settings ? <PetPane pet={settings.pet} onChange={(p) => update({ pet: { ...settings.pet, ...p } })} /> : null
-          case 'petMarket': return settings ? <PetMarketPane pet={settings.pet} onChange={(p) => update({ pet: { ...settings.pet, ...p } })} /> : null
-          case 'plugins': return <PluginPane plugins={pluginsApi.plugins} results={pluginsApi.results} catalog={pluginsApi.catalog} loadCatalog={pluginsApi.loadCatalog} install={pluginsApi.install} uninstall={pluginsApi.uninstall} setEnabled={pluginsApi.setEnabled} refresh={pluginsApi.refresh} installExample={pluginsApi.installExample} installError={pluginsApi.installError} creds={pluginsApi.creds} setCred={pluginsApi.setCred} />
-          case 'nsfw': return settings ? <NsfwPane pet={settings.pet} nsfwInstalled={settings.nsfwInstalled ?? {}} codes={settings.nsfwCodes ?? []} onAddCode={() => setUnlockOpen(true)} onRemoveCode={(c) => { const next = (settings.nsfwCodes ?? []).filter(x => x !== c); update({ nsfwCodes: next, nsfwCode: next[next.length - 1] ?? '' }) }} onChangePet={(p) => update({ pet: { ...settings.pet, ...p } })} onChangeAppearance={(p) => update({ appearance: p })} onSetInstalled={(k, ref) => update({ nsfwInstalled: { ...(settings.nsfwInstalled ?? {}), [k]: ref } })} onDisable={() => { update({ nsfwUnlocked: false, nsfwCode: '', nsfwCodes: [] }); setSettingsPane('appearance') }} /> : null
-          case 'keybindings': return settings ? <KeybindingsPane keybindings={settings.keybindings} onChange={(kb) => update({ keybindings: kb })} globalFailed={globalFailed} /> : null
-          case 'computerUse': return settings ? <ComputerUsePane computerUse={settings.computerUse} keybindings={settings.keybindings} onChange={(p) => update({ computerUse: p })} /> : null
-          // 「在 myFlowForge 继续」接管完:关掉设置,切到那个工作区和会话(与 onNavigateWorkspace 同法:记成这台设备的选择 + 告诉主机)
-          case 'sessions': return <SessionImportPane onOpenSession={(path, sessionId) => {
-            setSettingsOpen(false); setActiveId(path); expandWorkspace(path); setView('ws'); home.reload()
-            rememberPick(path, sessionId)
-            void window.forge.sessionSwitch?.({ workspacePath: path, sessionId })
-          }} />
-          case 'memory': return settings ? <MemoryPane enabled={settings.memory.enabled} onToggle={(v) => update({ memory: { enabled: v } })} wsPath={activeWsId || undefined} sessionId={sessions.activeSessionId ?? undefined} /> : null
-          case 'bot': return settings ? <BotPane config={settings.botBridge} onChange={(bb) => update({ botBridge: bb })} /> : null
-          case 'debug': return <DebugLogPane perfDiagnostics={settings?.perfDiagnostics ?? false} onTogglePerfDiagnostics={(v) => update({ perfDiagnostics: v })} />
-          case 'usage': return <TokenUsagePane />
-          case 'about': return <AboutPane version={updateCtx.currentVersion} />
-          default: return null
-        }
-      }} />
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} initialPane={settingsPane} showNsfw={!!settings?.nsfwUnlocked} showPetMarket={pluginsApi.plugins.some(p => p.id === PET_MARKET_PLUGIN_ID && p.enabled)} renderPane={(key) => renderSettingsPane(key, {
+        settings, update, hostKey, hostLabel, hookLib, pluginsApi, globalFailed, focusProvider,
+        config: { projects, workflows, customStages, providers, addProject, deleteProject, updateProjectBranch, updateProjectAlias, addWorkflow, deleteWorkflow, updateWorkflow, updateStagePrompts, updateStages, upsertCustomStage, deleteCustomStage, redetect } as SettingsPaneCtx['config'],
+        clearFocus: () => setFocusProvider(null),
+        version: updateCtx.currentVersion,
+        openUnlock: () => setUnlockOpen(true),
+        goPane: (k) => setSettingsPane(k),
+        openSession: (path, sessionId) => {
+          setSettingsOpen(false); setActiveId(path); expandWorkspace(path); setView('ws'); home.reload()
+          rememberPick(path, sessionId)
+          void window.forge.sessionSwitch?.({ workspacePath: path, sessionId })
+        },
+        memWsPath: activeWsId || undefined,
+        memSessionId: sessions.activeSessionId ?? undefined,
+      })} />
 
       <UpgradeModal
         open={upgradeOpen}

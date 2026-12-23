@@ -67,3 +67,10 @@ export function relayUrlChoices(current: string, history: readonly string[]): st
   }
   return out
 }
+
+/**
+ * 官方中转。★写死在这一处 —— 下拉、默认配置都读它;换域名改这一行发版即可。
+ * 它是公共服务,带额度(见 relay/README.md「作为公共中转」),被拒时按 `relayRejectReason` 说人话。
+ */
+export const OFFICIAL_RELAY_URL = 'wss://relay.wzcu.com'
+export const isOfficialRelay = (url: string): boolean => normalizeRelayUrl(url) === OFFICIAL_RELAY_URL

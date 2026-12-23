@@ -6,6 +6,8 @@ export interface PluginsApi {
   plugins: InstalledPlugin[]
   results: Record<string, PluginResult>
   usageByProvider: Record<string, StatusbarUsage>
+  /** 装了额度插件的 provider → { 插件 id, 读不到时的原因 }。状态栏据此让那颗按钮永远能点开。 */
+  usageStatusByProvider: Record<string, { pluginId: string; error?: string; pending?: boolean }>
   catalog: CatalogEntry[]
   /** 拉取广场目录(会打远程「下架名单」端点)。只该由插件广场面板在打开时调用 —— 别放进任何常驻订阅。 */
   loadCatalog: () => void
@@ -85,6 +87,16 @@ export function usePlugins(): PluginsApi {
     return out
   }, [results, plugins])
 
+  const usageStatusByProvider = useMemo(() => {
+    const out: Record<string, { pluginId: string; error?: string; pending?: boolean }> = {}
+    for (const p of plugins) {
+      if (p.type !== 'statusbar-usage' || !p.provider || !p.enabled) continue
+      const r = results[p.id]
+      out[p.provider] = { pluginId: p.id, ...(r ? (r.ok ? {} : { error: r.error || '读不到额度' }) : { pending: true }) }
+    }
+    return out
+  }, [results, plugins])
+
   // Actions — wrapped in useCallback (deps []) so consumers don't re-render on every hook call;
   // all side-effects call window.forge which is stable across renders.
   const install = useCallback(async (): Promise<void> => {
@@ -116,5 +128,5 @@ export function usePlugins(): PluginsApi {
     else setInstallError(null)
   }, [])
 
-  return { plugins, results, usageByProvider, catalog, loadCatalog, install, uninstall, setEnabled, refresh, installExample, installError, creds, setCred }
+  return { plugins, results, usageByProvider, usageStatusByProvider, catalog, loadCatalog, install, uninstall, setEnabled, refresh, installExample, installError, creds, setCred }
 }

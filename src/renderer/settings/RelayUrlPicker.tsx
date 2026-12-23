@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { relayUrlChoices, isRelayUrl, canForgetRelayUrl, normalizeRelayUrl } from '@shared/remote/relayHistory'
+import { relayUrlChoices, isRelayUrl, canForgetRelayUrl, normalizeRelayUrl, OFFICIAL_RELAY_URL, isOfficialRelay } from '@shared/remote/relayHistory'
 
 /**
  * 中转地址的下拉:点开看全部保存过的地址,点一条切换,× 删一条,最底下「+ 新增地址」。
@@ -20,6 +20,8 @@ export function RelayUrlPicker({
   current,
   history,
   disabled,
+  enabled = true,
+  onDisable,
   onSwitch,
   onRemember,
   onForget,
@@ -27,6 +29,10 @@ export function RelayUrlPicker({
   current: string
   history: readonly string[]
   disabled?: boolean
+  /** 中转开着没。关着时下拉显示「不用中转」。 */
+  enabled?: boolean
+  /** 「不用中转」那一项。不给就不显示。 */
+  onDisable?: () => Promise<unknown>
   onSwitch: (url: string) => Promise<unknown>
   onRemember: (url: string) => Promise<unknown>
   onForget: (url: string) => Promise<unknown>
@@ -36,8 +42,10 @@ export function RelayUrlPicker({
   const [draft, setDraft] = useState('')
   const [err, setErr] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
-  const cur = normalizeRelayUrl(current)
-  const choices = relayUrlChoices(current, history)
+  const cur = enabled ? normalizeRelayUrl(current) : ''
+  // 官方中转永远在第一条;自建的跟在后面(历史里若也存着官方那条,去掉重复)。
+  const choices = [OFFICIAL_RELAY_URL, ...relayUrlChoices(current, history).filter((u) => !isOfficialRelay(u))]
+  const nameOf = (u: string) => (isOfficialRelay(u) ? '官方中转' : u)
 
   // 点外面关掉(同 Select:挂 document,不盖遮罩 —— 遮罩会吃掉「点另一个控件」那一下)。
   useEffect(() => {
@@ -87,7 +95,7 @@ export function RelayUrlPicker({
         disabled={disabled}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span className={`set-sel-val${cur ? '' : ' rup-placeholder'}`}>{cur || '还没有中转地址 —— 点开新增'}</span>
+        <span className="set-sel-val">{cur ? nameOf(cur) : '不用中转'}</span>
         <svg className="set-sel-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
           <polyline points="6 9 12 15 18 9" />
         </svg>
@@ -98,7 +106,7 @@ export function RelayUrlPicker({
           <div role="listbox" aria-label="保存过的中转地址">
             {choices.map((u) => {
               const on = u === cur
-              const deletable = canForgetRelayUrl(u, current)
+              const deletable = !isOfficialRelay(u) && canForgetRelayUrl(u, current)
               return (
                 <div className="rup-row" key={u}>
                   <button
@@ -106,26 +114,47 @@ export function RelayUrlPicker({
                     role="option"
                     aria-selected={on}
                     className={`set-sel-item${on ? ' on' : ''}`}
-                    title={on ? '正在使用' : `切换到 ${u}`}
+                    title={u}
                     onClick={() => void switchTo(u)}
                   >
-                    <span className="rup-url">{u}</span>
+                    <span className="rup-url">{nameOf(u)}</span>
                     <svg className="set-sel-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   </button>
-                  <button
-                    type="button"
-                    className="rup-del"
-                    aria-label={`删除 ${u}`}
-                    disabled={!deletable}
-                    title={deletable ? '从单子里删掉' : '正在使用 —— 先切到别的地址才能删'}
-                    onClick={() => void run(onForget(u))}
-                  >×</button>
+                  {!isOfficialRelay(u) && (
+                    <button
+                      type="button"
+                      className="rup-del"
+                      aria-label={`删除 ${u}`}
+                      disabled={!deletable}
+                      title={deletable ? '从单子里删掉' : '正在使用 —— 先切到别的地址才能删'}
+                      onClick={() => void run(onForget(u))}
+                    >×</button>
+                  )}
                 </div>
               )
             })}
-            {choices.length === 0 && <div className="rup-empty">还没有保存过中转地址</div>}
+            {onDisable && (
+              <div className="rup-row">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={!cur}
+                  className={`set-sel-item${!cur ? ' on' : ''}`}
+                  onClick={() => {
+                    if (!cur) { close(); return }
+                    if (!window.confirm('不用中转?\n在外面(不同网络)的手机 / 电脑会连不上,同一网络里的不受影响。')) return
+                    close(); void run(onDisable())
+                  }}
+                >
+                  <span className="rup-url">不用中转</span>
+                  <svg className="set-sel-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="rup-sep" />
@@ -146,7 +175,7 @@ export function RelayUrlPicker({
             </div>
           ) : (
             <button type="button" className="set-sel-item rup-new" onClick={() => { setAdding(true); setErr('') }}>
-              + 新增地址
+              + 填自己的中转地址
             </button>
           )}
           {err && <div className="rup-err" role="alert">{err}</div>}

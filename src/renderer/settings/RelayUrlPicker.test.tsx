@@ -30,6 +30,21 @@ beforeEach(() => { confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true
 afterEach(() => { confirmSpy.mockRestore() })
 
 describe('RelayUrlPicker', () => {
+  it('★官方中转永远排第一,不能删;选「不用中转」要确认', async () => {
+    const onDisable = vi.fn(async () => {})
+    setup({ onDisable })
+    openIt()
+    expect(options()[0]).toBe('官方中转')
+    expect(screen.queryByRole('button', { name: /删除 wss:\/\/relay\.wzcu\.com/ })).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('option', { name: '不用中转' })) })
+    expect(confirmSpy).toHaveBeenCalled()
+    expect(onDisable).toHaveBeenCalled()
+  })
+  it('关着时显示「不用中转」', () => {
+    setup({ enabled: false })
+    expect(screen.getByRole('button', { name: '中转地址' }).textContent).toContain('不用中转')
+  })
+
   it('合上时显示正在用的地址', () => {
     setup()
     expect(screen.getByRole('button', { name: '中转地址' }).textContent).toContain(A)
@@ -43,14 +58,14 @@ describe('RelayUrlPicker', () => {
   it('★点开列出全部保存过的地址,不按当前值过滤', () => {
     setup()
     openIt()
-    expect(options()).toEqual([A, B, C])
+    expect(options()).toEqual(['官方中转', A, B, C])
     expect(screen.getByRole('option', { name: A }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('★当前那条被挤出了历史(有上限)也照样列出来', () => {
     setup({ current: 'wss://old.one', history: [B] })
     openIt()
-    expect(options()).toEqual(['wss://old.one', B])
+    expect(options()).toEqual(['官方中转', 'wss://old.one', B])
   })
 
   it('点另一条:先确认(说清要重新扫码),确认后切换', async () => {
@@ -97,7 +112,7 @@ describe('RelayUrlPicker', () => {
   it('★新增:只存进单子,不切换', async () => {
     const p = setup()
     openIt()
-    fireEvent.click(screen.getByRole('button', { name: '+ 新增地址' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ 填自己的中转地址' }))
     fireEvent.change(screen.getByLabelText('新的中转地址'), { target: { value: 'wss://new.relay/  ' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '添加' })) })
     expect(p.onRemember).toHaveBeenCalledWith('wss://new.relay')
@@ -107,8 +122,7 @@ describe('RelayUrlPicker', () => {
   it('一个地址都还没用过时,新增的直接用上(没有可断的,不弹确认)', async () => {
     const p = setup({ current: '', history: [] })
     openIt()
-    expect(screen.getByText('还没有保存过中转地址')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '+ 新增地址' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ 填自己的中转地址' }))
     fireEvent.change(screen.getByLabelText('新的中转地址'), { target: { value: B } })
     await act(async () => { fireEvent.keyDown(screen.getByLabelText('新的中转地址'), { key: 'Enter' }) })
     expect(p.onSwitch).toHaveBeenCalledWith(B)
@@ -118,7 +132,7 @@ describe('RelayUrlPicker', () => {
   it('新增时地址不像样:拦下来说清楚,不存', async () => {
     const p = setup()
     openIt()
-    fireEvent.click(screen.getByRole('button', { name: '+ 新增地址' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ 填自己的中转地址' }))
     fireEvent.change(screen.getByLabelText('新的中转地址'), { target: { value: 'https://relay.x.com' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '添加' })) })
     expect(screen.getByRole('alert').textContent).toMatch(/ws:\/\/ 或 wss:\/\//)
@@ -128,7 +142,7 @@ describe('RelayUrlPicker', () => {
   it('新增一个已经在单子里的:提示,不重复存', async () => {
     const p = setup()
     openIt()
-    fireEvent.click(screen.getByRole('button', { name: '+ 新增地址' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ 填自己的中转地址' }))
     fireEvent.change(screen.getByLabelText('新的中转地址'), { target: { value: `${B}/` } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '添加' })) })
     expect(screen.getByRole('alert').textContent).toMatch(/已经在单子里/)

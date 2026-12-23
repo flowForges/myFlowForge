@@ -21,13 +21,13 @@ export function MessageStream({ messages, streamingIds, onViewChanges, windowSiz
   return (
     <>
       {start > 0 && (
-        <button
-          className="msg-load-earlier"
-          type="button"
-          onClick={() => setShown(s => s + 50)}
-        >
-          加载更早 {start} 条
-        </button>
+        <div className="msg-earlier-bar" role="separator">
+          <span className="line" />
+          <button className="msg-load-earlier" type="button" onClick={() => setShown(s => s + 50)}>
+            ↑ 还有 {start} 条更早的消息
+          </button>
+          <span className="line" />
+        </div>
       )}
       {vis.map((m, i) => (
         <Message

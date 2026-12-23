@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useHost } from '../state/useHostKey'
 import type { AgentState, ChatSession, ContentSearchHit } from '@shared/types'
 import { fmtShortTime } from '@shared/relTime'
 import { WS_HUES, wsHue, wsInitials, isEmojiLabel } from '@shared/wsTile'
-import { bucketRecent, contentRows, recentRows, searchSidebar, type ContentRow, type RecentRow } from './sidebarLists'
+import { bucketRecent, contentRows, recentRows, searchSidebar, pinnedRows, isPinned, type ContentRow, type RecentRow, type SessionPin } from './sidebarLists'
 import { sessionBadge } from './sessionBadge'
 import { sessionState, SESSION_STATE_LABEL, type SessionState } from './sessionState'
 import { ThinkSpinner } from '../views/chat/Spinners'
@@ -82,7 +82,7 @@ export interface SidebarProps {
   onSetHue?: (id: string, hue: number | null) => void
   onOpenDir?: () => void
   /** 在等你确认 / 等你输入的会话 id(按工作区分组,和 runningSessionIds 并排)。 */
-  gateSessionIds?: { confirm: ReadonlySet<string>; input: ReadonlySet<string> }
+  gateSessionIds?: { confirm: ReadonlySet<string>; input: ReadonlySet<string>; limit?: ReadonlySet<string> }
   /** 搜索框里有没有字 —— 有字时上层要把所有工作区的会话都拉下来才搜得到 */
   onSearchChange?: (active: boolean) => void
   /**
@@ -94,6 +94,9 @@ export interface SidebarProps {
   searchContent?: (workspacePaths: string[], query: string) => Promise<ContentSearchHit[]>
   /** 点了一条「对话内容」:打开那个会话,并在里面查这个词。 */
   onOpenContentHit?: (workspaceId: string, sessionId: string, query: string) => void
+  /** 置顶的会话(新置顶的在前)。显示在侧栏最上方,置顶工作区之上。 */
+  pinnedSessions?: readonly SessionPin[]
+  onPinSession?: (workspaceId: string, sessionId: string, pinned: boolean) => void
 }
 
 export type SidebarStyle = 'tile' | 'bar' | 'tree'
@@ -102,6 +105,8 @@ export type SidebarView = 'workspaces' | 'recent'
 export const FOCUS_SIDEBAR_SEARCH = 'forge:focus-sidebar-search'
 
 const EMPTY_UNREAD: ReadonlySet<string> = new Set()
+/** 额度用完的会话 —— 「最近」/ 置顶那几种行也要画那枚时钟,用上下文递下去,不再加一串参数。 */
+const LimitIdsCtx = createContext<ReadonlySet<string> | undefined>(undefined)
 
 const GRIP_ICON = (
   <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
@@ -188,7 +193,7 @@ function WsTile({ name, hue, status }: { name: string; hue: number; status?: Age
 
 interface GroupSectionProps {
   clickOpensWorkspace?: boolean
-  gateSessionIds?: { confirm: ReadonlySet<string>; input: ReadonlySet<string> }
+  gateSessionIds?: { confirm: ReadonlySet<string>; input: ReadonlySet<string>; limit?: ReadonlySet<string> }
   group: WorkspaceGroup
   activeId: string
   // When true, rows are drag-reorderable (independent of whether the section shows a header).
@@ -218,9 +223,16 @@ interface GroupSectionProps {
   unread?: ReadonlySet<string>
   workspaceHues?: Record<string, number>
   onSetHue?: (id: string, hue: number | null) => void
+  pinnedSessions?: readonly SessionPin[]
+  onPinSession?: (workspaceId: string, sessionId: string, pinned: boolean) => void
+  /** 当前会话已置顶、且是从置顶区点开的:工作区里那一条不再高亮(同一个会话只亮一处,运行状态照常两处都显示)。 */
+  pinSelected?: boolean
+  onPickInTree?: () => void
+  /** 排在这一组工作区**前面**的内容 —— 「置顶」组里就是置顶的会话(会话永远在工作区上面)。 */
+  prelude?: React.ReactNode
 }
 
-function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, draggable, hideHeader, onReorder, onSelect, onPin, onArchive, onRestore, onDelete, onReveal, onRemove, onEdit, onRename, sessions = [], activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread = EMPTY_UNREAD, workspaceHues, onSetHue }: GroupSectionProps) {
+function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, draggable, hideHeader, onReorder, onSelect, onPin, onArchive, onRestore, onDelete, onReveal, onRemove, onEdit, onRename, sessions = [], activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread = EMPTY_UNREAD, workspaceHues, onSetHue, pinnedSessions, onPinSession, prelude, pinSelected, onPickInTree }: GroupSectionProps) {
   const [open, setOpen] = useState(true)
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
@@ -228,6 +240,8 @@ function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, dr
   const [editingWsId, setEditingWsId] = useState<string | null>(null)
   const [draftWsName, setDraftWsName] = useState('')
   const [menuForId, setMenuForId] = useState<string | null>(null)
+  // 会话行的右键菜单(置顶 / 重命名 / 关闭)开在哪一条上。
+  const [sessMenuFor, setSessMenuFor] = useState<string | null>(null)
   const beginWsRename = (id: string, name: string) => { setMenuForId(null); setEditingWsId(id); setDraftWsName(name) }
   const commitWsRename = (id: string, prev: string) => {
     const next = draftWsName.replace(/\s+/g, ' ').trim()
@@ -265,6 +279,7 @@ function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, dr
         </button>
       )}
       <div className="ws-list">
+        {prelude}
         {group.items.map(item => {
           const isOn = item.id === activeId
           // An executing agent (chat or run) forces the run indicator on even when the persisted
@@ -404,11 +419,21 @@ function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, dr
                       return (
                         <button
                           key={s.id}
-                          className={`ws-sess${s.id === activeSessionId ? ' on' : ''}${runningSessionIds?.has(s.id) ? ' is-running' : ''}`}
+                          className={`ws-sess${s.id === activeSessionId && !(pinSelected && isPinned(pinnedSessions, item.id, s.id)) ? ' on' : ''}${runningSessionIds?.has(s.id) ? ' is-running' : ''}`}
                           title={s.title}
-                          onClick={() => onSwitchSession?.(item.id, s.id)}
+                          onClick={() => { onPickInTree?.(); onSwitchSession?.(item.id, s.id) }}
                           onDoubleClick={e => { e.stopPropagation(); beginRename(s) }}
+                          onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setSessMenuFor(s.id) }}
                         >
+                          {sessMenuFor === s.id && (
+                            <SessionMenu
+                              pinned={isPinned(pinnedSessions, item.id, s.id)}
+                              onPin={onPinSession ? p => onPinSession(item.id, s.id, p) : undefined}
+                              onRename={onRenameSession ? () => beginRename(s) : undefined}
+                              onClose={multi && onCloseSession ? () => onCloseSession(s.id) : undefined}
+                              onOpenChange={o => { if (!o) setSessMenuFor(null) }}
+                            />
+                          )}
                           {/* 未读复用这颗本来就有的会话圆点(让它亮起来),不再在行尾另加一颗 —— 一行里两颗
                               圆点既冗余又把时间挤到中间。运行中优先于未读:正在跑的那颗要保持脉冲。 */}
                           <span className={'sd ' + s.mode
@@ -435,7 +460,7 @@ function GroupSection({ clickOpensWorkspace, gateSessionIds, group, activeId, dr
                               「正在跑 agent」。用正交通道:焦点=实心左条(CSS),运行=脉冲点 + 这个「运行中」标签(动效+文字)。 */}
                           {/* 有状态时,时间那一格换成一枚图标(运行中 / 等你确认 / 等你输入);平时是时间。 */}
                           {!editing && (() => {
-                            const st = sessionState(s.id, runningSessionIds, gateSessionIds?.confirm, gateSessionIds?.input)
+                            const st = sessionState(s.id, runningSessionIds, gateSessionIds?.confirm, gateSessionIds?.input, gateSessionIds?.limit)
                             return st
                               ? <SessionStateIcon state={st} />
                               : <span className="ws-sess-time" title="最后对话时间">{fmtShortTime(s.lastMessageAt ?? s.createdAt, Date.now())}</span>
@@ -537,6 +562,46 @@ interface RecentListProps {
   onSwitchSession?: (workspaceId: string, sessionId: string) => void
 }
 
+/**
+ * 「最近」/ 置顶 / 搜索结果里的一条会话。★跟着列表样式走(和「按工作区」同一套):
+ *  方块 = 左边工作区色块;竖条 = 左边一条工作区色;紧凑树 = 一行(工作区名缩到右边)。具体由 CSS 按
+ *  .sidebar[data-sb-style] 决定,结构只有这一份。
+ * ★运行中那枚图标单独一列、上下居中,比原来塞在时间那格里大一号,颜色跟主题强调色走。
+ */
+function RecentRowButton({ r, now, activeId, activeSessionId, runningSessionIds, unread, workspaceHues, onSwitchSession, className = '', onContextMenu, lead, tail, children }: {
+  r: RecentRow; now: number; activeId: string; activeSessionId?: string; runningSessionIds?: Set<string>; unread: ReadonlySet<string>
+  workspaceHues?: Record<string, number>; onSwitchSession?: (workspaceId: string, sessionId: string) => void
+  className?: string; onContextMenu?: (e: React.MouseEvent) => void; lead?: React.ReactNode; tail?: React.ReactNode; children?: React.ReactNode
+}) {
+  const running = runningSessionIds?.has(r.session.id)
+  const limited = !running && !!useContext(LimitIdsCtx)?.has(r.session.id)
+  const isUnread = !running && isSessionUnread(unread, r.wsId, r.session.id)
+  const on = r.wsId === activeId && r.session.id === activeSessionId
+  const hue = wsHue(r.wsName, workspaceHues?.[r.wsId])
+  return (
+    <button className={`sb-recent sb-rr${on ? ' on' : ''}${running ? ' is-running' : ''}${className ? ' ' + className : ''}`} title={`${r.session.title} · ${r.wsName}`}
+      style={hueStyle(hue)} onClick={() => onSwitchSession?.(r.wsId, r.session.id)} onContextMenu={onContextMenu}>
+      {children}
+      <WsTile name={r.wsName} hue={hue} />
+      <span className="sb-recent-body">
+        <span className="sb-recent-l1">
+          {lead ?? <span className="sb-rr-dot" aria-hidden="true" />}
+          <span className="sb-recent-title">{r.session.title}</span>
+          {!running && !limited && <span className="sb-recent-time sb-rr-time1">{fmtShortTime(r.at, now)}</span>}
+          {isUnread && <span className="sb-recent-unread" aria-label="未读" />}
+          {tail}
+        </span>
+        <span className="sb-recent-l2">
+          <span className="sb-recent-ws"><i />{r.wsName}</span>
+          {!running && !limited && <span className="sb-recent-time">{fmtShortTime(r.at, now)}</span>}
+        </span>
+      </span>
+      {running && <SessionStateIcon state="run" />}
+      {limited && <SessionStateIcon state="limit" />}
+    </button>
+  )
+}
+
 /** 「最近」视图和搜索结果里的会话:两行,第二行是所属工作区(彩色小方块 + 名字)和时间。 */
 function RecentList({ rows, grouped, activeId, activeSessionId, runningSessionIds, unread, workspaceHues, onSwitchSession }: RecentListProps) {
   const now = Date.now()
@@ -546,26 +611,10 @@ function RecentList({ rows, grouped, activeId, activeSessionId, runningSessionId
       {buckets.map(b => (
         <div key={b.label || 'all'} className="sb-recent-group">
           {b.label && <div className="sb-sec">{b.label}</div>}
-          {b.rows.map(r => {
-            const running = runningSessionIds?.has(r.session.id)
-            const isUnread = !running && isSessionUnread(unread, r.wsId, r.session.id)
-            const on = r.wsId === activeId && r.session.id === activeSessionId
-            return (
-              <button key={`${r.wsId}::${r.session.id}`} className={`sb-recent${on ? ' on' : ''}`} title={r.session.title}
-                onClick={() => onSwitchSession?.(r.wsId, r.session.id)}>
-                <span className="sb-recent-l1">
-                  <span className="sb-recent-title">{r.session.title}</span>
-                  {isUnread && <span className="sb-recent-unread" aria-label="未读" />}
-                </span>
-                <span className="sb-recent-l2">
-                  <span className="sb-recent-ws"><i style={hueStyle(wsHue(r.wsName, workspaceHues?.[r.wsId]))} />{r.wsName}</span>
-                  {running
-                    ? <SessionStateIcon state="run" />
-                    : <span className="sb-recent-time">{fmtShortTime(r.at, now)}</span>}
-                </span>
-              </button>
-            )
-          })}
+          {b.rows.map(r => (
+            <RecentRowButton key={`${r.wsId}::${r.session.id}`} r={r} now={now} activeId={activeId} activeSessionId={activeSessionId}
+              runningSessionIds={runningSessionIds} unread={unread} workspaceHues={workspaceHues} onSwitchSession={onSwitchSession} />
+          ))}
         </div>
       ))}
     </>
@@ -640,12 +689,68 @@ const GATE_ICONS: Record<Exclude<SessionState, 'run'>, React.ReactNode> = {
   input: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M4 12h10M4 17h7" /></svg>
   ),
+  limit: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v4.8l3 1.8" /></svg>
+  ),
 }
 function SessionStateIcon({ state }: { state: SessionState }) {
   return (
     <span className={`ws-sess-state ${state}`} title={SESSION_STATE_LABEL[state]} aria-label={SESSION_STATE_LABEL[state]} role="img">
       {state === 'run' ? <ThinkSpinner size={16} /> : GATE_ICONS[state]}
     </span>
+  )
+}
+
+/**
+ * 会话行的右键菜单。★不在行里常驻一颗 ⋯:会话行很窄,已经挤着时间 / 状态 / 关闭三样。
+ *  触发点藏起来(display:none),弹层由 WsMenu 退回到整行去锚。
+ */
+function SessionMenu({ pinned, onPin, onRename, onClose, onOpenChange }: {
+  pinned: boolean; onPin?: (pinned: boolean) => void; onRename?: () => void; onClose?: () => void; onOpenChange: (o: boolean) => void
+}) {
+  const items: WsMenuItem[] = []
+  if (onPin) items.push({ key: 'pin', label: pinned ? '取消置顶' : '置顶会话', icon: PIN_ICON, onClick: () => onPin(!pinned) })
+  if (onRename) items.push({ key: 'rename', label: '重命名', icon: RENAME_ICON, onClick: onRename })
+  if (onClose) items.push({ key: 'close', label: '关闭会话', icon: X_ICON, onClick: onClose })
+  if (!items.length) return null
+  return <span className="ws-sess-menu" onClick={e => e.stopPropagation()}><WsMenu items={items} open onOpenChange={onOpenChange} /></span>
+}
+
+/** 侧栏最上方的「置顶会话」:两行(标题 / 所属工作区 + 时间),和「最近」视图同一种行。 */
+function PinnedList({ header = true, selectHere = true, onPick, rows, activeId, activeSessionId, runningSessionIds, unread, workspaceHues, onSwitchSession, onPinSession }: {
+  header?: boolean
+  /** 当前会话是从这里点开的 → 选中高亮在这里(而不是工作区里那一条)。 */
+  selectHere?: boolean
+  onPick?: () => void
+  rows: RecentRow[]; activeId: string; activeSessionId?: string; runningSessionIds?: Set<string>; unread: ReadonlySet<string>
+  workspaceHues?: Record<string, number>; onSwitchSession?: (workspaceId: string, sessionId: string) => void
+  onPinSession?: (workspaceId: string, sessionId: string, pinned: boolean) => void
+}) {
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const now = Date.now()
+  if (!rows.length) return null
+  return (
+    <div className="sb-pinned">
+      {header && <div className="sb-sec">置顶</div>}
+      {rows.map(r => {
+        const key = `${r.wsId}::${r.session.id}`
+        return (
+          <RecentRowButton key={key} r={r} now={now} className="sb-pin-row" activeId={activeId} activeSessionId={selectHere ? activeSessionId : undefined}
+            runningSessionIds={runningSessionIds} unread={unread} workspaceHues={workspaceHues}
+            onSwitchSession={(w, sid) => { onPick?.(); onSwitchSession?.(w, sid) }}
+            onContextMenu={e => { e.preventDefault(); setMenuFor(key) }}
+            tail={onPinSession && (
+              <span className="sb-pin-x" role="button" title="取消置顶" aria-label="取消置顶"
+                onClick={e => { e.stopPropagation(); onPinSession(r.wsId, r.session.id, false) }}>{X_ICON}</span>
+            )}>
+            {menuFor === key && (
+              <SessionMenu pinned onPin={onPinSession ? p => onPinSession(r.wsId, r.session.id, p) : undefined}
+                onOpenChange={o => { if (!o) setMenuFor(null) }} />
+            )}
+          </RecentRowButton>
+        )
+      })}
+    </div>
   )
 }
 
@@ -667,7 +772,7 @@ function NewMenu({ onNew, onOpenDir, onClose }: { onNew: () => void; onOpenDir?:
   )
 }
 
-export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange, searchContent, onOpenContentHit, clickOpensWorkspace, gateSessionIds }: SidebarProps) {
+export function Sidebar({ groups, listLoading, listError, archivedItems = [], activeId, onSelect, onNew, onPin, onArchive, onEdit, onRename, onRestore, onDelete, onReveal, onRemove, onReorder, collapsed, width, sessions, activeSessionId, onSwitchSession, onCloseSession, onRenameSession, onNewSession, expandedIds, sessionsByWs, runningSessionIds, onToggleExpand, unread, sidebarStyle: sbStyleProp = 'tile', view = 'workspaces', onViewChange, workspaceHues, onSetHue, onOpenDir, onSearchChange, searchContent, onOpenContentHit, clickOpensWorkspace, gateSessionIds, pinnedSessions, onPinSession }: SidebarProps) {
   const [query, setQuery] = useState('')
   const [newMenu, setNewMenu] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -684,12 +789,34 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
   const [contentShown, setContentShown] = useState(CONTENT_PAGE)
   useEffect(() => { setContentShown(CONTENT_PAGE) }, [query])
   const cRows = content.hits ? contentRows(content.hits, allWs, sessionsByWs) : []
+  const pins = pinnedRows(pinnedSessions, allWs, sessionsByWs)
+  /**
+   * 置顶的会话在左侧出现两处。选中只亮**一处**:从哪儿点开就亮哪儿;从别处(首页、搜索、快捷键)打开的
+   * 默认亮置顶那一条 —— 它在最上面,最先被看到。
+   */
+  const [pickedInTree, setPickedInTree] = useState(false)
+  const activePinned = isPinned(pinnedSessions, activeId, activeSessionId ?? '')
+  const pinSelected = activePinned && !pickedInTree
+  const pinnedProps = { selectHere: pinSelected, onPick: () => setPickedInTree(false), rows: pins, activeId, activeSessionId, runningSessionIds, unread: unread ?? EMPTY_UNREAD, workspaceHues, onSwitchSession, onPinSession }
+  /**
+   * 「按工作区」视图:只有**一个**「置顶」组 —— 置顶的会话在上、置顶的工作区在下。
+   * ★置顶的会话就是它工作区里的那个会话,只是左侧多出现一处:状态、选中、未读两处同步(同一份数据)。
+   * 没有置顶工作区、只有置顶会话时,也要有这个「置顶」组。
+   */
+  const pinnedPrelude = !collapsed && pins.length > 0 ? <PinnedList header={false} {...pinnedProps} /> : null
+  const wsGroups: WorkspaceGroup[] = pinnedPrelude && !groups.some(g => g.key === 'pinned')
+    ? [{ key: 'pinned', label: '置顶', items: [] }, ...groups]
+    : groups
+  const pinnedBlock = !collapsed && (
+    <PinnedList {...pinnedProps} />
+  )
   const { key: hostKey, label: hostLabel } = useHost()
   const sbStyleAttr = sbStyleProp
   const sidebarStyle = (!collapsed && width !== undefined)
     ? { flex: `0 0 ${width}px`, width }
     : undefined
   return (
+    <LimitIdsCtx.Provider value={gateSessionIds?.limit}>
     <aside className="sidebar" style={sidebarStyle} data-sb-style={sbStyleAttr}>
       {/* Header */}
       <div className="sb-head">
@@ -769,9 +896,13 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
             {!results.workspaces.length && !results.sessions.length && !cRows.length && !content.pending && <div className="sb-state">没有找到「{query.trim()}」</div>}
           </div>
         ) : view === 'recent' && !collapsed ? (
-          <RecentList rows={recentRows(allWs, sessionsByWs)} grouped activeId={activeId} activeSessionId={activeSessionId}
-            runningSessionIds={runningSessionIds} unread={unread ?? EMPTY_UNREAD} workspaceHues={workspaceHues} onSwitchSession={onSwitchSession} />
-        ) : groups.map(group => (
+          <>
+            {pinnedBlock}
+            <RecentList rows={recentRows(allWs, sessionsByWs)} grouped activeId={activeId} activeSessionId={pinSelected ? undefined : activeSessionId}
+              runningSessionIds={runningSessionIds} unread={unread ?? EMPTY_UNREAD} workspaceHues={workspaceHues}
+              onSwitchSession={(w, sid) => { setPickedInTree(true); onSwitchSession?.(w, sid) }} />
+          </>
+        ) : wsGroups.map(group => (
           <GroupSection
             key={group.key}
             clickOpensWorkspace={clickOpensWorkspace}
@@ -781,7 +912,7 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
             draggable={group.key === 'all'}
             // The flat list gets its own header only when a 置顶 group sits above it, so the two
             // sections read as distinct; with nothing pinned it stays a clean headerless list.
-            hideHeader={group.key === 'all' && !groups.some(g => g.key === 'pinned')}
+            hideHeader={group.key === 'all' && !wsGroups.some(g => g.key === 'pinned')}
             onReorder={onReorder}
             onSelect={onSelect}
             onPin={onPin}
@@ -805,6 +936,11 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
             unread={unread}
             workspaceHues={workspaceHues}
             onSetHue={onSetHue}
+            pinnedSessions={pinnedSessions}
+            onPinSession={onPinSession}
+            prelude={group.key === 'pinned' ? pinnedPrelude : undefined}
+            pinSelected={pinSelected}
+            onPickInTree={() => setPickedInTree(true)}
           />
         ))}
       </div>
@@ -819,5 +955,6 @@ export function Sidebar({ groups, listLoading, listError, archivedItems = [], ac
         />
       )}
     </aside>
+    </LimitIdsCtx.Provider>
   )
 }

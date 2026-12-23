@@ -6,6 +6,7 @@ import { readJson, writeJson } from '../config/store'
 import { pluginsFile } from '../config/paths'
 import { PET_MARKET_PLUGIN_ID } from '@shared/codexPetMarket'
 import { pluginBlocklist, type BlocklistFetch } from './blocklist'
+import { readFileSync, writeFileSync } from 'node:fs'
 
 interface OfficialDef { provider: string; name: string; description: string }
 
@@ -67,4 +68,25 @@ export function installOfficial(id: string): { ok: true } | { ok: false; error: 
   const updated = prior ? existing.map(p => (p.id === id ? plugin : p)) : [...existing, plugin]
   writeJson(pluginsFile(), PluginsFileSchema.parse({ plugins: updated }))
   return { ok: true }
+}
+
+/**
+ * ★★额度显示原来要先去「能力扩展 → 插件」里装官方「额度」插件 —— 用户根本不知道,于是状态栏一直没有额度
+ *  (2026-12-23:「在哪显示?点击没显示」)。现在第一次启动时,本机装了哪个 CLI 就替它装上对应的额度插件。
+ * ★每个 provider 只自动装**一次**(记在 usage-autoinstall.json):用户之后卸掉了,不会再被装回来。
+ * ★qoder 没有可读的数据源,不自动装。
+ */
+export function autoInstallUsagePlugins(installedProviders: readonly string[], markerFile: string): string[] {
+  let done: string[] = []
+  try { done = JSON.parse(readFileSync(markerFile, 'utf8')) as string[] } catch { /* 第一次 */ }
+  const have = new Set(readPlugins().map(p => p.id))
+  const added: string[] = []
+  for (const d of OFFICIAL_PROVIDERS) {
+    if (d.provider === 'qoder' || done.includes(d.provider) || !installedProviders.includes(d.provider)) continue
+    done.push(d.provider)
+    if (have.has(idFor(d.provider))) continue
+    if (installOfficial(idFor(d.provider)).ok) added.push(d.provider)
+  }
+  try { writeFileSync(markerFile, JSON.stringify(done)) } catch { /* 写不了下次再试 */ }
+  return added
 }

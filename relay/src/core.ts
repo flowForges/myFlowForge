@@ -35,6 +35,148 @@ export type RelayStatus =
   | { t: 'relay'; status: 'peer-online' }
   | { t: 'relay'; status: 'peer-offline' }
   | { t: 'relay'; status: 'error'; error: string }
+  /**
+   * 用量帧:这个房间今天(UTC)已经转发了多少字节、上限多少。
+   * ★★形状故意是 `t:'relay'` + 一个新的 `status` —— 老版本的三个端(`remoteClient.ts`、
+   *  `hostClient.ts`、`relayHost.ts`)都走 `asRelayStatus`,认得 `t:'relay'`,对不认识的
+   *  `status` 一律落到最后的 `return` 静默跳过。换成一个新的 `t`(比如 `t:'quota'`)反而危险:
+   *  客户端会把它当成密文塞进解密层。
+   * ★join 时发、而且**在 waiting / peer-online 之前**发:`remoteClient` 会把最后一条状态记进
+   *  `hops.relayStatus` 拿去做诊断,用量帧排在后面就会把真状态盖掉。
+   */
+  | { t: 'relay'; status: 'quota'; used: number; limit: number; resetAt: number }
+
+/**
+ * 中转自己用的 WebSocket 关闭码。**app 那边照抄这张表就能把拒绝原因翻译成人话。**
+ *
+ * ★★避开了仓库里已经在用的:4400(坏 join / 二进制)、4401(daemon 鉴权失败)、
+ *  4403(daemon 说 token 不对)、4408(join / 心跳超时)、4409(房间被占)、4410(host 关掉逻辑连接)、
+ *  4499(e2e 计数器用完)。**4401 / 4403 尤其不能复用** —— 客户端看到它们会直接报「token 不对」,
+ *  而那跟配额毫无关系。
+ * ★配额那几个码的 reason 字符串 = 这张表的 key,同样是机读的。老的四个(4400/4408/4409/4410)
+ *  保留原来的 reason 文案(`bad join` / `room busy` …),只是把码收进来,app 认码就行。
+ */
+export const RELAY_CLOSE_CODES = {
+  bad_join: 4400,
+  join_timeout: 4408,
+  room_busy: 4409,
+  closed_by_host: 4410,
+  /** 这个房间今天的转发字节用完了(UTC 零点重置) */
+  room_quota: 4421,
+  /** 同一个 IP 同时开着的房间数到上限 */
+  ip_rooms: 4422,
+  /** 整台中转今天的总流量用完了,不再接新房间(已经开着的房间照常) */
+  global_quota: 4423,
+  /** 单条消息太大 */
+  msg_too_large: 4424,
+  /** 一条连接发得太快 */
+  rate_limited: 4425,
+  /** 运营者把中转暂停了(RELAY_PAUSED=1) */
+  paused: 4426,
+  /** 同一个 IP 今天进过的不同房间数到上限 */
+  ip_daily_rooms: 4427,
+} as const
+
+export type CloseReason = keyof typeof RELAY_CLOSE_CODES
+
+/**
+ * 配额。**全部 0 = 不限**(也就是改这一刀之前的行为)。
+ * ★字节数按**字符数**算:流过中转的是 JSON 信封 + base64 密文,全是 ASCII,字符数就是字节数;
+ *  省掉一次逐帧的 UTF-8 编码。
+ */
+export type QuotaConfig = {
+  /** 每个房间每天(UTC)转发的字节,两个方向合计 */
+  roomBytesPerDay: number
+  /** 单条消息的字节上限 */
+  maxMsgBytes: number
+  /** 每条连接每秒的消息数(令牌桶,桶容量 = 2 秒的量) */
+  msgPerSec: number
+  /** 同一个 IP 同时开着的不同房间数 */
+  ipMaxRooms: number
+  /** 同一个 IP 每天进入的不同房间数 */
+  ipNewRoomsPerDay: number
+  /** 整台中转每天转发的字节 */
+  globalBytesPerDay: number
+  /** 暂停:拒绝一切新的 join,已经连着的不动 */
+  paused: boolean
+}
+
+const MiB = 1024 * 1024
+const GiB = 1024 * MiB
+
+export const QUOTA_UNLIMITED: QuotaConfig = {
+  roomBytesPerDay: 0,
+  maxMsgBytes: 0,
+  msgPerSec: 0,
+  ipMaxRooms: 0,
+  ipNewRoomsPerDay: 0,
+  globalBytesPerDay: 0,
+  paused: false,
+}
+
+/** 公共中转的默认值。按「首尔小 VPS、每月 1.5 TB」定的:40 GiB/天 × 30 ≈ 1.2 TB。 */
+export const QUOTA_DEFAULTS: QuotaConfig = {
+  roomBytesPerDay: 300 * MiB,
+  // ★12M 不是 1M:手机发图片 / 文件单条最多约 6MB base64,加密后更大;1M 会把发图整个掐断。
+  maxMsgBytes: 12 * MiB,
+  msgPerSec: 200,
+  ipMaxRooms: 4,
+  ipNewRoomsPerDay: 12,
+  globalBytesPerDay: 40 * GiB,
+  paused: false,
+}
+
+/** `300M` / `40G` / `1048576` → 字节数。后缀是 1024 进制。解析不了返回 null。 */
+export function parseSize(v: string): number | null {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*([kmgt]?)i?b?\s*$/i.exec(v)
+  if (!m) return null
+  const mul = { '': 1, k: 1024, m: MiB, g: GiB, t: 1024 * GiB }[m[2].toLowerCase() as '' | 'k' | 'm' | 'g' | 't']
+  return Math.floor(Number(m[1]) * mul)
+}
+
+const truthy = (v: string | undefined) => v === '1' || v === 'true' || v === 'yes'
+
+/**
+ * 从环境变量读配额。**Node 和 Worker 共用这一份**,名字和默认值只在这里定义。
+ * ★`QUOTA_DISABLED=1` = 全部不限(自建的人想要回原来的行为);`RELAY_PAUSED` 是急停,
+ *  不受它影响。
+ */
+export function quotaFromEnv(env: Record<string, string | undefined>): QuotaConfig {
+  const paused = truthy(env.RELAY_PAUSED)
+  if (truthy(env.QUOTA_DISABLED)) return { ...QUOTA_UNLIMITED, paused }
+  const size = (k: string, d: number) => (env[k] === undefined || env[k] === '' ? d : parseSize(env[k]!) ?? d)
+  const int = (k: string, d: number) => {
+    const n = Number(env[k])
+    return env[k] === undefined || env[k] === '' || !Number.isFinite(n) || n < 0 ? d : Math.floor(n)
+  }
+  return {
+    roomBytesPerDay: size('QUOTA_ROOM_BYTES_PER_DAY', QUOTA_DEFAULTS.roomBytesPerDay),
+    maxMsgBytes: size('QUOTA_MAX_MSG_BYTES', QUOTA_DEFAULTS.maxMsgBytes),
+    msgPerSec: int('QUOTA_MSG_PER_SEC', QUOTA_DEFAULTS.msgPerSec),
+    ipMaxRooms: int('QUOTA_IP_MAX_ROOMS', QUOTA_DEFAULTS.ipMaxRooms),
+    ipNewRoomsPerDay: int('QUOTA_IP_NEW_ROOMS_PER_DAY', QUOTA_DEFAULTS.ipNewRoomsPerDay),
+    globalBytesPerDay: size('QUOTA_GLOBAL_BYTES_PER_DAY', QUOTA_DEFAULTS.globalBytesPerDay),
+    paused,
+  }
+}
+
+export type CoreOptions = {
+  /** 不给 = 不限(改这一刀之前的行为)。 */
+  quota?: Partial<QuotaConfig>
+  /** 时钟。★注入进来,单测才能跨 UTC 零点、才能测令牌桶。 */
+  now?: () => number
+}
+
+export type JoinContext = {
+  /** 这条连接的来源 IP。不给 = 不做按 IP 的限制。 */
+  ip?: string
+}
+
+export type JoinResult =
+  | { ok: false; code: number; reason: string }
+  | { ok: true; cid?: string }
+
+const DAY_MS = 86_400_000
 
 /**
  * ## 为什么 host 那一侧要带 `cid`
@@ -132,8 +274,128 @@ export type RelayCore = ReturnType<typeof createRelayCore>
  * 撮合核心。**没有 I/O,没有定时器,没有全局状态** —— 全部靠适配器喂进来,
  * 所以它在 Node 和 Durable Object 里行为完全一致,也因此能被完整地单测。
  */
-export function createRelayCore() {
+export function createRelayCore(opts: CoreOptions = {}) {
   const rooms = new Map<string, Room>()
+  const q: QuotaConfig = { ...QUOTA_UNLIMITED, ...opts.quota }
+  const now = opts.now ?? Date.now
+
+  // ── 配额的账本。**全在内存里,不落盘**;UTC 零点整本清掉。 ──────────────
+  // ★★这里会出现房间号(Map 的 key),但**它们只在内存里**:不打日志、`usage()` 只报总数。
+  let day = Math.floor(now() / DAY_MS)
+  /** 房间 → 今天转发了多少字节。★独立于 `rooms`:房间被回收、重连之后用量不能清零。 */
+  let roomBytes = new Map<string, number>()
+  let globalBytes = 0
+  /** IP → 今天进过的房间。 */
+  let ipDay = new Map<string, Set<string>>()
+  /** IP → (房间 → 这个 IP 在里面开着几条连接)。按连接计数,leave 时减。 */
+  const ipActive = new Map<string, Map<string, number>>()
+  /** 连接 → 它登记在哪个 IP / 房间下。leave 靠它把 `ipActive` 减回去,而且要幂等。 */
+  const sockIp = new WeakMap<RelaySocket, { ip: string; room: string }>()
+  /** 每条连接一个令牌桶。★WeakMap:连接没了桶跟着没,不用另外清。 */
+  const buckets = new WeakMap<RelaySocket, { tokens: number; at: number }>()
+
+  const rollover = () => {
+    const d = Math.floor(now() / DAY_MS)
+    if (d === day) return
+    day = d
+    roomBytes = new Map()
+    globalBytes = 0
+    ipDay = new Map()
+  }
+
+  const trackIp = (sock: RelaySocket, ip: string | undefined, room: string) => {
+    if (!ip) return
+    let m = ipActive.get(ip)
+    if (!m) ipActive.set(ip, (m = new Map()))
+    m.set(room, (m.get(room) ?? 0) + 1)
+    sockIp.set(sock, { ip, room })
+  }
+  const untrackIp = (sock: RelaySocket) => {
+    const t = sockIp.get(sock)
+    if (!t) return
+    sockIp.delete(sock)
+    const m = ipActive.get(t.ip)
+    if (!m) return
+    const n = (m.get(t.room) ?? 1) - 1
+    if (n > 0) m.set(t.room, n)
+    else m.delete(t.room)
+    if (m.size === 0) ipActive.delete(t.ip)
+  }
+
+  /** 令牌桶。桶容量 = 2 秒的量,容得下一阵突发(比如终端刷屏),压得住持续灌。 */
+  const takeToken = (sock: RelaySocket): boolean => {
+    if (q.msgPerSec <= 0) return true
+    const cap = q.msgPerSec * 2
+    const t = now()
+    let b = buckets.get(sock)
+    if (!b) buckets.set(sock, (b = { tokens: cap, at: t }))
+    b.tokens = Math.min(cap, b.tokens + ((t - b.at) / 1000) * q.msgPerSec)
+    b.at = t
+    if (b.tokens < 1) return false
+    b.tokens -= 1
+    return true
+  }
+
+  const quotaFrame = (roomId: string) =>
+    JSON.stringify({
+      t: 'relay',
+      status: 'quota',
+      used: roomBytes.get(roomId) ?? 0,
+      limit: q.roomBytesPerDay,
+      resetAt: (day + 1) * DAY_MS,
+    } satisfies RelayStatus)
+
+  /**
+   * 配额拒绝:**只用关闭码**(reason = 码表的 key),不发 error 状态帧。
+   * ★★故意的:老版本的三个端收到 `status:'error'` 都会进 `failed`、**不再重试**(那是给「房间被占」
+   *  设计的)。配额是会在 UTC 零点自己恢复的,老 daemon 要是因此永久停在 failed,
+   *  第二天就得有人手动去重启它。只给关闭码的话,老端把它当普通断线、按退避(≤30 秒)重连,
+   *  每次 join 被便宜地拒掉,零点一过自己就回来了;新端读关闭码显示原因。
+   * ★`_why` 只是给读代码的人看的人话,不上线。
+   */
+  const reject = (_sock: RelaySocket, reason: CloseReason, _why: string): JoinResult =>
+    ({ ok: false, code: RELAY_CLOSE_CODES[reason], reason })
+
+  /** 配额相关的准入检查。过了返回 null。**一律在 `roomOf` 之前做** —— 被拒的不许造出空房间。 */
+  const admit = (sock: RelaySocket, roomId: string, ip: string | undefined): JoinResult | null => {
+    if (q.paused) return reject(sock, 'paused', '中转暂停服务中')
+    rollover()
+    if (q.roomBytesPerDay > 0 && (roomBytes.get(roomId) ?? 0) >= q.roomBytesPerDay) {
+      return reject(sock, 'room_quota', '这个房间今天的中转流量用完了(UTC 零点重置)')
+    }
+    const live = rooms.get(roomId)
+    const isNewRoom = !live || (!live.host && live.clients.size === 0)
+    // ★总量用完只拦**新房间**:已经在用的房间(比如手机断线重连回一个 host 还在的房间)照常。
+    if (q.globalBytesPerDay > 0 && isNewRoom && globalBytes >= q.globalBytesPerDay) {
+      return reject(sock, 'global_quota', '这台中转今天的总流量用完了(UTC 零点重置)')
+    }
+    if (ip) {
+      const active = ipActive.get(ip)
+      if (q.ipMaxRooms > 0 && !active?.has(roomId) && (active?.size ?? 0) >= q.ipMaxRooms) {
+        return reject(sock, 'ip_rooms', '同一网络同时开着的房间太多了')
+      }
+      const seen = ipDay.get(ip)
+      if (q.ipNewRoomsPerDay > 0 && !seen?.has(roomId) && (seen?.size ?? 0) >= q.ipNewRoomsPerDay) {
+        return reject(sock, 'ip_daily_rooms', '同一网络今天进过的房间太多了(UTC 零点重置)')
+      }
+    }
+    return null
+  }
+
+  /** 记一笔转发。★房间超额时这一帧丢掉、整间关掉:host 和所有客户端都收到 4421。 */
+  const account = (roomId: string, room: Room, n: number): boolean => {
+    rollover()
+    const used = (roomBytes.get(roomId) ?? 0) + n
+    if (q.roomBytesPerDay > 0 && used > q.roomBytesPerDay) {
+      roomBytes.set(roomId, q.roomBytesPerDay)
+      // ★只给关闭码,不发 error 帧 —— 理由同 `reject`。
+      for (const s of [room.host, ...room.clients.values()]) s?.close(RELAY_CLOSE_CODES.room_quota, 'room_quota')
+      return false
+    }
+    if (q.roomBytesPerDay > 0) roomBytes.set(roomId, used)
+    globalBytes += n
+    return true
+  }
 
   const roomOf = (id: string): Room => {
     let r = rooms.get(id)
@@ -160,6 +422,28 @@ export function createRelayCore() {
     }),
 
     /**
+     * 只读:今天的**总量**和各项上限,给 `/healthz` 用。
+     * ★★只有聚合数字,**没有任何房间号或 IP** —— README 的承诺。
+     */
+    usage: () => {
+      rollover()
+      return {
+        day: new Date(day * DAY_MS).toISOString().slice(0, 10),
+        globalBytes,
+        resetAt: (day + 1) * DAY_MS,
+        paused: q.paused,
+        limits: {
+          roomBytesPerDay: q.roomBytesPerDay,
+          maxMsgBytes: q.maxMsgBytes,
+          msgPerSec: q.msgPerSec,
+          ipMaxRooms: q.ipMaxRooms,
+          ipNewRoomsPerDay: q.ipNewRoomsPerDay,
+          globalBytesPerDay: q.globalBytesPerDay,
+        },
+      }
+    },
+
+    /**
      * **重建**一条已经存在的连接,不发任何帧、不分配新 cid。
      *
      * ★★这是给 Cloudflare 的 Durable Object 用的:开了 hibernation 之后,DO 在空闲时会被
@@ -174,16 +458,18 @@ export function createRelayCore() {
      * ★`nextCid` 要推到所有已恢复 cid 之后 —— 否则下一个新客户端会拿到一个仍在用的编号,
      *  两条逻辑连接的数据就串了。
      */
-    restore(sock: RelaySocket, roomId: string, role: Role, cid?: string): void {
+    restore(sock: RelaySocket, roomId: string, role: Role, cid?: string, ip?: string): void {
       if (!isValidRoom(roomId)) return
       const room = roomOf(roomId)
       if (role === 'host') {
         // ★已经有 host 了就不覆盖:同一个房间只准一个,恢复期也不例外。
-        if (!room.host) room.host = sock
+        if (!room.host) { room.host = sock; trackIp(sock, ip, roomId) }
         return
       }
       if (!cid) return
       room.clients.set(cid, sock)
+      // ★恢复时不做准入检查(连接本来就在),但 IP 要记回去,否则醒来之后按 IP 的并发限制形同虚设。
+      trackIp(sock, ip, roomId)
       const n = Number(cid)
       if (Number.isFinite(n) && n >= room.nextCid) room.nextCid = n + 1
     },
@@ -194,8 +480,21 @@ export function createRelayCore() {
      * 拒绝时返回 `{ ok: false }`(适配器应当关掉它)。客户端接受时**带回一个 cid** ——
      * 适配器要把它记住,后面每一帧转发都要用。
      */
-    join(sock: RelaySocket, frame: JoinFrame): { ok: false } | { ok: true; cid?: string } {
+    join(sock: RelaySocket, frame: JoinFrame, ctx: JoinContext = {}): JoinResult {
+      const denied = admit(sock, frame.room, ctx.ip)
+      if (denied) return denied
       const room = roomOf(frame.room)
+      const busy: JoinResult = { ok: false, code: RELAY_CLOSE_CODES.room_busy, reason: 'room busy' }
+      /** 准入成功之后的登记。★在发任何状态帧**之前**先发用量帧(理由见 `RelayStatus` 的 quota)。 */
+      const admitted = () => {
+        trackIp(sock, ctx.ip, frame.room)
+        if (ctx.ip) {
+          let seen = ipDay.get(ctx.ip)
+          if (!seen) ipDay.set(ctx.ip, (seen = new Set()))
+          seen.add(frame.room)
+        }
+        if (q.roomBytesPerDay > 0) sock.send(quotaFrame(frame.room))
+      }
       if (frame.role === 'host') {
         // ★★同一个房间只能有一个 host,**第二个来的直接拒**。
         //  换成「后来的赢」看起来更顺手(daemon 断线重连不用等旧 socket 超时),但那条路是错的:
@@ -206,9 +505,10 @@ export function createRelayCore() {
         if (room.host) {
           sock.send(status({ t: 'relay', status: 'error', error: '这个房间已经有一台主机连着了' }))
           gcRoom(frame.room)
-          return { ok: false }
+          return busy
         }
         room.host = sock
+        admitted()
         // 已经在等的客户端立刻知道主机上线了
         for (const c of room.clients.values()) c.send(status({ t: 'relay', status: 'peer-online' }))
         sock.send(status({ t: 'relay', status: room.clients.size ? 'peer-online' : 'waiting' }))
@@ -220,10 +520,11 @@ export function createRelayCore() {
       if (room.clients.size >= MAX_CLIENTS_PER_ROOM) {
         sock.send(status({ t: 'relay', status: 'error', error: '这个房间的客户端数已达上限' }))
         gcRoom(frame.room)
-        return { ok: false }
+        return busy
       }
       const cid = String(room.nextCid++)
       room.clients.set(cid, sock)
+      admitted()
       sock.send(status({ t: 'relay', status: room.host ? 'peer-online' : 'waiting' }))
       if (room.host) {
         room.host.send(status({ t: 'relay', status: 'peer-online' }))
@@ -255,13 +556,25 @@ export function createRelayCore() {
       // ★★对**老中转**是安全的:host 发的 `"ping"` 过不了 `parseHostEnvelope`,老版本
       //  会静默丢掉(见下面 `if (!env) return`)—— 不会断连接、也不会被当数据转给谁。
       //  所以发心跳的一侧必须能容忍「永远收不到 pong」,判据见 `relayHost.ts`。
+      //
+      // ★配额的两道闸放在心跳**之前**:它们只看长度和频率,不看内容;心跳洪水也是洪水。
+      if (q.maxMsgBytes > 0 && data.length > q.maxMsgBytes) {
+        from.close(RELAY_CLOSE_CODES.msg_too_large, 'msg_too_large')
+        return
+      }
+      if (!takeToken(from)) {
+        from.close(RELAY_CLOSE_CODES.rate_limited, 'rate_limited')
+        return
+      }
       if (data === PING) { from.send(PONG); return }
       const room = rooms.get(roomId)
       if (!room) return
       if (role === 'client') {
         // ★客户端之间**永远不互相转发**。它们彼此没有会话密钥,转过去也只是垃圾;
         //  更要紧的是,那会让一个客户端能往另一个客户端灌东西。
-        if (cid) room.host?.send(JSON.stringify({ t: 'data', cid, d: data }))
+        if (cid && room.host && account(roomId, room, data.length)) {
+          room.host.send(JSON.stringify({ t: 'data', cid, d: data }))
+        }
         return
       }
       const env = parseHostEnvelope(data)
@@ -270,15 +583,20 @@ export function createRelayCore() {
       if (!env) return
       const target = room.clients.get(env.cid)
       if (!target) return   // 客户端刚走、响应还在路上:正常时序,静默丢
-      if (env.t === 'data') { target.send(env.d); return }
+      if (env.t === 'data') {
+        if (account(roomId, room, data.length)) target.send(env.d)
+        return
+      }
       // host 主动关掉某一条
       room.clients.delete(env.cid)
-      target.close(4410, 'closed by host')
+      target.close(RELAY_CLOSE_CODES.closed_by_host, 'closed by host')
       if (room.clients.size === 0) room.host?.send(status({ t: 'relay', status: 'peer-offline' }))
     },
 
     /** 一条连接断了。客户端要带上它的 cid。 */
     leave(sock: RelaySocket, roomId: string, role: Role, cid?: string): void {
+      // ★放在最前面:不管房间还在不在,这条连接占的 IP 名额都要还回去。幂等。
+      untrackIp(sock)
       const room = rooms.get(roomId)
       if (!room) return
       if (role === 'host') {

@@ -1,4 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, screen, session, shell, systemPreferences, Tray } from 'electron'
+import { probeSshHost } from './remote/sshProbe'
+import { openSettingsWindow, settingsWindow, type SettingsNav } from './windows/settingsWindow'
+import { setRateLimitSink } from './agents/rateLimitSink'
+import { ingestClaudeRateLimit } from './usage/usageService'
+import { installSystemProxyResolver, systemProxyNow, refreshSystemProxy } from './net/systemProxy'
 import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './shortcuts/globalShortcuts'
 import { createMainWindow, builtWindowBlurAmount } from './windows/mainWindow'
 import { createPetWindow, resolvePetLayout, MARGIN, clampPetSprite, petClampRegion } from './windows/petWindow'
@@ -44,6 +49,7 @@ import { setDailyTokenCounter } from './tokens/growthSignalRef'
 import type { Settings } from './config/schema'
 import { createTerminalService } from './terminal/terminalService'
 import { PluginScheduler } from './plugins/pluginScheduler'
+import { autoInstallUsagePlugins } from './plugins/officialCatalog'
 import { readPlugins } from './plugins/pluginStore'
 import { runPlugin } from './plugins/pluginHost'
 import { setPluginScheduler } from './plugins/pluginSchedulerRef'
@@ -58,6 +64,8 @@ import { previewKeepRels } from './appearance/previewCache'
 import { poolKeepRels } from './wallpaper/wallpaperPool'
 import { registerFontScheme, handleFontProtocol } from './appearance/fontProtocol'
 import { join } from 'node:path'
+import { lookupBin } from './agents/lookupBin'
+import { buildAgentEnv } from './agents/env'
 import { resolveDockIconPath, resolveMenuBarIconPath } from './appIcon'
 import { hasAllBuiltinPets, mergeBuiltinPets, isLegacyBundledPet } from '@shared/builtinPets'
 import { perfSpan } from './perf/perfSpans'
@@ -137,6 +145,12 @@ process.on('uncaughtException', (err) => {
 
 app.whenReady().then(() => {
   if (!gotInstanceLock) return // a second instance is already quitting — don't build any windows
+  // 「跟随系统」代理:用一个独立的、不设任何代理的 session 去问系统(含 PAC / 公司代理软件写进去的)。
+  //  ★不用 defaultSession:哪天有人给它 setProxy 了,问到的就是我们自己设的,不是系统的。
+  const sysProxySession = session.fromPartition('mff-sysproxy')
+  installSystemProxyResolver((u) => sysProxySession.resolveProxy(u))
+  // claude 每一轮自己报的额度 → 状态栏 / 用量弹窗(省掉一次轮询,也更准)。
+  setRateLimitSink((provider, info) => { if (provider === 'claude') ingestClaudeRateLimit(info) })
   const iconPathEnv = () => ({ resourcesPath: process.resourcesPath, appPath: app.getAppPath(), isPackaged: app.isPackaged })
   const applyDockIcon = (iconId: Settings['appIcon']['dockIcon']) => {
     // Windows has no Dock. The picked icon is still meaningful there — it's what the tray shows —
@@ -700,7 +714,7 @@ app.whenReady().then(() => {
   // 'done' comes off the chat stream — a chat reply OR a workflow's done narration both emit a chat
   // 'done', so one signal covers both without double-notifying. Sniff it as broadcasts pass through.
   const notifyChatDone = (payload: any) => {
-    if (!payload || payload.type !== 'done' || !payload.workspacePath) return
+    if (!payload || payload.type !== 'done' || !payload.workspacePath || payload.note) return
     if (!shouldNotify('done', readSettings().notifications, isMainFocused())) return
     const wsName = readWorkspaceRegistry().find(w => w.path === payload.workspacePath)?.name ?? ''
     routeAndFire(buildNotification({ type: 'done', workspaceName: wsName, workspacePath: payload.workspacePath, sessionId: payload.sessionId, text: '会话已回复,点击查看' }))
@@ -887,6 +901,37 @@ app.whenReady().then(() => {
   })
   ipcMain.handle(CH.hostsDisconnect, async () => { await router.disconnect(); return router.status() })
   ipcMain.handle(CH.hostsStatus, () => router.status())
+  ipcMain.handle(CH.hostsSshProbe, (_e, target: string) => probeSshHost(target))
+  ipcMain.handle(CH.netSystemProxy, async () => { await refreshSystemProxy(); return systemProxyNow() })
+  // ── 设置独立窗口。★这些都是**这台设备的窗口**之间的事,不经远程路由。
+  let mainContext: { wsPath?: string; sessionId?: string } = {}
+  ipcMain.handle(CH.settingsWindowOpen, (_e, nav: SettingsNav = {}) => {
+    openSettingsWindow(nav ?? {}, {
+      parent: mainWinRef,
+      navigateChannel: CH.settingsWindowNavigate,
+      // ★加进广播表:设置改了什么、中转/网关状态、插件变化……设置窗口都要跟着收到。
+      onCreated: (w) => registry.add(w.webContents),
+    })
+  })
+  ipcMain.handle(CH.mainOpenSession, (_e, a: { workspacePath: string; sessionId: string }) => {
+    showMainWindow()
+    if (mainWinRef && !mainWinRef.isDestroyed()) mainWinRef.webContents.send(CH.mainOpenSession, a)
+  })
+  // 设置里「在终端执行」(比如更新某个 CLI):回到主窗口,在它的终端里贴上并回车。
+  ipcMain.handle(CH.mainRunInTerminal, (_e, cmd: string) => {
+    if (typeof cmd !== 'string' || !cmd.trim()) return
+    showMainWindow()
+    if (mainWinRef && !mainWinRef.isDestroyed()) mainWinRef.webContents.send(CH.mainRunInTerminal, cmd)
+  })
+  ipcMain.handle(CH.mainOpenUnlock, () => {
+    showMainWindow()
+    if (mainWinRef && !mainWinRef.isDestroyed()) mainWinRef.webContents.send(CH.mainOpenUnlock)
+  })
+  ipcMain.handle(CH.mainContextSet, (_e, c: { wsPath?: string; sessionId?: string }) => {
+    mainContext = c ?? {}
+    settingsWindow()?.webContents.send(CH.mainContextEvent, mainContext)
+  })
+  ipcMain.handle(CH.mainContextGet, () => mainContext)
   // ── 手机端网关(决策 3:与 app 同生共死)。
   //    ★端在**这个进程里**,用的就是上面那张 methodTable 和同一条广播总线 hub ——
   //    所以手机和本机窗口面对的是**同一份核心**:同一张权限门表、同一份会话状态。
@@ -994,6 +1039,14 @@ app.whenReady().then(() => {
   })
   setPluginScheduler(scheduler)
   scheduler.start()
+  // 本机装了哪些 CLI 就替它们装上官方额度插件(每个只装一次,卸掉不再装回)。
+  void (async () => {
+    const bins: Record<string, string> = { claude: 'claude', codex: 'codex', gemini: 'gemini', cursor: 'cursor-agent' }
+    const found: string[] = []
+    for (const [id, bin] of Object.entries(bins)) if (await lookupBin(bin, buildAgentEnv({ proxy: '' }))) found.push(id)
+    const added = autoInstallUsagePlugins(found, join(app.getPath('userData'), 'usage-autoinstall.json'))
+    if (added.length) { logInfo('plugins', `自动装上额度插件:${added.join(', ')}`); scheduler.reconcile() }
+  })().catch(() => {})
   // ── End Plugin Scheduler ────────────────────────────────────────────────────
 
   // ── 卡顿监控 ────────────────────────────────────────────────────────────────

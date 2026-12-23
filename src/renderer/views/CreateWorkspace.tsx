@@ -114,6 +114,8 @@ interface Props {
   onOpenProjectSettings: () => void
   onNewWorkflow: () => void
   onAddProject?: (repoUrl: string, branch: string) => Promise<CfgProject[]>
+  /** 新增项目时一起填的别名 → 存进全局项目库(和「设置 · 项目设置」是同一份)。 */
+  onSetProjectAlias?: (id: string, alias: string) => Promise<unknown>
   onAddWorkflow?: (name: string, stageKeys: string[]) => Promise<CfgWorkflow[]>
   onPickPath?: () => Promise<string | null>
   // Global reusable hook library: picked-from at each insert point; onSaveHookToLibrary persists a new
@@ -129,7 +131,7 @@ interface Props {
   editing?: import('@shared/types').Workspace | null
 }
 
-export function CreateWorkspace({ open, onCancel, onCreate, projects, workflows, customStages = [], providers, onOpenProjectSettings, onNewWorkflow, onAddProject, onAddWorkflow, onPickPath, hookLibrary = [], onSaveHookToLibrary, onProbeWorkspace, onDiscardPartial, error, creating = false, editing }: Props) {
+export function CreateWorkspace({ open, onCancel, onCreate, projects, workflows, customStages = [], providers, onOpenProjectSettings, onNewWorkflow, onAddProject, onAddWorkflow, onPickPath, onSetProjectAlias, hookLibrary = [], onSaveHookToLibrary, onProbeWorkspace, onDiscardPartial, error, creating = false, editing }: Props) {
   const stageLibById = indexCustomStages(customStages as unknown as CustomStageDef[])
   // installed providers drive the model menus; fall back to all providers if none report installed.
   const pickProviders = useMemo(() => {
@@ -235,6 +237,7 @@ export function CreateWorkspace({ open, onCancel, onCreate, projects, workflows,
   // new-project inline add (P1) inputs + names pending auto-select once the config list updates.
   const [newRepo, setNewRepo] = useState('')
   const [newBranch, setNewBranch] = useState('')
+  const [newAlias, setNewAlias] = useState('')
   const pendingSelect = useRef<Set<string>>(new Set())
   // inline new-workflow designer (P2b): open flag + draft name/stage set.
   const [wfDraft, setWfDraft] = useState<{ name: string; keys: Set<string> } | null>(null)
@@ -453,10 +456,12 @@ export function CreateWorkspace({ open, onCancel, onCreate, projects, workflows,
     const nm = deriveRepoName(repoUrl)
     if (!nm || !onAddProject) return
     pendingSelect.current.add(nm)   // covers the merge-effect path if the prop updates first
-    setNewRepo(''); setNewBranch('')
+    const alias = newAlias.trim()
+    setNewRepo(''); setNewBranch(''); setNewAlias('')
     const list = await onAddProject(repoUrl, newBranch.trim() || 'main')
     const added = list?.find(p => p.name === nm)
     if (!added) return
+    if (alias && onSetProjectAlias) await onSetProjectAlias(added.id, alias)
     const dev = seedStage(workflows[0]?.stages.find(st => st.key === DEV_KEY)?.defaultModel ?? '')
     setState(s => s.projects.some(p => p.repoId === added.id)
       ? { ...s, projects: s.projects.map(p => p.repoId === added.id ? { ...p, sel: true } : p) }
@@ -872,7 +877,7 @@ export function CreateWorkspace({ open, onCancel, onCreate, projects, workflows,
               {state.projects.length === 0 ? (
                 <div className="cr-proj-empty">尚未配置 Git 项目。在下方新增,或到 <a id="crGoProj" onClick={onOpenProjectSettings}>设置 · 项目设置</a> 添加。</div>
               ) : projMatchCount === 0 ? (
-                <div className="cr-proj-empty">没有匹配「{projQuery.trim()}」的项目。别名可到 <a onClick={onOpenProjectSettings}>设置 · 项目设置</a> 里加。</div>
+                <div className="cr-proj-empty">没有匹配「{projQuery.trim()}」的项目</div>
               ) : (
                 state.projects.map((p, i) => {
                   if (!projMatches(p)) return null
@@ -896,6 +901,7 @@ export function CreateWorkspace({ open, onCancel, onCreate, projects, workflows,
               <div className="cr-newproj" id="crNewProj">
                 <span className="pj-ic">{GIT}</span>
                 <input data-crnewproj-repo placeholder="新增项目:git@github.com:acme/repo.git 或本地路径" spellCheck={false} autoCapitalize="off" autoComplete="off" value={newRepo} onChange={e => setNewRepo(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void doAddProject() } }} />
+                <input className="cr-newproj-alias" data-crnewproj-alias placeholder="别名(选填)" spellCheck={false} value={newAlias} onChange={e => setNewAlias(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void doAddProject() } }} />
                 <span className="pj-branch">{BRANCH}<input data-crnewproj-branch placeholder="main" spellCheck={false} value={newBranch} onChange={e => setNewBranch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void doAddProject() } }} /></span>
                 <button className="np-add" data-crnewproj-add disabled={!deriveRepoName(newRepo)} onClick={() => void doAddProject()}>{INS_SVG}添加</button>
               </div>

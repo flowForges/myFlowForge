@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeClaude, readClaudeToken } from './claude'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { normalizeClaude, normalizeExtraUsage, readClaudeToken } from './claude'
 
 const NOW = 1_700_000_000_000
 
@@ -98,5 +100,52 @@ describe('readClaudeToken', () => {
     const fn = () => readClaudeToken({ platform: 'darwin', runSecurity: () => 'not-json' })
     expect(fn).toThrow(/Claude 未登录/)
     expect(fn).not.toThrow(/not-json/)
+  })
+})
+
+describe('normalizeClaude: per-model weekly windows + extra usage', () => {
+  const load = (f: string): unknown => JSON.parse(readFileSync(join(__dirname, '__fixtures__', f), 'utf8'))
+
+  it('surfaces seven_day_<model> and <model>_weekly as labelled windows; skips non-model / null fields', () => {
+    const u = normalizeClaude(load('claude-oauth-usage.json'), NOW)
+    expect(u.window5h?.used).toBe(12)
+    expect(u.weekly?.used).toBe(41)
+    const byKey = Object.fromEntries((u.windows ?? []).map(w => [w.key, w]))
+    expect(Object.keys(byKey).sort()).toEqual(['seven_day_fable', 'seven_day_opus', 'seven_day_sonnet'])
+    expect(byKey.seven_day_opus).toEqual({ key: 'seven_day_opus', name: '每周 · Opus', used: 63, limit: 100, resetAt: 1_798_340_400_000 })
+    // resets_at 毫秒也认
+    expect(byKey.seven_day_sonnet!.resetAt).toBe(1_798_340_400_000)
+    expect(byKey.seven_day_fable).toMatchObject({ name: '每周 · Fable', used: 77, resetAt: Date.parse('2026-12-27T03:00:00+00:00') })
+  })
+
+  it('parses extra_usage (cents) into dollars used / limit + pct', () => {
+    const u = normalizeClaude(load('claude-oauth-usage.json'), NOW)
+    expect(u.credits).toEqual({ used: 12.34, limit: 50, pct: 24.68 })
+  })
+
+  it('reads limits[] weekly_scoped entries (0..1 utilization) and ignores disabled extra_usage', () => {
+    const u = normalizeClaude(load('claude-oauth-usage-limits.json'), NOW)
+    expect(u.windows).toEqual([
+      { key: 'seven_day_fable', name: '每周 · Fable', used: 42, limit: 100, resetAt: Date.parse('2026-12-27T03:00:00Z') },
+      { key: 'seven_day_opus', name: '每周 · Opus', used: 90, limit: 100, resetAt: 1_798_340_400_000 },
+    ])
+    expect(u.credits).toBeUndefined()
+  })
+
+  it('falls back to seven_day_sonnet as weekly without listing it twice', () => {
+    const u = normalizeClaude({ seven_day_sonnet: { utilization: 9 } }, NOW)
+    expect(u.weekly?.used).toBe(9)
+    expect(u.windows).toBeUndefined()
+  })
+
+  it('tolerates garbage input', () => {
+    expect(normalizeClaude(null, NOW)).toEqual({ label: 'Claude' })
+    expect(normalizeClaude({ limits: 'x', extra_usage: 3, seven_day_opus: 'y' }, NOW)).toEqual({ label: 'Claude' })
+  })
+
+  it('extra_usage percent-only / fraction utilization', () => {
+    expect(normalizeExtraUsage({ is_enabled: true, utilization: 0.25 })).toEqual({ pct: 25 })
+    expect(normalizeExtraUsage({ is_enabled: true, used_credits: 500, monthly_limit: 2000 })).toEqual({ used: 5, limit: 20, pct: 25 })
+    expect(normalizeExtraUsage({ is_enabled: true })).toBeUndefined()
   })
 })

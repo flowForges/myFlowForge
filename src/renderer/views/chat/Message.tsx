@@ -10,6 +10,23 @@ import { Markdown } from './markdown'
 import { inlineAnswers, splitByAnswers } from '@shared/chat/answerSegments'
 import { Lightbox } from '../../components/Lightbox'
 import { useAttachThumbs, IMAGE_EXT } from './attachThumbs'
+import { limitResumeText } from '@shared/usage/rateLimit'
+import { createContext, useContext } from 'react'
+
+/** 「额度用完」那一条上的「继续」按钮怎么发 —— 由会话视图提供(它知道当前的代理 / 模型)。 */
+export const ContinueCtx = createContext<(() => void) | null>(null)
+
+function LimitStrip({ resetsAt }: { resetsAt?: number }) {
+  const cont = useContext(ContinueCtx)
+  const ready = !resetsAt || resetsAt <= Date.now()
+  return (
+    <div className={`msg-limit${ready ? ' ready' : ''}`} role="status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+      <span className="msg-limit-t">{ready && resetsAt ? '额度已恢复' : limitResumeText(resetsAt)}</span>
+      {cont && <button type="button" className="msg-limit-go" onClick={cont}>继续</button>}
+    </div>
+  )
+}
 
 // ---- module-level SVG consts (1:1 with the prototype markup) ----
 const FILE_ICON = (
@@ -108,7 +125,8 @@ function MessageImpl({ msg, streaming, index, onViewChanges, onOpenDoc }: Props)
           {/* AI replies are Markdown (headings/lists/code/bold); user input stays literal. A large,
              settled reply renders as raw text for one frame (pre-wrap keeps its height close to the
              parsed version, so the swap barely shifts scroll) then upgrades to Markdown. */}
-          <div className="msg-body ans">
+          {msg.limit && <LimitStrip resetsAt={msg.limit.resetsAt} />}
+          <div className={`msg-body ans${msg.limit ? ' msg-limit-raw' : ''}`}>
             {segments
               ? segments.map((seg, i) => seg.kind === 'answer'
                   ? <div className="ans-note" key={i}><Markdown text={seg.text} /></div>

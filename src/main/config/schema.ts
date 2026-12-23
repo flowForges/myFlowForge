@@ -1,3 +1,4 @@
+import { OFFICIAL_RELAY_URL } from '../../shared/remote/relayHistory'
 import { z } from 'zod'
 import { LIGHT_TONES } from '@shared/skins'
 import { CHAT_LINE_HEIGHT_DEFAULT } from '../../shared/chatTypography'
@@ -199,7 +200,9 @@ export const AppearanceSchema = z.object({
   //  于是同一枚按钮会因为切了主机而换一副长相 —— 而本机根本没地方存,只能写死成「只显示名称」。
   //  用户的原话:「我设置了只显示图标,但是本机还是显示一个大按钮」。一个控件只该有一种长相,
   //  所以它归到外观里、全局一份。
-  hostChip: z.enum(['icon', 'name', 'both']).catch('both').default('both')
+  hostChip: z.enum(['icon', 'name', 'both']).catch('both').default('both'),
+  // 底部状态栏的代理按钮:有额度时默认只留「点 + 图标 + 额度」,名字省掉(太挤)。打开它就总是显示名字。
+  sbAgentNames: z.boolean().optional().catch(undefined)
 })
 export type Appearance = z.infer<typeof AppearanceSchema>
 export const SkillsSchema = z.record(z.string(), z.boolean())
@@ -469,7 +472,9 @@ export const RelaySchema = z.object({
   urlHistory: z.array(z.string()).catch([]).default([]),
 })
 export type RelayConfig = z.infer<typeof RelaySchema>
-export const defaultRelay = (): RelayConfig => ({ enabled: false, url: '', urlHistory: [] })
+// ★新装默认就开官方中转:手机在外面也能直接连,这是多设备里原来最难的一步。
+//  已有配置的人不受影响(他们的 relay 已经落盘)。
+export const defaultRelay = (): RelayConfig => ({ enabled: true, url: OFFICIAL_RELAY_URL, urlHistory: [] })
 
 /**
  * 推送(第三期收尾)。**这台机器**要不要在门升起/跑完时往已登记的手机上发一条推送。
@@ -533,6 +538,11 @@ export const SettingsSchema = z.object({
   heartbeat: HeartbeatSchema,
   // Ordered list of pinned workspace paths (kept at the top of the sidebar). Max 5 enforced in IPC.
   pinnedWorkspaces: z.array(z.string()).default(() => []),
+  // 置顶的单个会话(侧栏最上方「置顶会话」,在置顶工作区之上)。新置顶的在前。
+  // 会话/工作区没了的条目渲染时自然跳过,不在这里做级联清理。
+  pinnedSessions: z.array(z.object({ ws: z.string(), sid: z.string() })).catch([]).default(() => []),
+  // 订阅额度用完后,到重置时间替你发一句「继续」。默认关。跟机器走(那台机器上的队列在发)。
+  autoContinueOnLimit: z.boolean().catch(false).default(false),
   // User's manual drag order for the (non-pinned) workspace list. Paths not listed fall back to
   // registry order after the ordered ones.
   workspaceOrder: z.array(z.string()).default(() => []),
@@ -613,6 +623,8 @@ export const defaultSettings = (): Settings => ({
   pet: defaultPet(),
   heartbeat: defaultHeartbeat(),
   pinnedWorkspaces: [],
+  pinnedSessions: [],
+  autoContinueOnLimit: false,
   workspaceOrder: [],
   lastActiveWorkspace: {},
   lastActiveSession: {},
@@ -870,6 +882,8 @@ export const HOST_SETTING_KEYS = [
   'notifyEvents',                          // Q1:哪些事件值得产生通知
   'agentProxy',                            // Q4:agent 的出口代理
   'pinnedWorkspaces', 'workspaceOrder',    // Q2
+  'pinnedSessions',                        // 同上:会话在哪台机器上,置顶就跟哪台
+  'autoContinueOnLimit',                   // 自动继续由那台机器的队列发
   // 第三期:「**这台机器**从哪儿能被找到」是那台机器的属性,不是你手上这台设备的。
   // ★和 `mobileGateway` 正好相反(那个说的是"这台电脑对手机开不开门",跟设备走),
   //   理由完整版在 RelaySchema 上面。

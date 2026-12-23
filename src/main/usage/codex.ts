@@ -2,14 +2,16 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import type { HttpClient, StatusbarUsage } from './types'
-import { normalizeWindow } from './normalize'
+import { normalizeBalanceCredits, normalizeWindow } from './normalize'
 import { fetchCodexUsageViaRpc, type RpcDeps } from './codexRpc'
 
 export function normalizeCodex(raw: unknown, nowMs: number): StatusbarUsage {
-  const rl = (raw as { rate_limit?: Record<string, unknown> } | null)?.rate_limit ?? {}
+  const top = (raw && typeof raw === 'object' ? raw : {}) as { rate_limit?: Record<string, unknown>; credits?: unknown }
+  const rl = top.rate_limit ?? {}
   const window5h = normalizeWindow(rl.primary_window ?? rl.primary, nowMs)
   const weekly = normalizeWindow(rl.secondary_window ?? rl.secondary, nowMs)
-  return { ...(window5h ? { window5h } : {}), ...(weekly ? { weekly } : {}), label: 'Codex' }
+  const credits = normalizeBalanceCredits(top.credits ?? rl.credits)
+  return { ...(window5h ? { window5h } : {}), ...(weekly ? { weekly } : {}), ...(credits ? { credits } : {}), label: 'Codex' }
 }
 
 interface TokenDeps { readFile?: (p: string) => string; home?: string; codexHome?: string }

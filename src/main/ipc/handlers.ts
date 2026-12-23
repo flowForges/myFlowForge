@@ -1,3 +1,4 @@
+import { effectiveProxy } from '../net/systemProxy'
 import { CH } from './channels'
 import { gateNoteBody } from './gateNote'
 import { type InvokeCtx, type InvokeEventLike, type MethodTable } from './invokeCtx'
@@ -75,7 +76,7 @@ import { pushService } from '../push/pushService'
 import type { BotBridgeConfig, BotPlatform } from '../bot/botTypes'
 import { distillModelFor } from '../chat/memory/distillModel'
 import type { CreateWorkspaceOpts, ChatSendPayload, ChatEvent, Attachment, AskAnswers, AskQuestion, ChangesEvent, ChatGateSnapshot, ChatInterjectResult, ChatMessage, SessionsFile } from '@shared/types'
-import type { AgentProvider, AgentSession, ChatBackgroundHooks, ConfirmDecision } from '../agents/types'
+import type { AgentProvider, AgentSession, ChatBackgroundHooks, ConfirmDecision, ConfirmReq } from '../agents/types'
 import { confirmAllowed } from '../agents/types'
 import type { Settings, CustomAgent } from '../config/schema'
 import { watch as chokidarWatch } from 'chokidar'
@@ -212,7 +213,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     // Robustness: process.env has no proxy — networks where the CLI can't reach the API directly
     // (proxied corp networks etc.) would silently fail every run2 agent. buildAgentEnv(termProxy)
     // matches the narrator/detect/refreshModels usages elsewhere in this file (e.g. line ~105).
-    env: buildAgentEnv({ proxy: readSettings().agentProxy }),
+    env: buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }),
     makeStore: (w, r) => new RunStore(w, r),
     // §7.4 ③硬阻塞: same forge MCP entry the legacy Orchestrator + chat/delegate.ts already use —
     // lets each run open its own live forge bridge (RunController.setupBridge) so a stage agent can
@@ -243,7 +244,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     // makeProxyFetch had no direct fallback, so any proxy hiccup → throw → 永久「检查失败」even when GitHub
     // is directly reachable. makeContentFetch tries the proxy then falls back to a direct fetch.
     // Test package (MFF_TEST_BUILD=1) never self-updates: always "no new version", so nothing is downloaded
-    fetchLatest: (r) => SELF_UPDATE_ENABLED ? fetchLatestRelease(r, { fetch: makeContentFetch(readSettings().agentProxy) as (url: string, init?: unknown) => Promise<{ ok: boolean; json: () => Promise<any> }>, platform: process.platform, arch: process.arch }) : Promise.resolve(null),
+    fetchLatest: (r) => SELF_UPDATE_ENABLED ? fetchLatestRelease(r, { fetch: makeContentFetch(effectiveProxy(readSettings().agentProxy)) as (url: string, init?: unknown) => Promise<{ ok: boolean; json: () => Promise<any> }>, platform: process.platform, arch: process.arch }) : Promise.resolve(null),
     emit: broadcast,
     setTimeout: (fn, ms) => { setTimeout(fn, ms) },
     setInterval: (fn, ms) => { setInterval(fn, ms) },
@@ -305,7 +306,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     const info = updateChecker.current()
     if (!info) return
     const installer = pickInstaller({
-      fetch: (url, init) => makeContentFetch(readSettings().agentProxy)(url, init as any) as any,
+      fetch: (url, init) => makeContentFetch(effectiveProxy(readSettings().agentProxy))(url, init as any) as any,
       join,
       tmpDir: caps.tempDir(),
       // Stream to a .part file (no 340MB in-memory buffer) + resume from a partial download.
@@ -471,15 +472,15 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // last-known-good agents sticky so a slow cold-start probe never makes them vanish.
   // ★acpUnavailable 不进 detect 缓存,每次现取:它是本次运行里聊天握手的结果,随时可能变(见 acpAvailability.ts)。
   on(CH.agentsDetect, (_e, opts?: { force?: boolean }) =>
-    cachedDetectProviders(providers, buildAgentEnv({ proxy: readSettings().agentProxy }), { force: opts?.force === true, trustPersisted: opts?.force !== true })
+    cachedDetectProviders(providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }), { force: opts?.force === true, trustPersisted: opts?.force !== true })
       .then((list) => withAcpAvailability(list, providers)))
   // "有新版" 提示(只提示):安装版本由 detect 探测,这里查各 CLI 的 npm latest 并比对。走 termProxy(undici
   // 不认 HTTP_PROXY 环境变量),失败/未知包静默略过 —— 提示是锦上添花,绝不能拖垮或报错阻塞设置页。
   on(CH.agentsCliUpdates, (_e, installed: { id: string; version?: string }[]) =>
-    checkCliUpdates(installed ?? [], makeProxyFetch(readSettings().agentProxy), Date.now()))
+    checkCliUpdates(installed ?? [], makeProxyFetch(effectiveProxy(readSettings().agentProxy)), Date.now()))
   // Registry just changed (bin override / custom agent add-remove) — bypass the cache but stay sticky
   // (trustPersisted) so a transient probe failure during the rebuild doesn't wipe known-good agents.
-  const redetect = () => cachedDetectProviders(providers, buildAgentEnv({ proxy: readSettings().agentProxy }), { force: true, trustPersisted: true })
+  const redetect = () => cachedDetectProviders(providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }), { force: true, trustPersisted: true })
   on(CH.agentsGetConfig, () => readAgentsConfig())
   on(CH.agentsSetBin, (_e, a: { id: string; bin: string }) => {
     const cfg = readAgentsConfig()
@@ -505,7 +506,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     return redetect()
   })
   on(CH.agentsRefreshModels, async (_e, providerId: string) => {
-    const r = await refreshProviderModels(providerId, providers, buildAgentEnv({ proxy: readSettings().agentProxy }))
+    const r = await refreshProviderModels(providerId, providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }))
     // 只更新这一家:整份作废会让下一次检测把所有 CLI 重新跑一遍(「刷一家像全局刷新」的原因)
     if (!r.error) patchDetectCache(providerId, { models: r.models })
     return r
@@ -521,10 +522,10 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     invalidateDetectCache()   // detect surfaces provCfg.timezone → refresh so the UI reflects the change
   })
   // agent 的出口:在**跑 agent 的那台机器**上问(这条走 host)。
-  on(CH.netCheckExitIp, () => checkExitIp(readSettings().agentProxy))
+  on(CH.netCheckExitIp, () => checkExitIp(effectiveProxy(readSettings().agentProxy)))
   // app 自身的出口:在**你面前这台设备**上问(这条在 CLIENT_ONLY 里)。原先设置面板那两个按钮
   // 共用上面一条,于是「应用自身的网络」块报的其实是 agentProxy 的出口 —— 看着像验过了,其实没验。
-  on(CH.netCheckAppExitIp, () => checkExitIp(readSettings().appProxy))
+  on(CH.netCheckAppExitIp, () => checkExitIp(effectiveProxy(readSettings().appProxy)))
   on(CH.contextScan, (_e, workspacePath?: string) => {
     if (workspacePath && existsSync(workspacePath)) return scanWorkspaceContext(workspacePath, true)
     return { skills: [], rules: [], mcps: [{ name: 'forge', path: 'mcp://forge', reason: 'Forge workflow tools', state: 'ok' }] }
@@ -533,7 +534,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   on(CH.commandsList, (_e, providerId: string, wsPath?: string) => providerCommands(providerId, wsPath))
   on(CH.workspaceCreate, async (_e, opts: CreateWorkspaceOpts) => {
     const knownProjects = readProjects().projects
-    const proxy = readSettings().agentProxy
+    const proxy = effectiveProxy(readSettings().agentProxy)
     // One creation at a time — hold its AbortController so CH.workspaceCancelSetup can kill the in-flight
     // git clone/fetch. Cleared in finally so a later create isn't cancelled by a stale controller.
     setupAbort = new AbortController()
@@ -580,7 +581,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // 全局的 skill mcp rule?然后进行筛选」「我们加个操作,能不能删除?」——所以设置里的「Skill」页删了,
   // 这一条成了唯一入口,并且带上了删除。
   const addonScan = async () => {
-    const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: readSettings().agentProxy }), { trustPersisted: true })
+    const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }), { trustPersisted: true })
     return scanAddons(homedir(), new Set(list.filter(p => p.installed).map(p => p.id)))
   }
   on(CH.addonsScan, () => addonScan())
@@ -606,11 +607,11 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // MCP 面板和插件市场用的是同一套「怎么起这个 CLI」(找可执行文件、给什么环境、怎么跑一条命令)。
   const cliDeps = {
     binFor: async (id: string) => {
-      const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: readSettings().agentProxy }), { trustPersisted: true })
+      const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }), { trustPersisted: true })
       const p = list.find(x => x.id === id)
       return p?.installed ? (p.binPath || p.bin || null) : null
     },
-    envFor: (id: string) => buildAgentEnv({ proxy: readSettings().agentProxy, timezone: providerTimezone(id) }),
+    envFor: (id: string) => buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy), timezone: providerTimezone(id) }),
     run: async (bin: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) => {
       // ★不抛:list/help 失败是常态(没配、版本老、网络差),上层要拿到 stdout 自己判断。
       const r = await spawnAgent(bin, args, { cwd, env, reject: false, timeout: 60_000, all: true })
@@ -635,7 +636,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // 只是**动词不同**(install/add、uninstall/remove)—— 所以动词也是探出来的。
   const market = new PluginMarket(cliDeps)
   on(CH.cliPluginsList, async () => {
-    const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: readSettings().agentProxy }), { trustPersisted: true })
+    const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }), { trustPersisted: true })
     return Promise.all(list.filter(p => p.installed).map(async (p) => {
       try {
         const caps = await market.capsFor(p.id)
@@ -654,7 +655,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
    */
   on(CH.mcpOverview, async (_e, a: { workspacePath?: string }) => {
     const cwd = a?.workspacePath && existsSync(a.workspacePath) ? a.workspacePath : homedir()
-    const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: readSettings().agentProxy }), { trustPersisted: true })
+    const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }), { trustPersisted: true })
     const installed = list.filter(p => p.installed)
     return Promise.all(installed.map(async (p) => {
       try {
@@ -719,7 +720,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   on(CH.workspaceEdit, async (_e, a: { path: string; opts: CreateWorkspaceOpts; runProjHooks?: boolean }) => {
     if (isArchivedWorkspace(a.path)) throw new Error('工作区已归档，恢复后才能继续。')
     const result = await editWorkspace({
-      path: a.path, opts: a.opts, knownProjects: readProjects().projects, proxy: readSettings().agentProxy,
+      path: a.path, opts: a.opts, knownProjects: readProjects().projects, proxy: effectiveProxy(readSettings().agentProxy),
       emit: (ev) => broadcast(CH.workspaceSetup, ev),
       runProjHooks: a.runProjHooks, providers,
     })
@@ -858,7 +859,8 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     broadcast(CH.chatEvent, { workspacePath: wsPath, sessionId, type: 'assistant-start', id, model: '系统' })
     const note: ChatMessage = { id, who: 'ai', text: noteText, model: '系统', ts: new Date().toISOString().slice(11, 19) }
     appendMessage(wsPath, sessionId, note)
-    broadcast(CH.chatEvent, { workspacePath: wsPath, sessionId, type: 'done', message: note })
+    // ★note:true —— 这是一行审计/提示,不是回复。通知、推送据此不响(会话可能还在跑)。
+    broadcast(CH.chatEvent, { workspacePath: wsPath, sessionId, type: 'done', message: note, note: true })
   }
 
   // 用户在门【已经挂在屏幕上】的时候才切到「完全访问」(被问烦了才去切,这才是真实场景)——把该会话所有
@@ -931,8 +933,45 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // Lightweight delegation (path A): the chat agent dispatches sub-agents into projects without the
   // workflow gate. Runs are ephemeral (no run slot). The legacy orchestrator + its chat-triggered
   // proposeRun gate are gone — the only workflow-run entry point is now the run2 「工作流运行」launcher.
-  const runDelegate = makeRunDelegate({ providers, proxy: () => readSettings().agentProxy, mcpEntry, readWorkspace })
+  const runDelegate = makeRunDelegate({ providers, proxy: () => effectiveProxy(readSettings().agentProxy), mcpEntry, readWorkspace })
   const sealedWorkspaces = new Set<string>()
+  /**
+   * 额度用完的会话。★只在内存里:重启后标记没了、排好的自动继续也没了 —— 下次发消息时 CLI 会再说一次。
+   * 「自动继续」= 到重置时间(+1 分钟余量)替用户发一句「继续」,走和手动发送同一条队列。默认关。
+   */
+  const limitTracker = (() => {
+    const hits = new Map<string, { workspacePath: string; sessionId: string; resetsAt?: number; timer?: ReturnType<typeof setTimeout> }>()
+    const key = (ws: string, sid: string) => `${ws}\n${sid}`
+    const announce = () => broadcast(CH.chatLimitSessions, [...hits.values()].map(({ workspacePath, sessionId, resetsAt }) => ({ workspacePath, sessionId, resetsAt })))
+    return {
+      hit(p: ChatSendPayload, resetsAt?: number) {
+        const k = key(p.workspacePath, p.sessionId)
+        const prev = hits.get(k); if (prev?.timer) clearTimeout(prev.timer)
+        const rec: { workspacePath: string; sessionId: string; resetsAt?: number; timer?: ReturnType<typeof setTimeout> } = { workspacePath: p.workspacePath, sessionId: p.sessionId, resetsAt }
+        if (resetsAt && readSettings().autoContinueOnLimit) {
+          const wait = Math.max(5_000, resetsAt - Date.now() + 60_000)
+          // ★setTimeout 上限约 24.8 天;再远的就不排了。
+          if (wait < 2 ** 31 - 1) {
+            rec.timer = setTimeout(() => {
+              hits.delete(k); announce()
+              if (!readSettings().autoContinueOnLimit) return
+              try { chatQueue.enqueue({ ...p, text: '继续', attachments: [] }, '自动继续') } catch (e) { logError('chat', '自动继续失败', String(e)) }
+            }, wait)
+            rec.timer.unref?.()
+          }
+        }
+        hits.set(k, rec); announce()
+      },
+      clear(ws: string, sid: string) {
+        const k = key(ws, sid); const prev = hits.get(k)
+        if (!prev) return
+        if (prev.timer) clearTimeout(prev.timer)
+        hits.delete(k); announce()
+      },
+      list: () => [...hits.values()].map(({ workspacePath, sessionId, resetsAt }) => ({ workspacePath, sessionId, resetsAt })),
+    }
+  })()
+  on(CH.chatLimitList, () => limitTracker.list())
   const runTurn = async (payload: ChatSendPayload) => {
     // ★排队的消息带的是发送那一刻的档:排队期间用户切严了,不能拿旧档把它放回去(活进程上刚切好的只读会被这条消息撤销)。
     //  取更严的而不是直接用落盘的:工作流阶段有自己的档,可能比会话的更严。没带档的载荷(机器人 / 宠物)只在切到只读时才补上。
@@ -1161,7 +1200,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     // FORGE_WORKFLOWS — so it has no forge MCP tools (forge_propose_plan/forge_delegate) for ANY
     // provider, and forgeChatDirective(env) (gated on env.FORGE_TOOLS containing forge_propose_plan)
     // returns '' automatically. Workflows only launch via the explicit run2 "工作流运行" launcher now.
-    const env = buildAgentEnv({ proxy: readSettings().agentProxy, timezone: providerTimezone(payload.agent) })
+    const env = buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy), timezone: providerTimezone(payload.agent) })
     /**
      * ★★PATH shim + 授权中枢 —— 把授权收回 Forge 里的**通用**那一层。
      *
@@ -1176,6 +1215,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
      *  用户自己开终端跑 claude 完全不受影响 —— 这是和「往 ~/.claude/settings.json 插 hook」最大的区别。
      */
     let authBroker: Awaited<ReturnType<typeof startAuthBroker>> | null = null
+    let turnConfirm: ((req: ConfirmReq) => Promise<ConfirmDecision>) | null = null
     if (providerUsesCommandShim(payload.agent) && process.platform !== 'win32') {
       try {
         // ★★socket 路径不能自己拼:darwin 的 sun_path 只有 104 字节,而且 bind() 是**截断**不是报错 ——
@@ -1183,7 +1223,8 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
         //  (超长就落到 tmpdir),这里直接复用,不再造第二套。
         const sockPath = authSocketAddress(store.runDir, payload.sessionId).socketPath
         authBroker = await startAuthBroker(sockPath, {
-          confirm: async (r) => confirmAllowed(await toolConfirm({ title: r.title, where: r.where })),
+          // ★优先走这一轮包装过的门(sendTurn 开跑后才有):它能把「已自动放行」挂到正在跑的工具卡上。
+          confirm: async (r) => confirmAllowed(await (turnConfirm ?? toolConfirm)({ title: r.title, where: r.where })),
         })
         const shimDir = writeShimDir({
           runDir: store.runDir, socketPath: sockPath, sessionId: payload.sessionId,
@@ -1258,8 +1299,12 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
         //  ACP 状态未知时按「有门」放过了预授权门,不补的话老版本 CLI 会不经同意就以完全访问跑。
         beforeFallback: ensureFullAccess,
         onBusyElsewhere: (app) => { busyElsewhere = app },
+        exposeConfirm: (c) => { turnConfirm = c },
       })
       if (busyElsewhere) return { busyElsewhere }
+      // 额度用完:记下这个会话(侧栏画标记),开了「额度恢复后自动继续」就按重置时间排一轮「继续」。
+      if (msg.limit) limitTracker.hit(payload, msg.limit.resetsAt)
+      else limitTracker.clear(payload.workspacePath, payload.sessionId)
       // Chat NEVER triggers a workflow (this was the user's #1 complaint — "聊着聊着突然启动工作流").
       // forge_propose_plan's bridge callback above is neutered (redirect note + approved:false); the
       // legacy proposeRun gate has been removed entirely — the only workflow entry point now is the run2
@@ -1403,8 +1448,8 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   const councils = new CouncilRegistry((id, ws, sid, cfg, restored) => new CouncilEngine(id, ws, sid, cfg, {
     // ★时区按席位的 provider 现取(和聊天轮次一样),所以 env 在每次发言时重建;seatDeps.env 只是兜底
     runSeat: (cid, seat, prompt, deps, cb, attachments) =>
-      runSeat(cid, seat, prompt, { ...deps, env: buildAgentEnv({ proxy: readSettings().agentProxy, timezone: providerTimezone(seat.provider) }) }, cb, attachments),
-    seatDeps: { providers, env: buildAgentEnv({ proxy: readSettings().agentProxy }) },
+      runSeat(cid, seat, prompt, { ...deps, env: buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy), timezone: providerTimezone(seat.provider) }) }, cb, attachments),
+    seatDeps: { providers, env: buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }) },
     seatResumed: (seatId) => readChatSession(ws, sid, seatResumeKey(id, seatId)) !== undefined,
     append: appendMessage,
     readMessages,
@@ -1430,7 +1475,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   }
   /** 席位 / 领导者的 CLI 本机装了(和 agents:detect 同一份检测缓存);是不是共商可用的 CLI 由 validateCouncilConfig 管。 */
   const assertCouncilSeatsInstalled = async (seats: CouncilSeat[]) => {
-    const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: readSettings().agentProxy }), { trustPersisted: true })
+    const list = await cachedDetectProviders(providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }), { trustPersisted: true })
     const installed = new Set(list.filter(p => p.installed).map(p => p.id))
     if (seats.some(s => !installed.has(s.provider))) throw new Error('provider-not-installed')
   }
@@ -1850,7 +1895,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
       let model = s?.modelId || ''
       if (!model) {   // a brand-new session has no model yet; empty model 400s the chat API
         try {
-          const env = buildAgentEnv({ proxy: readSettings().agentProxy })
+          const env = buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) })
           const models = await (providers[agent] ?? providers['claude'])?.listModels(env)
           model = models?.[0]?.id || ''
         } catch { /* leave empty — a clear API error beats a crash */ }
@@ -1871,7 +1916,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     },
     listModels: async (agent) => {
       try {
-        const env = buildAgentEnv({ proxy: readSettings().agentProxy })
+        const env = buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) })
         const models = await (providers[agent] ?? providers['claude'])?.listModels(env)
         return (models ?? []).map(mm => ({ id: mm.id, label: mm.label }))
       } catch { return [] }
@@ -1881,7 +1926,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
       broadcastSessions(ws, file)
     },
     setPermission: (ws, sessionId, mode) => { applyPermission(ws, sessionId, mode, '机器人桥') },
-    getProxy: () => readSettings().agentProxy,
+    getProxy: () => effectiveProxy(readSettings().agentProxy),
     emitStatus: (platform, st) => broadcast(CH.botStatusEvent, { platform, status: st }),
   })
   on(CH.botConnect, async (_e, a: { platform: BotPlatform }) => {
@@ -1927,7 +1972,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     if (!provider?.chat) return
     const msgs = modelVisibleHistory(a.workspacePath, a.sessionId).filter(m => m.text?.trim())
     if (!msgs.length) return
-    const env = buildAgentEnv({ proxy: readSettings().agentProxy })
+    const env = buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) })
     const model = distillModelFor(a.toAgent) ?? a.model
     const id = `switch-sum-${Date.now()}`
     // ★占位等第一个「活着」的信号才挂:ACP provider 讲不了 ACP 时这次调用直接失败(不回落,见
@@ -1975,7 +2020,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     if (!provider?.chat) return ''
     const msgs = modelVisibleHistory(a.workspacePath, a.sessionId).filter(m => m.text?.trim())
     if (!msgs.length) return ''
-    const env = buildAgentEnv({ proxy: readSettings().agentProxy })
+    const env = buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) })
     const model = distillModelFor(a.agent) ?? a.model
     const id = `req-sum-${Date.now()}`
     // 超时/出错 → null(不是「已经流出来的半截」)。半截需求会被当成「需求原文」发给每个阶段的 agent,
@@ -2112,7 +2157,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   })
 
   const watcher = new WorktreeWatcher((p, opts) => chokidarWatch(p, opts as object) as unknown as import('../watcher/worktreeWatcher').FsWatcherLike)
-  const proxy = () => readSettings().agentProxy
+  const proxy = () => effectiveProxy(readSettings().agentProxy)
   const changesEmit = (e: ChangesEvent) => broadcast(CH.changesEvent, e)
 
   on(CH.gitChanges, (_e, cwd: string) => perfSpan('git', 'readChanges', () => readChanges(cwd, proxy())))
@@ -2195,7 +2240,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     return creds
   })
   // 走用户代理拉远程「下架名单」(与 nsfw/wallpaper 同一条 makeContentFetch 通道);fail-open,拉不到就显示全部。
-  on(CH.pluginsCatalog, () => listCatalog(makeContentFetch(readSettings().agentProxy)))
+  on(CH.pluginsCatalog, () => listCatalog(makeContentFetch(effectiveProxy(readSettings().agentProxy))))
   on(CH.pluginsInstallExample, (_e, id: string) => {
     const r = installOfficial(id)
     if (r.ok) getPluginScheduler()?.reconcile()
@@ -2240,7 +2285,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
       // 外部记录里的模型不强加:用这家 provider 的默认(模型列表第一个,与 resolveAgentForSession 同口径)
       defaultModel: async (agent) => {
         try {
-          const models = await providers[agent]?.listModels(buildAgentEnv({ proxy: readSettings().agentProxy }))
+          const models = await providers[agent]?.listModels(buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }))
           return models?.[0]?.id ?? ''
         } catch { return '' }
       },
@@ -2335,7 +2380,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   on(CH.fontsDownload, async (e, id: string) => {
     const entry = catalogEntry(id)
     if (!entry) return { error: '未知字体' }
-    const pf = makeProxyFetch(readSettings().appProxy)   // 字体是客户端的事(Q4)
+    const pf = makeProxyFetch(effectiveProxy(readSettings().appProxy))   // 字体是客户端的事(Q4)
     try {
       const font = await downloadCatalogFont(
         entry,
@@ -2351,7 +2396,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
 
   // License-gated extra content. All requests go through the user's configured proxy and carry the
   // locally-stored activation code (settings.nsfwCode); the Worker holds the real keys + image bytes.
-  const nsfwFetch = () => makeContentFetch(readSettings().appProxy) // 客户端专属内容(Q4);proxy-first, direct fallback
+  const nsfwFetch = () => makeContentFetch(effectiveProxy(readSettings().appProxy)) // 客户端专属内容(Q4);proxy-first, direct fallback
   // The activation key sent to the Worker: ALL activated codes joined by comma (multi-code additive →
   // Worker returns the deduped union of their subsets). Falls back to the legacy single nsfwCode so an
   // install that predates nsfwCodes keeps working. encodeURIComponent in nsfwService escapes the commas.
@@ -2385,7 +2430,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
 
   // Built-in wallpapers: public jsDelivr catalog + images, downloaded on demand through the user's proxy
   // and stored on disk like any uploaded background. No activation code, no Worker (so no Worker quota).
-  const wallpaperFetch = () => makeContentFetch(readSettings().appProxy) // 壁纸/宠物包跟设备走(Q4);proxy-first, direct fallback
+  const wallpaperFetch = () => makeContentFetch(effectiveProxy(readSettings().appProxy)) // 壁纸/宠物包跟设备走(Q4);proxy-first, direct fallback
   on(CH.wallpaperCatalog, (_e, force?: boolean) => wallpaperCatalog(wallpaperFetch(), { force: !!force }))
   on(CH.wallpaperPreview, (_e, item: WallpaperItem) => wallpaperPreview(item, wallpaperFetch(), previewCache))
   // ★装完就记进「已缓存」清单:再选它、自动换轮到它都是零网络,也是设置页里那份缓存列表的来源。
@@ -2427,7 +2472,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   // 超时** —— 它是个第三方社区小站,慢/挂是常态,而 undici 的 fetch 自己没有整体超时:不设死线就是用户
   // 盯着转圈直到天荒地老。代理那一跳给更短的死线,超时即回退直连(以前只有代理"抛异常"才回退,挂起不回退)。
   const marketFetch = (timeoutMs: number) =>
-    makeContentFetch(readSettings().appProxy, undefined, { timeoutMs, proxyTimeoutMs: 5_000 })   // 宠物市场跟设备走(Q4)
+    makeContentFetch(effectiveProxy(readSettings().appProxy), undefined, { timeoutMs, proxyTimeoutMs: 5_000 })   // 宠物市场跟设备走(Q4)
   on(CH.codexMarketCatalog, (_e, page: number) => codexMarketCatalog(page, marketFetch(8_000)))
   on(CH.codexMarketPreview, (_e, url: string) => codexMarketPreview(url, marketFetch(15_000)))
   on(CH.codexMarketInstall, (_e, item: CodexMarketPet) => codexMarketInstall(item, marketFetch(60_000)))
@@ -2439,7 +2484,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     const livePath = undefined
     return listWorkspaces(livePath, s.pinnedWorkspaces, s.workspaceOrder)
   })
-  on(CH.workspacesHomeStats, () => readHomeStats(readSettings().agentProxy))
+  on(CH.workspacesHomeStats, () => readHomeStats(effectiveProxy(readSettings().agentProxy)))
   on(CH.workspacesSetPinned, (_e, a: { path: string; pinned: boolean }) => {
     const s = readSettings()
     let pinned = s.pinnedWorkspaces.filter(p => p !== a.path)

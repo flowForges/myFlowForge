@@ -1,3 +1,4 @@
+import { parseLimitError, type RateLimitInfo } from '@shared/usage/rateLimit'
 import { existsSync } from 'node:fs'
 import { userMessageOf } from './userMessage'
 import { appendMessage, readMessages, readSession, readWatermark, removeMessage, updateMessage, writeSession, writeWatermark } from './chatStore'
@@ -53,6 +54,11 @@ export interface SendTurnDeps {
    * 用户消息撤回(重试时会再发一遍),发 busy_elsewhere;调用方据此把消息留在队列里等「重试」。
    */
   onBusyElsewhere?: (app: string) => void
+  /**
+   * 把这一轮包装过的确认门交出去。PATH shim(授权中枢)的门不经 provider、拿不到 toolUseId,
+   * 走这个入口才能把「已自动放行」记到正在跑的那张工具卡上,而不是往对话里插一条「系统」消息。
+   */
+  exposeConfirm?: (confirm: (req: ConfirmReq) => Promise<ConfirmDecision>) => void
 }
 
 let seq = 0
@@ -270,6 +276,8 @@ export function sendTurn(payload: ChatSendPayload, deps: SendTurnDeps): Promise<
      *  建行时再合进去 —— 两种到达顺序都对。
      */
     const autoAllowedIds = new Set<string>()
+    /** 这一轮 claude 报过的「额度已拒绝」(rate_limit_event status=rejected)。 */
+    let rejected: RateLimitInfo | null = null
     // Main-agent tool call → the 执行 block. 'start' registers the row (title); 'done' fills output/status.
     const onToolActivity = (ev: { id: string; phase: 'start' | 'done'; name?: string; title?: string; output?: string; isError?: boolean }) => {
       const prev = tools.get(ev.id) ?? { id: ev.id, title: ev.title ?? ev.name ?? '调用工具', status: 'run' as const }
@@ -304,11 +312,20 @@ export function sendTurn(payload: ChatSendPayload, deps: SendTurnDeps): Promise<
      * ★把 `onAutoAllow` 塞进请求里再交给上层。上层据此知道「这道门可以不发消息,挂卡上就行」;
      *  ★只在**拿得到 toolUseId** 时给 —— 给不出去的时候上层必须回落成发消息,不能悄悄放行。
      */
+    // ★拿不到 toolUseId 的门(PATH shim 拦下的 ssh/git push…)几乎都发生在某次 shell 调用**里面** ——
+    //  那次调用此刻正是「运行中」的最后一行。记到它上面;一行运行中的都没有才回落成消息。
+    const runningToolId = (): string | undefined => {
+      let last: string | undefined
+      for (const t of tools.values()) if (t.status === 'run') last = t.id
+      return last
+    }
     const confirmWithGateNote = deps.confirm
-      ? (req: ConfirmReq) => deps.confirm!(req.toolUseId
-          ? { ...req, onAutoAllow: () => markAutoAllowed(req.toolUseId!) }
-          : req)
+      ? (req: ConfirmReq) => {
+          const id = req.toolUseId ?? runningToolId()
+          return deps.confirm!(id ? { ...req, onAutoAllow: () => markAutoAllowed(id) } : req)
+        }
       : undefined
+    if (confirmWithGateNote) deps.exposeConfirm?.(confirmWithGateNote)
     publishLive()
     const onSubagent = (ev: { id: string; phase: 'start' | 'update' | 'done'; subagentType?: string; description?: string; prompt?: string; result?: string; isError?: boolean; step?: string; background?: boolean }) => {
       const prev = subagents.get(ev.id) ?? { id: ev.id, state: 'running' as const }
@@ -444,12 +461,15 @@ export function sendTurn(payload: ChatSendPayload, deps: SendTurnDeps): Promise<
     const finishErr = (err: Error): ChatMessage => {
       closeAnswers()
       finalizeRunning('error')
+      // ★额度用完:claude 这一轮报过 rejected,或者报错原话就是「usage limit」。记在消息上,界面画成「几点后可继续」。
+      const hit = parseLimitError(err.message) ?? (rejected ? {} : null)
+      const resetsAt = hit ? (hit.resetsAt ?? (rejected?.resetsAt ? rejected.resetsAt * 1000 : undefined)) : undefined
       // ★★错误原文常常是 provider 的**内部话术**,对人没有意义。最典型的是 codex 的
       //  `Reconnecting... 2/5` —— 那是它自己的重试计数器,用户看到只会问「这是什么意思」
       //  (2026-09-17 真机)。能翻成一句「照着做」的就翻,翻不了原样显示。
       //  ★翻译里**必须带上原话**:翻译给人看,原话给排查用,少哪个都不行。
       const why = explainCodexError(err.message) ?? err.message
-      const msg: ChatMessage = { id: aid, who: 'ai', text: text || `错误: ${why}`, model: label, provider: payload.agent, ts: now(), subagents: subagentList(), tools: toolList(), answers: answerList(), startedAt, endedAt: Date.now() }
+      const msg: ChatMessage = { id: aid, who: 'ai', text: text || `错误: ${why}`, model: label, provider: payload.agent, ts: now(), subagents: subagentList(), tools: toolList(), answers: answerList(), startedAt, endedAt: Date.now(), ...(hit ? { limit: { resetsAt, provider: payload.agent } } : {}) }
       // 事件带上落档的 msg。`text` 非空时这一轮其实是「答完了但收尾报错」(provider 先流出了答案,再以非零
       // 退出/stderr 收尾),app 显示的就是这段正文;不带 msg 的话下游只看得到 err.message,只能一律当彻底
       // 失败处理 —— 机器人就是这么把一次有答案的回合报成 ❌ 的。
@@ -571,6 +591,7 @@ export function sendTurn(payload: ChatSendPayload, deps: SendTurnDeps): Promise<
           },
           onConfirm: confirmWithGateNote,
           onUsage: (u) => { lastUsage = u; publishLive() },
+          onRateLimit: (info) => { if (info.status === 'rejected') rejected = info },
           onTurnTokens: (t) => { turnTokens = { input: (turnTokens?.input ?? 0) + t.input, output: (turnTokens?.output ?? 0) + t.output } },
           onSubagent,
           onToolActivity,

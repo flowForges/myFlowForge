@@ -97,6 +97,16 @@ describe('fetchCodexUsageViaRpc', () => {
     expect(usage.weekly).toBeUndefined()
   })
 
+  it('maps rateLimits.credits balance (string) to credits', async () => {
+    const usage = await fetchCodexUsageViaRpc({
+      spawn: () => new FakeChild(scriptedServer({ rateLimits: {
+        primary: { usedPercent: 7 },
+        credits: { hasCredits: true, unlimited: false, balance: '3.25' },
+      } })),
+    })
+    expect(usage.credits).toEqual({ balance: 3.25 })
+  })
+
   it('rejects when the server returns an RPC error', async () => {
     await expect(fetchCodexUsageViaRpc({
       spawn: () => new FakeChild((line, child) => {

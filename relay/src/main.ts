@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { quotaFromEnv } from './core.js'
 import { startRelay } from './node.js'
 
 /**
@@ -11,6 +12,9 @@ import { startRelay } from './node.js'
  *   PORT        监听端口,默认 8787
  *   HOST        绑哪个地址,默认 0.0.0.0
  *   HEALTH_PORT 健康检查端口,默认和 PORT 同一个(走 HTTP GET /healthz)
+ *   TRUST_PROXY=1  信反代给的 X-Forwarded-For / CF-Connecting-IP(套了 Caddy / nginx 时必须开)
+ *   配额:QUOTA_* / RELAY_PAUSED / QUOTA_DISABLED,名字和默认值见 `core.ts` 的 `quotaFromEnv`
+ *   和 README「作为公共中转」。
  *
  * ⚠️ **别把自己的小带宽 VPS 当公共中转。** 中转是全流量转发 —— 你的带宽会被所有用它的人
  *  一起花掉。放 Cloudflare 上带宽是 Cloudflare 出的;VPS 应该留着跑 daemon。
@@ -29,13 +33,17 @@ async function main() {
       res.writeHead(200, { 'content-type': 'application/json' })
       // ★★这里**只报数字**,不报房间号 —— 房间号是 daemon 的公钥,是可关联的信息。
       //  一个健康检查端点不该变成"谁在用这台中转"的名单。
-      res.end(JSON.stringify({ ok: true, ...relay.stats() }))
+      //  配额那一块也只有**聚合**数字(今天的总量、各项上限),没有任何一个房间的用量。
+      res.end(JSON.stringify({ ok: true, ...relay.stats(), quota: relay.usage() }))
       return
     }
     res.writeHead(404).end()
   })
 
-  const relay = await startRelay({ port: PORT, host: HOST, onLog: log, server: http })
+  const quota = quotaFromEnv(process.env)
+  const trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true'
+  const relay = await startRelay({ port: PORT, host: HOST, onLog: log, server: http, quota, trustProxy })
+  log(`配额 ${JSON.stringify(relay.usage().limits)}${quota.paused ? ' · 已暂停' : ''}${trustProxy ? ' · 信任反代头' : ''}`)
   http.listen(PORT, HOST, () => log(`中转在 ws://${HOST}:${PORT} · 健康检查 /healthz`))
 
   const stop = async (sig: string) => {

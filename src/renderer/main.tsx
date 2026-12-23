@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { SettingsWindow } from './settings/SettingsWindow'
 import { PathPickerProvider } from './state/PathPicker'
 import { installAutoHideScrollbars } from './shell/autoHideScrollbars'
 import { installDropGuard } from './shell/dropGuard'
@@ -16,6 +17,7 @@ installDropGuard()
 // 服务端目录浏览器(那台机器的目录,本机对话框里根本没有)。包在根上,任何深处的组件都能直接用。
 createRoot(document.getElementById('root')!).render(
   <PathPickerProvider>
-    <App />
+    {/* 同一份 index.html:`?win=settings` 时只挂设置窗口那棵树(独立窗口,见 main/windows/settingsWindow.ts) */}
+    {new URLSearchParams(window.location.search).get('win') === 'settings' ? <SettingsWindow /> : <App />}
   </PathPickerProvider>,
 )

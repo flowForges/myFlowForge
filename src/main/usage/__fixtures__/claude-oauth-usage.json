@@ -1,0 +1,11 @@
+{
+  "five_hour": { "utilization": 12.0, "resets_at": "2026-12-23T15:00:00.000000+00:00" },
+  "seven_day": { "utilization": 41.0, "resets_at": "2026-12-27T03:00:00.000000+00:00" },
+  "seven_day_oauth_apps": null,
+  "seven_day_opus": { "utilization": 63.0, "resets_at": 1798340400 },
+  "seven_day_sonnet": { "utilization": 8.0, "resets_at": 1798340400000 },
+  "seven_day_cowork": { "utilization": 1.0, "resets_at": null },
+  "fable_weekly": { "utilization": 77.0, "resets_at": "2026-12-27T03:00:00+00:00" },
+  "iguana_necktie": null,
+  "extra_usage": { "is_enabled": true, "monthly_limit": 5000, "used_credits": 1234, "utilization": 24.68 }
+}

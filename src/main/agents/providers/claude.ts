@@ -1,3 +1,5 @@
+import { parseRateLimitEvent } from '@shared/usage/rateLimit'
+import { reportRateLimit } from '../rateLimitSink'
 import { execa, type ResultPromise } from 'execa'
 import { spawnAgent, killTree } from '../procGroup'
 import type { AgentProvider, AgentTask, AgentCallbacks, AgentSession, AgentResult, Model, ChatTask, ChatCallbacks, ChatBackgroundHooks, ConfirmDecision } from '../types'
@@ -238,6 +240,8 @@ export function makeClaudeProvider(spec: ClaudeSpec): AgentProvider {
       // run 没有子代理卡片 UI,子代理只出日志行;记下哪些 tool_use_id 是子代理,好把后台完成通知对上号。
       const subagentIds = new Set<string>()
       const handle = async (obj: any) => {
+        const rl = parseRateLimitEvent(obj)
+        if (rl) { reportRateLimit('claude', rl); return }
         bg.feed(obj)
         const tn = parseTaskNotification(obj)
         if (tn?.toolUseId && subagentIds.has(tn.toolUseId)) {
@@ -950,6 +954,9 @@ export function makeClaudeProvider(spec: ClaudeSpec): AgentProvider {
       }
       // 所有事件的入口:后台任务跟踪和控制回复不分有没有这一轮;其余按「这一轮还在不在」分流。
       const dispatch = async (obj: any) => {
+        // 订阅额度:不是这一轮的内容,只报出去(用量 + 这一轮「是不是额度用完了」)。
+        const rl = parseRateLimitEvent(obj)
+        if (rl) { reportRateLimit('claude', rl); if (!detached) cb.onRateLimit?.(rl); return }
         // ★只有主代理(和它正等着的前台子代理)的动静才算这一轮活着:后台子代理吵个不停时,卡死的这一轮也该报出来。
         const parent = typeof obj?.parent_tool_use_id === 'string' ? obj.parent_tool_use_id : null
         const backgroundNoise = (parent !== null && bg.isBackgroundLaunch(parent))

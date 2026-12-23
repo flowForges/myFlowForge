@@ -7,7 +7,7 @@ describe('SettingsModal tab routing', () => {
     const renderPane = vi.fn((key: string) => <div data-testid="pane">{key}</div>)
     render(<SettingsModal open onClose={() => {}} renderPane={renderPane} />)
     expect(screen.getByTestId('pane').textContent).toBe('appearance')
-    fireEvent.click(screen.getByText('终端代理'))
+    fireEvent.click(screen.getByText('网络代理'))
     expect(screen.getByTestId('pane').textContent).toBe('agents')
     fireEvent.click(screen.getByText('项目设置'))
     expect(screen.getByTestId('pane').textContent).toBe('project')
@@ -89,5 +89,25 @@ describe('SettingsModal move / resize', () => {
     expect(box().style.height).toBe('600px')
     expect(JSON.parse(store.get('settingsSize')!)).toEqual({ w: 860, h: 600 })
     vi.unstubAllGlobals()
+  })
+})
+
+describe('SettingsModal 分组 + 合并页', () => {
+  it('★老的子页 key 照样能打开:落在父页上,标签选中那一页', () => {
+    const renderPane = vi.fn((key: string) => <div data-testid="pane">{key}</div>)
+    render(<SettingsModal open onClose={() => {}} renderPane={renderPane} initialPane="plugins" />)
+    expect(screen.getByTestId('pane').textContent).toBe('plugins')
+    expect(document.querySelector('.set-nav button.on')!.textContent).toContain('能力扩展')
+    expect(screen.getByRole('tab', { name: '插件' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: 'MCP' }))
+    expect(screen.getByTestId('pane').textContent).toBe('mcp')
+  })
+  it('合并进标签的页不再单独占一行导航', () => {
+    render(<SettingsModal open onClose={() => {}} renderPane={() => null} />)
+    const labels = [...document.querySelectorAll('.set-nav button')].map(b => b.textContent)
+    for (const gone of ['壁纸背景', '应用图标', '自定义阶段', 'Hook 库', '技能市场', '加载项', '插件', '调试日志', '共享本机']) {
+      expect(labels.some(l => l === gone)).toBe(false)
+    }
+    expect(document.querySelectorAll('.set-nav-h').length).toBeGreaterThanOrEqual(4)
   })
 })

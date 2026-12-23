@@ -434,4 +434,25 @@ describe('PluginScheduler', () => {
       expect(runSpy).toHaveBeenCalledTimes(2)
     })
   })
+
+  describe('pushResult()', () => {
+    it('stores pushed data as an ok result, keeps nextAt, broadcasts; ignores unscheduled ids', async () => {
+      const pa = makePlugin('a', true, 30)
+      const { deps, broadcastSpy, setTimerSpy, nowMs, runSpy } = makeDeps([pa])
+      const sched = new PluginScheduler(deps)
+      sched.start()
+      await vi.waitFor(() => expect(setTimerSpy).toHaveBeenCalledTimes(1))
+      const nextAt = sched.snapshot().results.a!.nextAt
+      broadcastSpy.mockClear()
+      nowMs.mockReturnValue(5000)
+
+      expect(sched.pushResult('a', 'statusbar-usage', { v: 2 })).toBe(true)
+      expect(sched.snapshot().results.a).toEqual({ ok: true, type: 'statusbar-usage', data: { v: 2 }, at: 5000, nextAt })
+      expect(broadcastSpy).toHaveBeenCalledTimes(1)
+      expect(runSpy).toHaveBeenCalledTimes(1)
+
+      expect(sched.pushResult('zzz', 'statusbar-usage', {})).toBe(false)
+      expect(broadcastSpy).toHaveBeenCalledTimes(1)
+    })
+  })
 })

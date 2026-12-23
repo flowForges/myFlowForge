@@ -53,7 +53,7 @@ export function WsMenu({ items, open: openProp, onOpenChange, swatches }: { item
     // 侧栏折叠时 .ws-actions 被 display:none 掉(⋯ 按钮量不出矩形),但右键仍能开菜单 ——
     // 退回到整行去锚,否则弹层会飘到屏幕左上角。
     let r = btn.getBoundingClientRect()
-    if (!r.width && !r.height) r = (btn.closest('.ws-item') ?? btn).getBoundingClientRect()
+    if (!r.width && !r.height) r = (btn.closest('.ws-item, .ws-sess, .sb-recent') ?? btn).getBoundingClientRect()
     const h = popEl.getBoundingClientRect().height
     const right = window.innerWidth - r.right
     const below = window.innerHeight - r.bottom - GAP - EDGE

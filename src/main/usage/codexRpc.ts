@@ -1,5 +1,6 @@
 import { spawnAgent } from '../agents/procGroup'
 import type { StatusbarUsage, UsageWindow } from './types'
+import { normalizeBalanceCredits } from './normalize'
 
 // Minimal child-process surface so tests can fake the app-server end to end.
 export interface RpcChild {
@@ -84,13 +85,16 @@ export function fetchCodexUsageViaRpc(deps: RpcDeps = {}): Promise<StatusbarUsag
         }
         if (readId !== null && msg.id === readId) {
           if (msg.error) return fail(new Error(msg.error.message ?? 'Codex app-server RPC 出错'))
-          const rl = (msg.result as { rateLimits?: { primary?: RpcWindow; secondary?: RpcWindow } } | undefined)?.rateLimits
+          const res = msg.result as { rateLimits?: { primary?: RpcWindow; secondary?: RpcWindow; credits?: unknown }; credits?: unknown } | undefined
+          const rl = res?.rateLimits
           const window5h = mapWindow(rl?.primary)
           const weekly = mapWindow(rl?.secondary)
+          const credits = normalizeBalanceCredits(rl?.credits ?? res?.credits)
           if (!window5h && !weekly) return fail(new Error('Codex app-server 未返回额度窗口'))
           return settle(() => resolve({
             ...(window5h ? { window5h } : {}),
             ...(weekly ? { weekly } : {}),
+            ...(credits ? { credits } : {}),
             label: 'Codex',
           }))
         }

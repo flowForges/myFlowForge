@@ -952,3 +952,71 @@
 /* 从输入框「管理模型…」跳进来:那一家闪一下 */
 .agent-row.flash { animation: agentFlash 1.6s ease-out; border-radius: 10px; }
 @keyframes agentFlash { 0%, 30% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
+
+/* 设置导航分组 + 合并页的标签(2026-12-22 整理) */
+.set-nav-group + .set-nav-group { margin-top: 10px; }
+.set-nav-h { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; color: var(--faint); letter-spacing: .04em; }
+.set-tabs { display: flex; gap: 18px; margin: -4px 0 16px; border-bottom: 1px solid var(--border); }
+.set-tabs button { padding: 4px 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); box-shadow: inset 0 -2px transparent; margin-bottom: -1px; transition: color .12s, box-shadow .12s; }
+.set-tabs button:hover { color: var(--fg-2); }
+.set-tabs button.on { color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
+
+/* 代理:三选一(跟随系统 / 不走代理 / 指定地址) */
+.px-group + .px-group { margin-top: 18px; }
+.px-modes { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
+.px-mode { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); font-size: 13px; color: var(--fg-2); text-align: left; }
+.px-mode i { width: 14px; height: 14px; flex: 0 0 14px; border-radius: 50%; border: 2px solid var(--faint); }
+.px-mode.on { border-color: var(--accent); color: var(--fg); }
+.px-mode.on i { border-color: var(--accent); background: radial-gradient(var(--accent) 42%, transparent 48%); }
+.px-det { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.px-custom { margin-bottom: 10px; }
+
+/* ── 编码代理 v2(2026-12-23):一行一个,点开看详情。★所有文字一行内省略,不换行、不挤压按钮 ── */
+.ag2-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.ag2-head h4 { margin: 0; }
+.ag2-sec { margin: 16px 2px 6px; font-size: 11px; font-weight: 600; color: var(--faint); }
+.ag2-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 10px 0 0; margin-top: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.ag2-row.open { border-color: var(--accent); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ag2-row.missing .ag2-name { color: var(--muted); }
+.ag2-line { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 10px 4px 10px 12px; text-align: left; background: none; }
+.ag2-name { flex: 0 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag2-ver { flex: 0 0 auto; font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ag2-new, .ag2-warn { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; border-radius: 99px; padding: 0 7px; white-space: nowrap; }
+.ag2-new { color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.ag2-warn { color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
+.ag2-sp { flex: 1 1 auto; }
+.ag2-chev { flex: 0 0 auto; width: 14px; height: 14px; color: var(--faint); transition: transform .15s; }
+.ag2-row.open .ag2-chev { transform: rotate(90deg); }
+.ag2-row > .agent-enable-toggle, .ag2-row > .cli-copy { flex: 0 0 auto; }
+.ag2-detail { padding: 10px 14px 12px; border: 1px solid var(--accent); border-top: none; border-radius: 0 0 10px 10px; background: var(--surface); display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.ag2-kv { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12.5px; }
+.ag2-k { flex: 0 0 56px; color: var(--muted); white-space: nowrap; }
+.ag2-v { flex: 1 1 auto; min-width: 0; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag2-mono { font-family: var(--mono); font-size: 11.5px; background: none; padding: 0; }
+.ag2-kv > .set-btn, .ag2-kv > .cli-copy, .ag2-kv > .toggle, .ag2-kv > .agent-row-saved { flex: 0 0 auto; }
+.ag2-mini { height: 24px; padding: 0 9px; font-size: 11.5px; white-space: nowrap; }
+.ag2-chips { display: flex; flex-wrap: wrap; gap: 6px; white-space: normal; overflow: visible; align-items: center; }
+.ag2-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 24px; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); }
+.ag2-chip-t { min-width: 0; font-family: var(--mono); font-size: 11.5px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag2-chip-x { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 4px; font-size: 13px; line-height: 1; color: var(--faint); opacity: 0; transition: opacity .12s; }
+.ag2-chip:hover .ag2-chip-x { opacity: 1; }
+.ag2-chip-x:hover { color: var(--err); background: var(--surface); }
+.ag2-addm { display: inline-flex; align-items: center; gap: 6px; }
+.ag2-addm input, .ag2-edit input { height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-family: var(--mono); font-size: 12px; outline: none; }
+.ag2-addm input { width: 180px; }
+.ag2-addm input:focus, .ag2-edit input:focus { border-color: var(--accent); }
+.ag2-edit { display: flex; gap: 6px; align-items: center; overflow: visible; }
+.ag2-edit input { flex: 1 1 auto; min-width: 0; }
+.ag2-edit .set-btn { flex: 0 0 auto; height: 26px; }
+.ag2-err { font-size: 11.5px; color: var(--err); overflow-wrap: anywhere; }
+.ag2-detail .cli-guide { margin-top: 2px; }
+.ag2-detail .cli-cmd-row code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── 独立设置窗口(index.html?win=settings):铺满窗口,顶栏当系统拖拽区 ── */
+html[data-win="settings"], html[data-win="settings"] body, html[data-win="settings"] #root { height: 100%; margin: 0; overflow: hidden; background: var(--bg); }
+.settings.settings-standalone { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; border: none; border-radius: 0; box-shadow: none; }
+.settings-standalone .set-head-drag { -webkit-app-region: drag; cursor: default; height: 44px; justify-content: center; }
+.settings-standalone .set-head-drag:active { cursor: default; }
+.settings-standalone .set-body, .settings-standalone .set-nav, .settings-standalone .set-pane { -webkit-app-region: no-drag; }
+.set-row.nt-sub .info .t { font-weight: 500; color: var(--fg-2); padding-left: 14px; }
+.nt-devs { margin: 6px 0 4px; }

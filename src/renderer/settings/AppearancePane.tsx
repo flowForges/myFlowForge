@@ -1,3 +1,4 @@
+import { Select } from './Select'
 import { useEffect, useState } from 'react'
 import { CHAT_LINE_HEIGHT_DEFAULT } from '@shared/chatTypography'
 import type { Appearance, Terminal } from '@shared/types'
@@ -100,13 +101,10 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
     <>
       {/* 主题皮肤画廊置于外观页最顶:一键成套预设(接管配色)。选「默认」时,下面的手动主题/强调色才是主控。 */}
       <SkinsPane appearance={appearance} onChange={onChange} />
-      <div className={`set-group${themeTakenOver ? ' set-group-overridden' : ''}`}>
+      {/* ★★选了皮肤 / 跟随壁纸配色时,基础主题根本不生效 —— 那就不显示它(用户:不然会觉得困惑)。
+          要回到基础主题,点上面皮肤区的「换回基础主题」。 */}
+      {!themeTakenOver && <div className="set-group">
         <h4>基础主题</h4>
-        {autoWp
-          ? <p className="skins-sub" style={{ margin: '-4px 0 12px' }}>明暗与配色<b style={{ color: 'var(--fg-2)' }}>已被「跟随壁纸配色」接管</b> —— 深浅基调按壁纸亮度自动判定。关掉上方那个开关后,这里的手动挡才生效。</p>
-          : skinActive
-            ? <p className="skins-sub" style={{ margin: '-4px 0 12px' }}>明暗与配色<b style={{ color: 'var(--fg-2)' }}>已被主题皮肤接管</b> —— 点上方「恢复默认外观」清掉皮肤后,这里的手动挡才生效(自定义强调色仍可随时覆盖皮肤)。</p>
-            : <p className="skins-sub" style={{ margin: '-4px 0 12px' }}>没套皮肤(或想在皮肤之外微调)时,这里是手动挡:明暗基调 + 强调色。</p>}
         <div className="theme-cards" id="themeCards">
           {THEMES.map(({ key, label }) => (
             <button
@@ -120,7 +118,7 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
             </button>
           ))}
         </div>
-      </div>
+      </div>}
       <div className="set-group">
         <h4>强调色</h4>
         {autoWp && <p className="skins-sub" style={{ margin: '-4px 0 12px' }}>第一颗是<b style={{ color: 'var(--fg-2)' }}>跟随壁纸</b>(取壁纸里最鲜艳的那抹点缀色)。挑别的颜色也行 —— 明暗与底色仍跟着壁纸走,只有强调色听你的;想回自动就点回第一颗。</p>}
@@ -250,6 +248,28 @@ export function AppearancePane({ appearance, onChange, terminal, onTerminalChang
             )
           })}
         </div>
+      </div>
+      <div className="set-group">
+        <h4>底部状态栏</h4>
+        <div className="set-row">
+          <div className="info"><div className="t">显示代理名称</div></div>
+          <button className={`toggle${appearance.sbAgentNames ? ' on' : ''}`} aria-label="显示代理名称"
+            onClick={() => onChange({ sbAgentNames: !appearance.sbAgentNames })} />
+        </div>
+      </div>
+      {/* 底部状态栏那枚主机按钮(连过远程主机才出现)。★从「多设备 → 高级」搬来:它是外观,不是连接。 */}
+      <div className="set-group">
+        <h4>底部主机按钮</h4>
+        <Select
+          ariaLabel="底部主机按钮"
+          value={appearance.hostChip ?? 'both'}
+          onChange={(v) => onChange({ hostChip: v })}
+          options={[
+            { value: 'both', label: '图标 + 名称' },
+            { value: 'icon', label: '只显示图标' },
+            { value: 'name', label: '只显示名称' },
+          ]}
+        />
       </div>
       <div className="set-group">
         <h4>字体</h4>

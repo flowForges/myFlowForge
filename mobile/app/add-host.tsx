@@ -166,8 +166,8 @@ export default function AddHost() {
                   {parsed.ok
                     ? `将连接 ${parsed.url}${relay.trim() ? ' · 经中转' : ''}`
                     : CAN_SCAN
-                      ? '电脑上:设置 → 共享本机'
-                      : '电脑上:设置 → 共享本机 → 复制配对码'}
+                      ? '电脑上:设置 → 多设备'
+                      : '电脑上:设置 → 多设备 → 生成连接码'}
                 </T>
               </List>
             </>

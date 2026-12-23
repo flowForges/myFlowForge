@@ -16,6 +16,8 @@ const DEFAULTS: Settings = {
   pet: { enabled: true, skin: 'ghost', customPets: builtinPets(), activeCustomPetId: undefined, corner: 'right', pos: { bottom: 24 }, followCursor: true, idleAnimation: true, scale: 1, notify: { confirm: true, input: true, done: false }, interactionMode: 'simple', states: { idle: { anim: 'float', accent: 'none' }, working: { anim: 'spin-halo', accent: 'none' }, confirm: { anim: 'alert', accent: 'warn' }, input: { anim: 'tilt', accent: 'accent' }, done: { anim: 'pulse-ok', accent: 'ok' } } },
   heartbeat: { stallMs: 90_000, killGraceMs: 60_000, pingMs: 15_000 },
   pinnedWorkspaces: [],
+  pinnedSessions: [],
+  autoContinueOnLimit: false,
   workspaceOrder: [],
   lastActiveWorkspace: {},
   lastActiveSession: {},
@@ -77,6 +79,9 @@ export interface SettingsUpdate {
   /** 设置里亲手拨过那个开关(见 schema 的 codexTransportChosen)。 */
   codexTransportChosen?: boolean
   computerUse?: ComputerUsePatch
+  /** 置顶会话(侧栏最上方)。整份替换,新置顶的在前。 */
+  pinnedSessions?: Settings['pinnedSessions']
+  autoContinueOnLimit?: boolean
 }
 
 function merge(base: Settings, partial: SettingsUpdate): Settings {
@@ -91,6 +96,8 @@ function merge(base: Settings, partial: SettingsUpdate): Settings {
     skills: { ...base.skills, ...(partial.skills ?? {}) },
     pet: { ...base.pet, ...(partial.pet ?? {}) },
     heartbeat: partial.heartbeat ?? base.heartbeat,
+    pinnedSessions: partial.pinnedSessions ?? base.pinnedSessions ?? [],
+    autoContinueOnLimit: partial.autoContinueOnLimit ?? base.autoContinueOnLimit ?? false,
     // Both pinnedWorkspaces and workspaceOrder are managed via dedicated workspaces:* IPC (each
     // broadcasts settingsChanged to keep base fresh), never this update path. Read from `partial`
     // first so a fresh load / broadcast picks up the on-disk value; otherwise DEFAULTS ([]) would

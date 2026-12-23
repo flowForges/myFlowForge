@@ -49,7 +49,9 @@ describe('App mcp + pet settings', () => {
   it('renders LoadPane and scans system-level load items', async () => {
     render(<App />)
     fireEvent.click(screen.getByLabelText('设置'))
-    fireEvent.click(document.querySelector('[data-set="loads"]') as HTMLElement)
+    // 加载项现在是「能力扩展」页里的一个标签
+    fireEvent.click(document.querySelector('[data-set="mcp"]') as HTMLElement)
+    fireEvent.click(document.querySelector('[data-tab="loads"]') as HTMLElement)
     expect(await screen.findByText('系统级加载项')).toBeInTheDocument()
     expect(await screen.findByText('forge-workflow')).toBeInTheDocument()
     expect(await screen.findByText('AGENTS.md')).toBeInTheDocument()

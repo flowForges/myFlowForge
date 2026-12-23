@@ -1,3 +1,4 @@
+import { effectiveProxy } from '../net/systemProxy'
 import { isClientEvent, routeOf } from '../ipc/channelRouting'
 import { CH } from '../ipc/channels'
 import { connectRemote, type ConnectOpts, type RemoteClient, type RemoteState } from './remoteClient'
@@ -132,7 +133,7 @@ export function createHostRouter(deps: HostRouterDeps) {
       token: host.token || undefined,
       pubKey: host.pubKey || undefined,
       relayUrl: lan ? undefined : host.relay || undefined,
-      proxy: readSettings().appProxy,
+      proxy: effectiveProxy(readSettings().appProxy),
       clientVersion: deps.clientVersion,
       clientLabel: deps.clientLabel,
       // 两条路时局域网那条不自动重连:失败了由这里换路,而不是对着够不着的地址退避一整晚。

@@ -86,7 +86,7 @@ export function pairLines(i: PairInfo): string[] {
   }
 
   const link = pairLink(i)
-  say('手机上扫这枚码;电脑端把下面那行配对码粘进「设置 → 远程主机」。')
+  say('手机上扫这枚码;电脑端把下面那行连接码粘进「设置 → 多设备」。')
   say()
   if (i.canDrawQr) {
     for (const l of qrTerminalLines(link)) say('  ' + l)

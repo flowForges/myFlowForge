@@ -13,6 +13,8 @@ interface SettingsModalProps {
   showNsfw?: boolean
   // 宠物市场页:仅当「codex 宠物市场」官方插件已启用时才显示(同 showNsfw 的 gating 套路)。
   showPetMarket?: boolean
+  /** 独立窗口里:铺满整个窗口,不画遮罩、不能自己拖拽/缩放(那是系统窗口的事)。 */
+  standalone?: boolean
 }
 
 interface NavEntry {
@@ -151,26 +153,10 @@ const NAV: NavEntry[] = [
     ),
   },
   {
-    // ★★2026-09-02:从「主机」页拆出来的另一半 —— 别的设备连**进来**(网关 / 二维码 / 中转)。
-    //  它和「我连别人」除了「主机」这个词之外毫无关系,见 `PhonePane.tsx` 顶部那段。
-    // ★★2026-09-16 改名。拆分本身是对的,绕在名字上:原来叫「手机」和「远程主机」——
-    //  两个标签说的都是**谁**,而人脑子里装的是**方向**。用户原话:「我一直搞不清楚手机和远程主机,
-    //  我们捋一下场景:1 我们希望别人连我们,2 我们连别人。就这两个场景吧」。
-    //  而且「手机」这个名字还是**错的**:另一台电脑连进来走的也是这一页,名字里却只有手机。
-    //  ★两个标签必须**成对读**才有效 ——「别人连我」/「我连别人」摆在一起,方向一眼就分得开;
-    //   单独改一个就白改了。key 不动:它进了配置和路由,改名是纯文案的事。
-    key: 'phone',
-    label: '共享本机',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <rect x="7" y="2.5" width="10" height="19" rx="2.2" />
-        <path d="M10.8 18.6h2.4" />
-      </svg>
-    ),
-  },
-  {
+    // ★★2026-12-22:「共享本机」和「远程主机」合成一页「多设备」(用户:配置成本太高)。
+    //  `phone` 这个 key 仍然能打开它(App.tsx 里两个 case 落到同一页),老的跳转不会断。
     key: 'hosts',
-    label: '远程主机',
+    label: '多设备',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="3" y="4" width="18" height="7" rx="1.6" />
@@ -193,7 +179,9 @@ const NAV: NavEntry[] = [
   },
   {
     key: 'agents',
-    label: '终端代理',
+    // ★这一页管的是**网络代理**(agent 出口 / app 自身),原来叫「终端代理」,和「编码代理」只差两个字,
+    //  人会以为是另一种 agent。
+    label: '网络代理',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <polyline points="4 17 10 11 4 5" />
@@ -290,9 +278,58 @@ const NAV: NavEntry[] = [
   },
 ]
 
-export function SettingsModal({ open, onClose, renderPane, initialPane, showNsfw, showPetMarket }: SettingsModalProps) {
+/**
+ * ★★2026-12-22 整理(用户:设置太散,24 个平铺的条目)。分五组,关系紧的合成一页、页内用标签切:
+ *  外观(外观 / 壁纸 / 应用图标)、工作流(工作流 / 自定义阶段 / Hook 库)、
+ *  能力扩展(MCP / 技能市场 / 加载项 / 插件)、宠物(宠物 / 宠物市场)、用量与日志(Token 用量 / 调试日志)。
+ *  多设备在这之前已经合过(共享本机 + 远程主机)。
+ * ★每个子页的 key 一个没改:`setSettingsPane('plugins')` 这类老跳转照样能到,只是落在父页的那个标签上。
+ */
+interface NavItem { key: string; label?: string; tabs?: string[] }
+const GROUPS: { title: string; items: NavItem[] }[] = [
+  { title: '通用', items: [
+    { key: 'appearance', tabs: ['appearance', 'wallpaper', 'appIcon'] },
+    { key: 'notifications' },
+    { key: 'keybindings' },
+    { key: 'agents' },
+    { key: 'project' },
+  ] },
+  { title: '智能体', items: [
+    { key: 'providers' },
+    { key: 'workflow', tabs: ['workflow', 'customStages', 'hookLibrary'] },
+    { key: 'mcp', label: '能力扩展', tabs: ['mcp', 'market', 'loads', 'plugins'] },
+    { key: 'memory' },
+    { key: 'sessions' },
+    { key: 'computerUse' },
+  ] },
+  { title: '连接', items: [
+    { key: 'hosts' },
+    { key: 'bot' },
+  ] },
+  { title: '个性', items: [
+    { key: 'pet', tabs: ['pet', 'petMarket'] },
+    { key: 'nsfw' },
+  ] },
+  { title: '其他', items: [
+    { key: 'usage', label: '用量与日志', tabs: ['usage', 'debug'] },
+    { key: 'about' },
+  ] },
+]
+/** 叶子 key → 它所在的那一项(父页)。 */
+const PARENT: Record<string, string> = {}
+for (const g of GROUPS) for (const it of g.items) for (const k of it.tabs ?? [it.key]) PARENT[k] = it.key
+export const settingsParentOf = (key: string): string => PARENT[key] ?? key
+
+export function SettingsModal({ open, onClose, renderPane, initialPane, showNsfw, showPetMarket, standalone }: SettingsModalProps) {
   const mac = ((window as unknown as { forge?: { platform?: string } }).forge?.platform ?? 'darwin') === 'darwin'
   const nav = NAV.filter(n => (n.key !== 'nsfw' || showNsfw) && (n.key !== 'petMarket' || showPetMarket) && (n.key !== 'computerUse' || mac))
+  const byKey = new Map(nav.map(n => [n.key, n]))
+  const groups = GROUPS.map(g => ({
+    title: g.title,
+    items: g.items
+      .map(it => ({ ...it, tabs: (it.tabs ?? [it.key]).filter(k => byKey.has(k)) }))
+      .filter(it => it.tabs.length > 0 && byKey.has(it.key)),
+  })).filter(g => g.items.length > 0)
   const [active, setActive] = useState(initialPane ?? 'appearance')
   const prevOpenRef = useRef(open)
   useEffect(() => {
@@ -367,7 +404,7 @@ export function SettingsModal({ open, onClose, renderPane, initialPane, showNsfw
       // The window is centred, so growing it moves both edges; shift by half the change to keep the top-left corner still.
       last = n
       setSize(n)
-      setOffset({ x: o0.x + (n.w - s0.w) / 2, y: o0.y + (n.h - s0.h) / 2 })
+      setOffset(clampOffset({ x: o0.x + (n.w - s0.w) / 2, y: o0.y + (n.h - s0.h) / 2 }, n, vw, vh))
     }
     const up = () => {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up)
@@ -378,6 +415,47 @@ export function SettingsModal({ open, onClose, renderPane, initialPane, showNsfw
     el.addEventListener('pointercancel', up)
   }
 
+  const navEl = groups.map(g => (
+              <div className="set-nav-group" key={g.title}>
+                <div className="set-nav-h">{g.title}</div>
+                {g.items.map(it => {
+                  const n = byKey.get(it.key)!
+                  const on = settingsParentOf(active) === it.key
+                  return (
+                    <button key={it.key} className={on ? 'on' : undefined} data-set={it.key}
+                      onClick={() => { if (!on) setActive(it.key) }}>
+                      {n.icon}
+                      {it.label ?? n.label}
+                    </button>
+                  )
+                })}
+              </div>
+            ))
+  const tabsEl = (() => {
+              const parent = groups.flatMap(g => g.items).find(it => it.key === settingsParentOf(active))
+              if (!parent || parent.tabs.length < 2) return null
+              return (
+                <div className="set-tabs" role="tablist">
+                  {parent.tabs.map(k => (
+                    <button key={k} role="tab" aria-selected={k === active} className={k === active ? 'on' : undefined}
+                      data-tab={k} onClick={() => setActive(k)}>{byKey.get(k)!.label}</button>
+                  ))}
+                </div>
+              )
+            })()
+
+  if (standalone) {
+    return (
+      <div className="settings settings-standalone">
+        {/* 顶栏只当拖拽区(macOS 红绿灯在它左边);关闭用系统的。 */}
+        <div className="set-head set-head-drag"><span className="set-title">设置</span></div>
+        <div className="set-body">
+          <nav className="set-nav">{navEl}</nav>
+          <div className="set-pane on" id={`set-${active}`}>{tabsEl}{renderPane(active)}</div>
+        </div>
+      </div>
+    )
+  }
   return (
     <div
       className={`settings-overlay${open ? ' on' : ''}`}
@@ -406,15 +484,9 @@ export function SettingsModal({ open, onClose, renderPane, initialPane, showNsfw
           </button>
         </div>
         <div className="set-body">
-          <nav className="set-nav">
-            {nav.map(n => (
-              <button key={n.key} className={n.key === active ? 'on' : undefined} data-set={n.key} onClick={() => setActive(n.key)}>
-                {n.icon}
-                {n.label}
-              </button>
-            ))}
-          </nav>
+          <nav className="set-nav">{navEl}</nav>
           <div className="set-pane on" id={`set-${active}`}>
+            {tabsEl}
             {renderPane(active)}
           </div>
         </div>

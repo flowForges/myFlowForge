@@ -240,3 +240,50 @@
 /* ★名字可能很长(「zghua 的 iPhone 15 Pro」),让它截断而不是把「断开」挤出去。 */
 .hd-nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
 .hd-via { flex: 0 0 auto; font-size: 11px; color: var(--faint); }
+
+/* ── 多设备(2026-12-22):连接码 / 状态标签 / 一张设备表 / 添加 / SSH 步骤 / 中转用量 ── */
+.dv-code { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.dv-code .qr { flex: 0 0 auto; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--border); }
+.dv-code-side { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.dv-code-side .set-desc { margin: 0; }
+.dv-code-text { font-family: var(--mono); font-size: 11.5px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-code-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.dv-gen { height: 34px; padding: 0 18px; }
+.dv-routes { display: flex; gap: 6px; margin-top: 12px; }
+.dv-route { font-size: 11px; font-weight: 600; padding: 1px 9px; border-radius: 99px; border: 1px solid var(--border); color: var(--faint); }
+.dv-route.on { color: var(--ok); border-color: color-mix(in oklch, var(--ok) 45%, transparent); background: color-mix(in oklch, var(--ok) 10%, transparent); }
+.dv-route.warn { color: var(--warn); border-color: color-mix(in oklch, var(--warn) 45%, transparent); }
+.dv-devs { margin-top: 12px; }
+.dv-addrs { display: flex; gap: 6px; flex-wrap: wrap; }
+.dv-addrs .set-btn { font-family: var(--mono); font-size: 11.5px; }
+.dv-hosts .hosts-list { margin-bottom: 10px; }
+.dv-add { display: flex; gap: 8px; align-items: center; }
+.dv-add input { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; }
+.dv-add input:focus { outline: none; border-color: var(--accent); }
+.dv-ssh { margin-top: 10px; }
+.dv-steps { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.dv-step { display: flex; align-items: baseline; gap: 8px; color: var(--fg-2); }
+.dv-step-i { width: 14px; flex: 0 0 14px; text-align: center; font-weight: 700; color: var(--faint); }
+.dv-step.ok .dv-step-i { color: var(--ok); }
+.dv-step.bad .dv-step-i, .dv-step.bad .dv-step-n { color: var(--err); }
+.dv-step-n { margin-left: 4px; color: var(--muted); }
+.dv-relay { display: flex; flex-direction: column; gap: 10px; }
+.dv-usage { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.dv-meter { flex: 1 1 auto; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.dv-meter i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.dv-usage-n { font-family: var(--mono); font-size: 11.5px; }
+.dv-share { display: block; }
+.dv-pane .set-group + .set-group { margin-top: 6px; }
+.dv-stop { margin-left: auto; height: 24px; padding: 0 10px; font-size: 12px; }
+.dv-routes { align-items: center; }
+.dv-via { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.dv-via-l { flex: 0 0 auto; font-size: 13px; color: var(--fg-2); }
+.dv-via .dv-relay { flex: 1 1 auto; min-width: 0; }
+.dv-devs-h { display: flex; justify-content: flex-end; margin-top: 12px; }
+.dv-devs-h + .dv-devs { margin-top: 6px; }
+/* 名字和标签永远一行:标签不换行,名字太长就省略(原来长标签把「zghua-3」挤成两行) */
+.host-row .name { white-space: nowrap; min-width: 0; }
+.host-tag { white-space: nowrap; flex: 0 0 auto; }
+.host-row .acts { flex: 0 0 auto; }

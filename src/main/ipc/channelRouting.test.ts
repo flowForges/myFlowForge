@@ -69,7 +69,7 @@ describe('频道分类', () => {
     // 186 → 187:term:busy(那个终端前台在不在跑程序)。pty 在主机上 ⇒ host。
     // 187 → 188:session:set-effort(推理强度存在主机的会话文件里,和 session:set-fast 一样) ⇒ host。
     // 188 → 189:chat:search-content。搜的是主机上的会话文件 ⇒ host。
-    expect(host.length).toBe(189)
+    expect(host.length).toBe(190)   // +chat:limit-list(额度用完的会话,跟那台机器的队列走)
     expect(client.length + host.length).toBe(keys.length)
   })
 

@@ -86,6 +86,8 @@ export interface AgentCallbacks {
   // Context-window usage (raw tokens): used = total context tokens consumed so far, window =
   // model's context window size. Fired (run() only) when the running max usage increases.
   onUsage?(u: ContextUsage): void
+  /** claude 自己报的订阅额度(stream-json 的 rate_limit_event)。 */
+  onRateLimit?(info: import('@shared/usage/rateLimit').RateLimitInfo): void
   // 每轮 token 成本(input+output),用于用量汇总账本;仅在有 result 事件用量时触发(见 extractTurnTokens)。
   onTurnTokens?(t: { input: number; output: number }): void
   onConfirm(req: ConfirmReq): Promise<ConfirmDecision>
@@ -182,6 +184,8 @@ export interface ChatCallbacks {
   // Context-window usage (raw tokens): used = total context tokens consumed so far, window =
   // model's context window size. Fired when the running max usage increases.
   onUsage?(u: ContextUsage): void
+  /** claude 自己报的订阅额度(stream-json 的 rate_limit_event)。 */
+  onRateLimit?(info: import('@shared/usage/rateLimit').RateLimitInfo): void
   // 每轮 token 成本(input+output),用于用量汇总账本;仅在有 result 事件用量时触发(见 extractTurnTokens)。
   onTurnTokens?(t: { input: number; output: number }): void
   // A built-in Task sub-agent the main agent spawned. phase 'start' when the Task tool_use appears

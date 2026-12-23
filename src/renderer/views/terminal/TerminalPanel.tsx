@@ -15,7 +15,8 @@ const ICON_CLOSE = (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 
 const ICON_ASK = (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.8-.8L3 21l1.9-5.1a8.3 8.3 0 1 1 16.1-4.4z"/></svg>)
 
-export interface TerminalPanelApi { send(text: string): Promise<SendResult> }
+/** run:贴进去之后再按一次回车(「在终端执行」);不给 = 只填进去、等人自己按回车。 */
+export interface TerminalPanelApi { send(text: string, opts?: { run?: boolean }): Promise<SendResult> }
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 async function until(ok: () => boolean, ms: number): Promise<boolean> {
   for (const end = Date.now() + ms; Date.now() < end;) { if (ok()) return true; await sleep(40) }
@@ -54,7 +55,7 @@ export function TerminalPanel({ open, dual, focused, onHandleDown, workspaceCwd,
   }, [open, workspaceCwd])
 
   useImperativeHandle(apiRef, () => ({
-    async send(text) {
+    async send(text, opts) {
       const copy = async (): Promise<SendResult> => { await navigator.clipboard?.writeText(text).catch(() => {}); return 'copied' }
       if (sending.current) return copy()
       sending.current = true
@@ -83,6 +84,7 @@ export function TerminalPanel({ open, dual, focused, onHandleDown, workspaceCwd,
         const ready = await until(() => h.bracketed(), 4000)
         if (h.fullscreen() || (!ready && needsBracketedPaste(text))) return copy()
         h.paste(text)
+        if (opts?.run) window.forge.termWrite(target, '\r')
         h.focus()
         return 'filled'
       } finally { sending.current = false }

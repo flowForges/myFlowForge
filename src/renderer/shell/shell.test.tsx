@@ -212,8 +212,8 @@ describe('StatusBar', () => {
       { id: 'claude', displayName: 'Claude Code', installed: true, models: [] },
       { id: 'gemini', displayName: 'Gemini CLI', installed: false, models: [] },
     ]} />)
-    expect(screen.getByText('Claude Code')).toBeInTheDocument()
-    expect(screen.queryByText('Gemini CLI')).not.toBeInTheDocument()
+    expect(screen.getByTitle('Claude Code')).toBeInTheDocument()
+    expect(screen.queryByTitle('Gemini CLI')).not.toBeInTheDocument()
   })
 
   it('renders the official SVG logo for a known provider (claude)', () => {

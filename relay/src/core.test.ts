@@ -3,22 +3,32 @@ import {
   MAX_CLIENTS_PER_ROOM,
   PING,
   PONG,
+  QUOTA_DEFAULTS,
+  QUOTA_UNLIMITED,
+  RELAY_CLOSE_CODES,
   createRelayCore,
   isValidRoom,
   parseJoin,
+  parseSize,
+  quotaFromEnv,
+  type QuotaConfig,
   type RelaySocket,
 } from './core.js'
 
 /** 一条假连接,把收到的东西记下来。 */
-function sock(): RelaySocket & { sent: string[]; closed: boolean } {
+function sock(): RelaySocket & { sent: string[]; closed: boolean; code?: number; reason?: string } {
   const s = {
     sent: [] as string[],
     closed: false,
+    code: undefined as number | undefined,
+    reason: undefined as string | undefined,
     send(d: string) {
       s.sent.push(d)
     },
-    close() {
+    close(code?: number, reason?: string) {
       s.closed = true
+      s.code = code
+      s.reason = reason
     },
   }
   return s
@@ -518,5 +528,276 @@ describe('心跳', () => {
     const h = sock()
     core.relay(h, '不存在的房间', 'host', PING)
     expect(h.sent).toEqual([PONG])
+  })
+})
+
+describe('配额 · 公共中转不被刷爆', () => {
+  const ROOM2 = 'B'.repeat(32)
+  const roomN = (i: number) => `room${String(i).padStart(2, '0')}`.padEnd(24, 'x')
+  /** 注入的时钟。从某天 UTC 中午开始,离零点还远。 */
+  const clock = () => {
+    const c = { t: Date.UTC(2026, 11, 22, 12, 0, 0), now: () => c.t }
+    return c
+  }
+  const mk = (quota: Partial<QuotaConfig>, c = clock()) => ({ c, core: createRelayCore({ quota, now: c.now }) })
+  const pair = (core: ReturnType<typeof createRelayCore>, room = ROOM) => {
+    const h = sock()
+    const c = sock()
+    expect(join(core, h, 'host', room)).toBe(true)
+    const cid = joinClient(core, c, room)
+    return { h, c, cid }
+  }
+  const frames = (s: { sent: string[] }) => s.sent.map((x) => { try { return JSON.parse(x) } catch { return x } })
+  const quotaFrames = (s: { sent: string[] }) => frames(s).filter((f) => f && f.status === 'quota')
+
+  it('关闭码:避开仓库里已经在用的 4400/4401/4403/4408/4409/4410/4499,而且互不重复', () => {
+    const quotaCodes = [
+      RELAY_CLOSE_CODES.room_quota, RELAY_CLOSE_CODES.ip_rooms, RELAY_CLOSE_CODES.global_quota,
+      RELAY_CLOSE_CODES.msg_too_large, RELAY_CLOSE_CODES.rate_limited, RELAY_CLOSE_CODES.paused,
+      RELAY_CLOSE_CODES.ip_daily_rooms,
+    ]
+    for (const c of quotaCodes) expect([4400, 4401, 4403, 4408, 4409, 4410, 4499]).not.toContain(c)
+    const all = Object.values(RELAY_CLOSE_CODES)
+    expect(new Set(all).size).toBe(all.length)
+  })
+
+  it('不给配额 = 原来的行为:不发用量帧,大消息照搬', () => {
+    const core = createRelayCore()
+    const { h, c, cid } = pair(core)
+    expect(quotaFrames(h)).toEqual([])
+    expect(quotaFrames(c)).toEqual([])
+    const big = 'x'.repeat(5 * 1024 * 1024)
+    core.relay(c, ROOM, 'client', big, cid)
+    expect(last(h)).toEqual({ t: 'data', cid, d: big })
+  })
+
+  it('★join 时发用量帧,而且排在 waiting / peer-online **之前**(诊断只看最后一条状态)', () => {
+    const { core } = mk({ roomBytesPerDay: 1000 })
+    const h = sock()
+    join(core, h, 'host')
+    expect(frames(h)[0]).toEqual({ t: 'relay', status: 'quota', used: 0, limit: 1000, resetAt: Date.UTC(2026, 11, 23) })
+    expect(frames(h)[1]).toEqual({ t: 'relay', status: 'waiting' })
+    const c = sock()
+    const cid = joinClient(core, c)
+    expect(frames(c)[0].status).toBe('quota')
+    expect(frames(c)[1]).toEqual({ t: 'relay', status: 'peer-online' })
+    core.relay(c, ROOM, 'client', 'abcd', cid)
+    // 下一个进来的看得到已用的量
+    const c2 = sock()
+    joinClient(core, c2)
+    expect(quotaFrames(c2)[0].used).toBe(4)
+  })
+
+  it('房间每日字节:两个方向都算;超了丢这一帧、整间用 4421 关掉,当天再进也被拒', () => {
+    const { core } = mk({ roomBytesPerDay: 100 })
+    const { h, c, cid } = pair(core)
+    core.relay(c, ROOM, 'client', 'a'.repeat(40), cid)        // 40
+    const reply = env(cid, 'b'.repeat(10))                      // host 那一侧按整条信封算
+    core.relay(h, ROOM, 'host', reply, cid)                     // 40 + reply.length
+    expect(h.closed || c.closed).toBe(false)
+    const before = h.sent.length
+    core.relay(c, ROOM, 'client', 'c'.repeat(60), cid)          // 超了
+    expect(h.sent.length).toBe(before)                          // 这一帧没送到
+    expect([h.code, h.reason]).toEqual([4421, 'room_quota'])
+    expect([c.code, c.reason]).toEqual([4421, 'room_quota'])
+    core.leave(h, ROOM, 'host')
+    core.leave(c, ROOM, 'client', cid)
+    expect(core.join(sock(), { t: 'join', role: 'host', room: ROOM })).toEqual({ ok: false, code: 4421, reason: 'room_quota' })
+    // 别的房间不受影响
+    expect(join(core, sock(), 'host', ROOM2)).toBe(true)
+  })
+
+  it('★房间被回收、重连之后,当天的用量不清零', () => {
+    const { core } = mk({ roomBytesPerDay: 100 })
+    const { h, c, cid } = pair(core)
+    core.relay(c, ROOM, 'client', 'a'.repeat(70), cid)
+    core.leave(c, ROOM, 'client', cid)
+    core.leave(h, ROOM, 'host')
+    expect(core.stats().rooms).toBe(0)
+    const h2 = sock()
+    join(core, h2, 'host')
+    expect(quotaFrames(h2)[0].used).toBe(70)
+  })
+
+  it('★UTC 零点整本账清零', () => {
+    const { core, c: clk } = mk({ roomBytesPerDay: 100, globalBytesPerDay: 1000 })
+    const { h, c, cid } = pair(core)
+    core.relay(c, ROOM, 'client', 'a'.repeat(100), cid)
+    expect(core.usage().globalBytes).toBe(100)
+    expect(core.usage().day).toBe('2026-12-22')
+    clk.t = Date.UTC(2026, 11, 23, 0, 0, 1)
+    expect(core.usage().globalBytes).toBe(0)
+    expect(core.usage().day).toBe('2026-12-23')
+    core.relay(c, ROOM, 'client', 'a'.repeat(100), cid)   // 新的一天,又是满额
+    expect(h.closed).toBe(false)
+  })
+
+  it('单条消息上限:超过就丢、用 4424 关掉发的那一条;正好等于上限的照搬', () => {
+    const { core } = mk({ maxMsgBytes: 10 })
+    const { h, c, cid } = pair(core)
+    core.relay(c, ROOM, 'client', 'x'.repeat(10), cid)
+    expect(last(h)).toEqual({ t: 'data', cid, d: 'x'.repeat(10) })
+    const n = h.sent.length
+    core.relay(c, ROOM, 'client', 'x'.repeat(11), cid)
+    expect(h.sent.length).toBe(n)
+    expect([c.code, c.reason]).toEqual([4424, 'msg_too_large'])
+    expect(h.closed).toBe(false)   // 只关发的那一条
+  })
+
+  it('频率:令牌桶,容量 = 2 秒的量;灌满后用 4425 关掉;时间过去会回填', () => {
+    const { core, c: clk } = mk({ msgPerSec: 5 })
+    const { h, c, cid } = pair(core)
+    for (let i = 0; i < 10; i++) core.relay(c, ROOM, 'client', `m${i}`, cid)
+    expect(c.closed).toBe(false)
+    core.relay(c, ROOM, 'client', 'm10', cid)
+    expect([c.code, c.reason]).toEqual([4425, 'rate_limited'])
+    expect(h.sent.filter((x) => x.includes('"m10"'))).toEqual([])
+
+    // 另一条连接:慢慢发不会被限
+    const c2 = sock()
+    const cid2 = joinClient(core, c2)
+    for (let i = 0; i < 30; i++) { clk.t += 200; core.relay(c2, ROOM, 'client', 'ok', cid2) }
+    expect(c2.closed).toBe(false)
+  })
+
+  it('★频率按连接算:一条被限不连累同房间的另一条', () => {
+    const { core } = mk({ msgPerSec: 1 })
+    const { h, c, cid } = pair(core)
+    for (let i = 0; i < 3; i++) core.relay(c, ROOM, 'client', 'x', cid)
+    expect(c.code).toBe(4425)
+    core.relay(h, ROOM, 'host', env(cid, 'y'), cid)
+    expect(h.closed).toBe(false)
+  })
+
+  it('每 IP 同时开着的房间数:第 N+1 个不同房间被拒(4422);已经在的房间照进;走了名额还回来', () => {
+    const { core } = mk({ ipMaxRooms: 2 })
+    const ip = '203.0.113.7'
+    const a = sock(), b = sock()
+    expect(core.join(a, { t: 'join', role: 'host', room: roomN(1) }, { ip }).ok).toBe(true)
+    expect(core.join(b, { t: 'join', role: 'host', room: roomN(2) }, { ip }).ok).toBe(true)
+    expect(core.join(sock(), { t: 'join', role: 'host', room: roomN(3) }, { ip })).toEqual({ ok: false, code: 4422, reason: 'ip_rooms' })
+    // 同一个 IP 进它已经在的房间:不算新房间
+    expect(core.join(sock(), { t: 'join', role: 'client', room: roomN(1) }, { ip }).ok).toBe(true)
+    // 别的 IP 不受影响
+    expect(core.join(sock(), { t: 'join', role: 'host', room: roomN(3) }, { ip: '198.51.100.1' }).ok).toBe(true)
+    // ★被拒的不许留下空房间
+    expect(core.stats().rooms).toBe(3)
+    core.leave(b, roomN(2), 'host')
+    core.leave(b, roomN(2), 'host')   // 幂等:重复 leave 不能多还名额
+    expect(core.join(sock(), { t: 'join', role: 'host', room: roomN(4) }, { ip }).ok).toBe(true)
+    expect((core.join(sock(), { t: 'join', role: 'host', room: roomN(5) }, { ip }) as { code?: number }).code).toBe(4422)
+  })
+
+  it('每 IP 每天进入的不同房间数:第 N+1 个被拒(4427);进过的可以反复进;零点重置', () => {
+    const { core, c: clk } = mk({ ipNewRoomsPerDay: 3 })
+    const ip = '203.0.113.9'
+    for (let i = 1; i <= 3; i++) {
+      const s = sock()
+      expect(core.join(s, { t: 'join', role: 'host', room: roomN(i) }, { ip }).ok).toBe(true)
+      core.leave(s, roomN(i), 'host')
+    }
+    expect(core.join(sock(), { t: 'join', role: 'host', room: roomN(4) }, { ip })).toEqual({ ok: false, code: 4427, reason: 'ip_daily_rooms' })
+    expect(core.join(sock(), { t: 'join', role: 'host', room: roomN(2) }, { ip }).ok).toBe(true)
+    clk.t = Date.UTC(2026, 11, 23, 0, 0, 0)
+    expect(core.join(sock(), { t: 'join', role: 'host', room: roomN(4) }, { ip }).ok).toBe(true)
+  })
+
+  it('不知道 IP 的连接不做按 IP 的限制', () => {
+    const { core } = mk({ ipMaxRooms: 1, ipNewRoomsPerDay: 1 })
+    expect(join(core, sock(), 'host', roomN(1))).toBe(true)
+    expect(join(core, sock(), 'host', roomN(2))).toBe(true)
+  })
+
+  it('★restore 把 IP 记回去 —— 否则 DO 醒来之后并发限制形同虚设', () => {
+    const { core } = mk({ ipMaxRooms: 1 })
+    const ip = '203.0.113.5'
+    core.restore(sock(), roomN(1), 'host', undefined, ip)
+    expect((core.join(sock(), { t: 'join', role: 'host', room: roomN(2) }, { ip }) as { code?: number }).code).toBe(4422)
+  })
+
+  it('全局每日字节:超了拒**新**房间(4423),已经在用的房间照常转发、照常能进', () => {
+    const { core } = mk({ globalBytesPerDay: 50 })
+    const { h, c, cid } = pair(core)
+    core.relay(c, ROOM, 'client', 'a'.repeat(60), cid)
+    expect(last(h)).toEqual({ t: 'data', cid, d: 'a'.repeat(60) })   // 不是房间配额,不丢
+    expect(core.usage().globalBytes).toBe(60)
+    expect(core.join(sock(), { t: 'join', role: 'host', room: ROOM2 })).toEqual({ ok: false, code: 4423, reason: 'global_quota' })
+    expect(core.stats().rooms).toBe(1)
+    // 已经开着的房间:第二个客户端照样进得来,转发照样走
+    const c2 = sock()
+    const cid2 = joinClient(core, c2)
+    core.relay(h, ROOM, 'host', env(cid2, 'hi'), cid2)
+    expect(c2.sent.at(-1)).toBe('hi')
+  })
+
+  it('暂停:一切新 join 用 4426 拒掉;已经连着的照常', () => {
+    const live = createRelayCore()
+    const { h, c, cid } = pair(live)
+    const paused = createRelayCore({ quota: { paused: true } })
+    const s = sock()
+    expect(paused.join(s, { t: 'join', role: 'host', room: ROOM })).toEqual({ ok: false, code: 4426, reason: 'paused' })
+    expect(s.sent).toEqual([])     // ★配额拒绝只给关闭码,不发 error 帧(老端收到 error 会永久停在 failed)
+    expect(paused.stats().rooms).toBe(0)
+    // 已经连着的(restore 回来的,比如 DO 醒来)照常转发
+    paused.restore(h, ROOM, 'host')
+    paused.restore(c, ROOM, 'client', cid)
+    paused.relay(c, ROOM, 'client', 'still', cid)
+    expect(last(h)).toEqual({ t: 'data', cid, d: 'still' })
+  })
+
+  it('★配额拒绝不发 error 状态帧 —— 老端收到 error 会停在 failed,零点之后也不会自己回来', () => {
+    const { core } = mk({ globalBytesPerDay: 1 })
+    const { c, cid } = pair(core)
+    core.relay(c, ROOM, 'client', 'xx', cid)
+    const s = sock()
+    expect(core.join(s, { t: 'join', role: 'client', room: ROOM2 }).ok).toBe(false)
+    expect(s.sent).toEqual([])
+  })
+
+  it('usage() 只有聚合数字,没有房间号', () => {
+    const { core } = mk(QUOTA_DEFAULTS)
+    const { c, cid } = pair(core)
+    core.relay(c, ROOM, 'client', 'abc', cid)
+    const u = core.usage()
+    expect(JSON.stringify(u)).not.toContain(ROOM)
+    expect(u.globalBytes).toBe(3)
+    expect(u.limits.roomBytesPerDay).toBe(300 * 1024 * 1024)
+  })
+
+  it('心跳不计入房间字节', () => {
+    const { core } = mk({ roomBytesPerDay: 1000 })
+    const { h } = pair(core)
+    core.relay(h, ROOM, 'host', PING)
+    expect(core.usage().globalBytes).toBe(0)
+  })
+})
+
+describe('quotaFromEnv', () => {
+  it('什么都不给 = 公共中转的默认值', () => {
+    expect(quotaFromEnv({})).toEqual(QUOTA_DEFAULTS)
+    expect(QUOTA_DEFAULTS).toMatchObject({
+      roomBytesPerDay: 300 * 1024 * 1024, maxMsgBytes: 12 * 1024 * 1024, msgPerSec: 200,
+      ipMaxRooms: 4, ipNewRoomsPerDay: 12, globalBytesPerDay: 40 * 1024 ** 3, paused: false,
+    })
+  })
+
+  it('QUOTA_DISABLED=1 = 全部不限;RELAY_PAUSED 照样生效', () => {
+    expect(quotaFromEnv({ QUOTA_DISABLED: '1' })).toEqual(QUOTA_UNLIMITED)
+    expect(quotaFromEnv({ QUOTA_DISABLED: '1', RELAY_PAUSED: '1' })).toEqual({ ...QUOTA_UNLIMITED, paused: true })
+  })
+
+  it('单项覆盖,支持 K/M/G 后缀;0 = 不限;垃圾值回落默认', () => {
+    const q = quotaFromEnv({
+      QUOTA_ROOM_BYTES_PER_DAY: '1G', QUOTA_MAX_MSG_BYTES: '0', QUOTA_MSG_PER_SEC: '50',
+      QUOTA_IP_MAX_ROOMS: 'abc', QUOTA_GLOBAL_BYTES_PER_DAY: '100MB',
+    })
+    expect(q.roomBytesPerDay).toBe(1024 ** 3)
+    expect(q.maxMsgBytes).toBe(0)
+    expect(q.msgPerSec).toBe(50)
+    expect(q.ipMaxRooms).toBe(QUOTA_DEFAULTS.ipMaxRooms)
+    expect(q.globalBytesPerDay).toBe(100 * 1024 * 1024)
+    expect(parseSize('1.5k')).toBe(1536)
+    expect(parseSize('12345')).toBe(12345)
+    expect(parseSize('nope')).toBeNull()
   })
 })

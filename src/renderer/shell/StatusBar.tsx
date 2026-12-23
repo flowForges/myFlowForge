@@ -3,7 +3,7 @@ import './logcon.css'
 import type { ProviderInfo } from '@shared/types'
 import type { StatusbarUsage } from '@shared/plugins'
 import { getBuiltinProvider } from '@shared/providerCatalog'
-import { UsagePopover } from './UsagePopover'
+import { UsagePopover, peakPct, usageLevel } from './UsagePopover'
 import { agentIcon } from '../components/AgentLogo'
 import { HostSwitcher } from './HostSwitcher'
 import type { HostDisplay } from '@shared/remote/hostView'
@@ -32,6 +32,11 @@ export interface StatusBarProps {
   sbTerm?: SbTermProps
   sbHost?: SbHostProps
   usageByProvider?: Record<string, StatusbarUsage>
+  /** 装了额度插件的 provider(有它就一定能点开看,哪怕还没读到 / 读不到)。 */
+  usageStatusByProvider?: Record<string, { pluginId: string; error?: string; pending?: boolean }>
+  onRefreshUsage?: (pluginId: string) => void
+  /** 有额度时也显示代理名字(默认 false:点 + 图标 + 额度,名字放进悬停提示)。 */
+  showAgentNames?: boolean
   update?: {
     currentVersion: string
     hasUpdate: boolean
@@ -45,7 +50,7 @@ export interface StatusBarProps {
   }
 }
 
-export function StatusBar({ providers, sbLog, sbTerm, sbHost, usageByProvider, update }: StatusBarProps) {
+export function StatusBar({ providers, sbLog, sbTerm, sbHost, usageByProvider, usageStatusByProvider, onRefreshUsage, showAgentNames, update }: StatusBarProps) {
   return (
     <div className="statusbar">
       {/* Model indicators — only providers actually detected on this machine */}
@@ -56,23 +61,33 @@ export function StatusBar({ providers, sbLog, sbTerm, sbHost, usageByProvider, u
           const color = meta?.brandColor ?? 'var(--fg-2)'
           const icon = agentIcon(p.id, meta?.glyph ?? p.displayName.slice(0, 1).toUpperCase())
           const usage = usageByProvider?.[p.id]
+          const peak = usage ? peakPct(usage) : undefined
           const pillContent = (
             <>
               <span className="d" />
               <span className="mc-logo-sm" style={{ background: bg, color, fontWeight: 700 }}>
                 {icon}
               </span>
-              {p.displayName}
+              {/* 名字要么都显示、要么都不显示 —— 有的有有的没有,一排看着是乱的 */}
+              {showAgentNames && <span className="sb-mname">{p.displayName}</span>}
+              {peak !== undefined && (
+                <span className={`sb-usage ${usageLevel(peak)}`}>
+                  <span className="sb-ubar"><span className="sb-ufill" style={{ width: `${peak}%` }} /></span>
+                  <span className="sb-upct">{peak}%</span>
+                </span>
+              )}
             </>
           )
-          return usage
+          const st = usageStatusByProvider?.[p.id]
+          return usage || st
             ? (
-              <UsagePopover key={p.id} usage={usage}>
-                <button className="sb-model">{pillContent}</button>
+              <UsagePopover key={p.id} usage={usage} error={st?.error} pending={st?.pending}
+                onRefresh={st && onRefreshUsage ? () => onRefreshUsage(st.pluginId) : undefined}>
+                <button className="sb-model" title={p.displayName}>{pillContent}</button>
               </UsagePopover>
             )
             : (
-              <button key={p.id} className="sb-model">
+              <button key={p.id} className="sb-model" title={p.displayName}>
                 {pillContent}
               </button>
             )

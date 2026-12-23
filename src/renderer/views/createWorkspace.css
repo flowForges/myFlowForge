@@ -293,3 +293,4 @@
 .hkp-new { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 14px; border-radius: 8px; background: var(--accent); border: none; color: var(--on-accent); font-size: 12px; font-weight: 640; cursor: pointer; }
 .hkp-new svg { width: 13px; height: 13px; flex: 0 0 13px; }
 .hkp-new:hover { filter: brightness(1.06); }
+.cr-newproj > input.cr-newproj-alias { flex: 0 0 130px; font-family: inherit; }

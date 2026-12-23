@@ -56,8 +56,24 @@ export function lanAddresses(): string[] {
       if (n.family === 'IPv4' && !n.internal) out.push(n.address)
     }
   }
-  const virt = (ip: string) => ip.startsWith('10.211.55.') || ip.startsWith('10.37.129.') || ip.startsWith('172.17.')
-  return out.sort((a, b) => Number(virt(a)) - Number(virt(b)))
+  return rankLanAddresses(out)
+}
+
+/**
+ * 码里印哪个地址排第一。★手机 / 另一台电脑只会先试第一个 —— 排错了就是「扫了连不上」。
+ *  家用网段(192.168 / 10 / 172.16–31)最前;Tailscale(100.64/10)其次 —— 它跨网也通,但两边都得登着;
+ *  虚拟网卡(Parallels / VMware / Docker / OrbStack)最后,对外根本不通。
+ */
+export function rankLanAddresses(addrs: string[]): string[] {
+  const rank = (ip: string): number => {
+    if (/^10\.211\.55\.|^10\.37\.129\.|^172\.17\.|^172\.18\.|^192\.168\.(64|65|139|215|56|99)\./.test(ip)) return 3
+    const [a, b] = ip.split('.').map(Number)
+    if (a === 100 && b >= 64 && b <= 127) return 1
+    if (a === 192 && b === 168) return 0
+    if (a === 10 || (a === 172 && b >= 16 && b <= 31)) return 0
+    return 2
+  }
+  return [...addrs].sort((x, y) => rank(x) - rank(y))
 }
 
 export type AppGatewayDeps = {

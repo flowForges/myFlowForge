@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
+import { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { EngineApi } from '../state/useEngine'
 import type { ProviderInfo, ChangeType, ChatMessage, ImportedMessage, DesignDocRef, WsWorkflow, ContextUsage } from '@shared/types'
@@ -30,6 +30,8 @@ import { ThinkSpinner } from './chat/Spinners'
 import { Message } from './chat/Message'
 import { buildTimeline } from './chat/timeline'
 import { windowTimeline, LIVE_WINDOW, LIVE_WINDOW_STEP } from './chat/timelineWindow'
+import { isAutoAllowNote } from './chat/autoAllowNote'
+import { ContinueCtx } from './chat/Message'
 import { ToolOutputCtx } from './chat/toolOutput'
 import { Composer } from './chat/Composer'
 import { BackgroundStrip } from './chat/BackgroundStrip'
@@ -1235,9 +1237,33 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
   // gate count on its own and treat a new gate as a "must be seen" turn — otherwise clicking 开启工作流
   // drops the gate card in below the fold and the user has no idea anything happened.
   const prevGateLenRef = useRef(0)
+  /**
+   * 「加载更早」:更早的一批插在**上面**,人正在看的那条原地不动,接着往上滚就是新放出来的内容。
+   * ★原来只改 shownCount —— 浏览器的滚动锚点挑中了顶上那颗按钮,按钮不动,于是看到的是新一批的
+   *  最顶端,人得再往下滚回刚才的位置(用户原话:「本来往上滚动的」)。这里记下离底部的距离,
+   *  布局完成后按它还原。
+   */
+  const loadAnchorRef = useRef<number | null>(null)
+  const hiddenCount = liveWindow.hiddenCount
+  const loadEarlier = useCallback(() => {
+    if (hiddenCount <= 0 || loadAnchorRef.current !== null) return
+    const el = scrollRef.current
+    if (el) loadAnchorRef.current = el.scrollHeight - el.scrollTop
+    setShownCount(n => n + LIVE_WINDOW_STEP)
+  }, [hiddenCount])
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    const fromBottom = loadAnchorRef.current
+    if (!el || fromBottom === null) return
+    el.scrollTop = el.scrollHeight - fromBottom
+    loadAnchorRef.current = null
+  }, [liveWindow])
   const onChatScroll = () => {
     const el = scrollRef.current
-    if (el) stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    if (!el) return
+    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    // 滚到顶部附近就自动放出更早的一批,不用每次去点。
+    if (el.scrollTop < 240 && !isReadOnlySession) loadEarlier()
   }
   // AI 最后一条回复里建议的答复(见 suggestedReplies):点一下进输入框,不发送。
   const lastMsg = visibleMessages.at(-1)
@@ -1255,6 +1281,16 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
     archived: !!archived,
     readOnlySession: isReadOnlySession,
   })
+  /** 「额度用完」那一条上的「继续」:按当前选的代理 / 模型发一句「继续」。 */
+  const continueAfterLimit = useCallback(() => {
+    if (!selection) return
+    const agent = providers.find(p => p.id === selection.agentId)
+    chat.send({
+      agent: selection.agentId, agentLabel: agent?.displayName ?? selection.agentId, model: selection.modelId,
+      text: '继续', attachments: [], permissionMode: selection.permissionMode, browserUse: selection.browserUse,
+      fast: activeSession?.fast, effort: activeSession?.effort,
+    })
+  }, [selection, providers, chat, activeSession?.fast, activeSession?.effort])
   const runPlan = useCallback(() => {
     const sid = sessions.activeSessionId
     if (!wsPath || !sid || !selection) return
@@ -1694,6 +1730,7 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
               <span>⚠️ 此续聊以历史摘要重建，可能丢失部分上下文</span>
             </div>
           )}
+          <ContinueCtx.Provider value={continueAfterLimit}>
           <ToolOutputCtx.Provider value={toolOutputApi}>
           <div className="chat-inner">
             {/* ★★★历史还在路上时说一句,别留一屏空白。
@@ -1722,9 +1759,13 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
             )}
             {/* 当前对话:消息与子代理/主代理的交互卡片按时间线归并内联渲染 */}
             {!isReadOnlySession && liveWindow.hiddenCount > 0 && (
-              <button className="msg-load-earlier" type="button" onClick={() => setShownCount(n => n + LIVE_WINDOW_STEP)}>
-                加载更早 {liveWindow.hiddenCount} 条
-              </button>
+              <div className="msg-earlier-bar" role="separator">
+                <span className="line" />
+                <button className="msg-load-earlier" type="button" onClick={loadEarlier}>
+                  ↑ 还有 {liveWindow.hiddenCount} 条更早的消息
+                </button>
+                <span className="line" />
+              </div>
             )}
             {!isReadOnlySession && cuStream.map(entry => {
               if (entry.kind === 'cu-turn') {
@@ -1755,6 +1796,8 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
                 )
               }
               if (entry.kind === 'message') {
+                // 老版本落盘的「🛡 已按当前权限档…自动放行」系统行:现在记在工具卡上了,旧的不再显示。
+                if (isAutoAllowNote(entry.msg)) return null
                 return (
                   <Message
                     key={entry.msg.id}
@@ -1906,6 +1949,7 @@ export function WorkspaceView({ engine, providers, workspacePath, inspectorWidth
             ) : null}
           </div>
           </ToolOutputCtx.Provider>
+          </ContinueCtx.Provider>
         </div>
         <BusyElsewhereStrip app={chat.blockedApp} onRetry={() => chat.retryBlocked()} />
         <BackgroundStrip count={chat.backgroundTasks} onStop={() => chat.stop()} />

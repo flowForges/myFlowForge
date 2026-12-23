@@ -17,20 +17,17 @@ export function clampSize(s: Size, vw: number, vh: number): Size {
 }
 
 /**
- * Offset from the centred position. The window may move partly off-screen, but at least `grab` px of the
- * header stays inside the app window on every side, so it can always be dragged back.
+ * Offset from the centred position. ★整个窗口必须留在 app 里(用户:「设置不能拖动到 APP 外」)——
+ * 原来只保证露出 80px 的标题栏,大半个设置窗可以被拖出 app 边缘、内容被截掉。
+ * 窗口比 app 还大时(极窄的 app 窗口)居中,不再左右滑。
  */
-export function clampOffset(o: Offset, size: Size, vw: number, vh: number, grab = 80): Offset {
+export function clampOffset(o: Offset, size: Size, vw: number, vh: number): Offset {
   const left0 = (vw - size.w) / 2
   const top0 = (vh - size.h) / 2
-  const minX = grab - size.w - left0
-  const maxX = vw - grab - left0
-  const minY = -top0
-  const maxY = vh - 50 - top0
-  return {
-    x: Math.round(Math.min(maxX, Math.max(minX, o.x))),
-    y: Math.round(Math.min(maxY, Math.max(minY, o.y))),
-  }
+  const lim = (v: number, room: number) => (room <= 0 ? 0 : Math.min(room, Math.max(-room, v)))
+  const roomX = left0 - EDGE
+  const roomY = top0 - EDGE
+  return { x: Math.round(lim(o.x, roomX)), y: Math.round(lim(o.y, roomY)) }
 }
 
 export function parseSize(raw: string | null): Size | null {

@@ -1,3 +1,4 @@
+import { effectiveProxy } from '../net/systemProxy'
 import type { InstalledPlugin } from '../plugins/pluginSchema'
 import type { PluginRunResult } from '../plugins/pluginHost'
 import type { HttpClient, StatusbarUsage } from './types'
@@ -8,6 +9,9 @@ import { fetchClaudeUsage } from './claude'
 import { fetchGeminiUsage } from './gemini'
 import { fetchCursorUsage } from './cursor'
 import { fetchQoderUsage } from './qoder'
+import { mergeClaudeRateLimit, type ClaudeRateLimitInfo } from './claudeLive'
+import { getPluginScheduler } from '../plugins/pluginSchedulerRef'
+import type { PluginScheduler } from '../plugins/pluginScheduler'
 
 export function isNativeUsage(p: InstalledPlugin): boolean {
   return p.type === 'statusbar-usage' && p.native === true
@@ -44,19 +48,56 @@ function friendly(msg: string): string {
   return msg
 }
 
+// ── Claude 实时额度 ─────────────────────────────────────────────────────────
+// Claude 自己的流里会带 rate_limit_event(某一个窗口的最新用量)。合并进缓存快照后立刻广播;
+// 10 分钟内收到过实时数据时,轮询直接复用缓存,不再打 HTTP。
+export const CLAUDE_LIVE_FRESH_MS = 10 * 60_000
+let claudeCache: StatusbarUsage | undefined
+let claudeLiveAt = 0
+
+export function resetClaudeLiveState(): void {
+  claudeCache = undefined
+  claudeLiveAt = 0
+}
+
+type LiveScheduler = Pick<PluginScheduler, 'snapshot' | 'pushResult'>
+
+export function ingestClaudeRateLimit(
+  info: ClaudeRateLimitInfo,
+  deps?: { scheduler?: LiveScheduler | null; nowMs?: number },
+): StatusbarUsage | undefined {
+  const scheduler = deps && 'scheduler' in deps ? deps.scheduler : getPluginScheduler()
+  const snap = scheduler?.snapshot()
+  const plugin = snap?.plugins.find(p => isNativeUsage(p) && p.provider === 'claude' && p.enabled)
+  const last = plugin ? snap?.results[plugin.id] : undefined
+  const prev = last?.ok && last.type === 'statusbar-usage' ? (last.data as StatusbarUsage) : claudeCache
+  const merged = mergeClaudeRateLimit(prev, info)
+  if (!merged) return undefined
+  claudeCache = merged
+  claudeLiveAt = deps?.nowMs ?? Date.now()
+  // 广播走调度器同一条路(results → CH.pluginsChanged),渲染层无需区分来源
+  if (plugin && scheduler) scheduler.pushResult(plugin.id, 'statusbar-usage', merged)
+  return merged
+}
+
 export async function runUsagePlugin(
   p: InstalledPlugin,
-  deps?: { http?: HttpClient; fetchers?: Record<string, Fetcher> },
+  deps?: { http?: HttpClient; fetchers?: Record<string, Fetcher>; nowMs?: number },
 ): Promise<PluginRunResult> {
+  const now = deps?.nowMs ?? Date.now()
+  if (p.provider === 'claude' && claudeCache && now - claudeLiveAt < CLAUDE_LIVE_FRESH_MS) {
+    return { ok: true, type: 'statusbar-usage', data: claudeCache }
+  }
   const fetchers = deps?.fetchers ?? DEFAULT_FETCHERS
   // Build the default client with the app's configured proxy so calls survive proxy-only networks.
-  const http = deps?.http ?? makeHttp(fetch, 10_000, readSettings().agentProxy)
+  const http = deps?.http ?? makeHttp(fetch, 10_000, effectiveProxy(readSettings().agentProxy))
   const fetcher = p.provider ? fetchers[p.provider] : undefined
   if (!fetcher) return { ok: false, error: `不支持的 provider: ${p.provider ?? '?'}` }
   // A user-pasted credential overrides the provider's auto-read source.
   const cred = p.provider ? readSettings().pluginCreds?.[p.provider] : undefined
   try {
     const data = await fetcher(http, cred)
+    if (p.provider === 'claude') claudeCache = data
     return { ok: true, type: 'statusbar-usage', data }
   } catch (e) {
     // Surface the server's own cooldown when it gave one (429/503) so the scheduler stops hammering.

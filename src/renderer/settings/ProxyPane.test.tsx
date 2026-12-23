@@ -1,51 +1,43 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { ProxyPane } from './ProxyPane'
 
-/**
- * 用户 2026-09-11 原话:「app 里的 设置的 终端代理 里 有两套一模一样的 设置代理和检查出口,很让人懵逼啊」。
- *
- * 根因不是「做了两套」—— 拆成 agent 出口 / app 自身两条是对的(Q4)。根因是复用 TermProxyPane 时
- * 它**自带一个写死的 `<h4>终端代理</h4>` + 同一句说明**,于是两段在屏幕上长得完全一样,
- * 只有上方那行小标题不同,看起来就像重复摆了两套。
- */
+beforeEach(() => {
+  ;(window as unknown as { forge: unknown }).forge = {
+    netSystemProxy: vi.fn(async () => 'http://corp:3128'),
+    checkExitIp: vi.fn(async () => ({ ip: '1.2.3.4', region: 'HK', via: 'proxy' })),
+  }
+})
+
 describe('ProxyPane', () => {
-  beforeEach(() => {
-    ;(window as any).forge = { checkExitIp: vi.fn(async () => ({ ip: '1.2.3.4', region: '', via: 'direct' as const })) }
+  it('★本机:只有一行「代理」,默认跟随系统,并显示识别到的系统代理', async () => {
+    render(<ProxyPane agentProxy="" appProxy="" onChange={() => {}} />)
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(1)
+    expect(screen.getByRole('radio', { name: /跟随系统/ }).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(screen.getByText('http://corp:3128')).toBeTruthy())
+    expect(screen.queryByText(/本应用联网|终端代理/)).toBeNull()
   })
 
-  it('★两段各有自己的标题 —— 屏幕上不再出现任何一块叫「终端代理」的重复面板', () => {
-    render(<ProxyPane agentProxy="" appProxy="" onChange={vi.fn()} />)
-    // 写死的那个标题必须没了(左侧导航那一项还叫终端代理,但那不在本组件里)。
-    expect(screen.queryAllByText('终端代理')).toHaveLength(0)
-    expect(screen.getByText('编码代理的出口 · 跟机器走')).toBeInTheDocument()
-    expect(screen.getByText('应用自身的网络 · 跟这台设备走')).toBeInTheDocument()
-    // 两段各一个标题,不多不少 —— 原先是 2 个小标题 + 2 个「终端代理」共 4 个。
-    expect(document.querySelectorAll('.set-group h4')).toHaveLength(2)
-  })
-
-  it('★★两个「检测出口 IP」各测各的代理 —— 原先两个都在测 agentProxy(第二个在说谎)', () => {
-    render(<ProxyPane agentProxy="http://127.0.0.1:7897" appProxy="" onChange={vi.fn()} />)
-    const btns = screen.getAllByText('检测出口 IP')
-    expect(btns).toHaveLength(2)
-    fireEvent.click(btns[0])
-    expect((window as any).forge.checkExitIp).toHaveBeenLastCalledWith('agent')
-    fireEvent.click(btns[1])
-    expect((window as any).forge.checkExitIp).toHaveBeenLastCalledWith('app')
-  })
-
-  it('两段的输入框不能共用同一个 DOM id —— 否则点第二段的 label 会聚焦到第一段的框', () => {
-    render(<ProxyPane agentProxy="" appProxy="" onChange={vi.fn()} />)
-    const ids = [...document.querySelectorAll('input[type="text"]')].map(el => el.id)
-    expect(new Set(ids).size).toBe(ids.length)
-  })
-
-  it('改哪一段就只回报哪一段', () => {
+  it('本机改一次,agent 和 app 两个字段一起写', () => {
     const onChange = vi.fn()
     render(<ProxyPane agentProxy="" appProxy="" onChange={onChange} />)
-    const inputs = document.querySelectorAll('input[type="text"]')
-    fireEvent.change(inputs[1], { target: { value: 'http://127.0.0.1:1080' } })
-    fireEvent.blur(inputs[1])
-    expect(onChange).toHaveBeenCalledWith({ appProxy: 'http://127.0.0.1:1080' })
+    fireEvent.click(screen.getByRole('radio', { name: '不走代理' }))
+    expect(onChange).toHaveBeenCalledWith({ appProxy: 'direct', agentProxy: 'direct' })
+  })
+
+  it('老用户填过地址:停在「指定地址」,地址照旧', () => {
+    render(<ProxyPane agentProxy="http://127.0.0.1:7890" appProxy="http://127.0.0.1:7890" onChange={() => {}} />)
+    expect(screen.getByRole('radio', { name: '指定地址' }).getAttribute('aria-checked')).toBe('true')
+    expect((screen.getByDisplayValue('http://127.0.0.1:7890') as HTMLInputElement)).toBeTruthy()
+  })
+
+  it('★连着远程主机:多一行「<那台> 的代理」,只写 agentProxy', () => {
+    const onChange = vi.fn()
+    render(<ProxyPane agentProxy="system" appProxy="system" onChange={onChange} remoteLabel="zghua-3" />)
+    expect(screen.getByText('zghua-3 的代理')).toBeTruthy()
+    const groups = screen.getAllByRole('radiogroup')
+    expect(groups).toHaveLength(2)
+    fireEvent.click(groups[1].querySelector('[data-mode="direct"]')!)
+    expect(onChange).toHaveBeenCalledWith({ agentProxy: 'direct' })
   })
 })

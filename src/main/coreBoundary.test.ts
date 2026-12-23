@@ -33,6 +33,7 @@ const SHELL_ALLOWLIST = [
   'shortcuts/globalShortcuts.ts',
   'windows/mainWindow.ts',
   'windows/petWindow.ts',
+  'windows/settingsWindow.ts',   // 设置独立窗口(BrowserWindow)
   'windows/windowRegistry.ts',
 ].sort()
 

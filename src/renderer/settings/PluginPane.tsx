@@ -40,7 +40,7 @@ function PluginIcon() {
 
 type Tab = 'installed' | 'marketplace'
 
-export function PluginPane({ plugins, results, catalog, loadCatalog, install, uninstall, setEnabled, refresh, installExample, installError, creds, setCred }: Omit<PluginsApi, 'usageByProvider'>) {
+export function PluginPane({ plugins, results, catalog, loadCatalog, install, uninstall, setEnabled, refresh, installExample, installError, creds, setCred }: Omit<PluginsApi, 'usageByProvider' | 'usageStatusByProvider'>) {
   const [tab, setTab] = useState<Tab>('installed')
   const [credOpen, setCredOpen] = useState<Record<string, boolean>>({})
   const [credDraft, setCredDraft] = useState<Record<string, string>>({})

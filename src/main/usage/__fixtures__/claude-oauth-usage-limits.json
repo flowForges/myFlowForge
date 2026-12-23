@@ -1,0 +1,13 @@
+{
+  "five_hour": { "utilization": 5, "resets_at": 1798300000 },
+  "seven_day": { "utilization": 20, "resets_at": 1798340400 },
+  "limits": [
+    { "kind": "weekly_scoped", "model": "claude-fable-5", "utilization": 0.42, "resets_at": "2026-12-27T03:00:00Z" },
+    { "kind": "weekly_scoped", "model": "opus", "utilization": 0.9, "resets_at": 1798340400 },
+    { "kind": "session", "utilization": 0.1 },
+    { "kind": "weekly_scoped", "utilization": 0.5 },
+    "garbage",
+    null
+  ],
+  "extra_usage": { "is_enabled": false, "monthly_limit": null, "used_credits": null, "utilization": null }
+}

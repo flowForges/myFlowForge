@@ -39,7 +39,11 @@ export type HostEnvelope =
   | { t: 'data'; cid: string; d: string }
 
 /** 中转自己生成的状态帧。它只会生成这一种。 */
-export type RelayStatus = { t: 'relay'; status: 'waiting' | 'peer-online' | 'peer-offline' | 'error'; error?: string }
+export type RelayStatus = {
+  t: 'relay'; status: 'waiting' | 'peer-online' | 'peer-offline' | 'error' | 'quota'; error?: string
+  /** status:'quota' —— 官方中转今天这台用了多少(字节)/ 上限 / 下次清零时刻(ms) */
+  used?: number; limit?: number; resetAt?: number
+}
 
 export const joinFrame = (role: 'host' | 'client', room: string): JoinFrame => ({ t: 'join', role, room })
 
@@ -53,7 +57,11 @@ export function asRelayStatus(raw: string): RelayStatus | null {
   if (!o || typeof o !== 'object') return null
   const f = o as Record<string, unknown>
   if (f.t !== 'relay' || typeof f.status !== 'string') return null
-  return { t: 'relay', status: f.status as RelayStatus['status'], error: typeof f.error === 'string' ? f.error : undefined }
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+  return {
+    t: 'relay', status: f.status as RelayStatus['status'], error: typeof f.error === 'string' ? f.error : undefined,
+    used: num(f.used), limit: num(f.limit), resetAt: num(f.resetAt),
+  }
 }
 
 /** cid 的形状。★来自网络,而且会被当 Map 的 key —— 必须卡死。 */

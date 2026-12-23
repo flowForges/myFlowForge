@@ -1,4 +1,4 @@
-import { PING, PONG, createRelayCore, parseJoin, type RelaySocket, type Role } from './core.js'
+import { PING, PONG, RELAY_CLOSE_CODES, createRelayCore, parseJoin, quotaFromEnv, type RelaySocket, type Role } from './core.js'
 
 /**
  * Cloudflare Workers + Durable Object 适配器(设计文档第八节的 `worker.ts`)。
@@ -37,6 +37,16 @@ import { PING, PONG, createRelayCore, parseJoin, type RelaySocket, type Role } f
  * ★这个文件**没有自动化测试**:跑它要 miniflare / wrangler 的运行时。
  *  能测的部分(撮合、重建、cid 分配)都在 `core.ts` 里,那边是全覆盖的;
  *  这里只剩「把 CF 的 API 接上去」这一层,**必须真部署一次才算验过**。
+ *
+ * ## 配额在这里是「尽力而为」
+ *
+ * 和 Node 版读同一组环境变量(`wrangler.toml` 的 `[vars]`,或 dashboard 里配),同一份 `core`。
+ * 单条大小、频率、暂停、按 IP 的并发房间数(IP 跟着附件持久化)是**准的**;
+ * ★★但**按天累计的那几本账**(房间字节、总字节、IP 当天进过的房间)只在 DO 实例的内存里 ——
+ *  DO 一 hibernate 就清零。流量一直在走时实例是醒着的,账是对的;闲下来再醒,当天的账从零开始。
+ *  要准的按天计量请用 Node 版(那正是「小 VPS 当公共中转」的场景);Worker 的带宽本来就是 CF 出的。
+ * ★IP 直接取 `CF-Connecting-IP`:在 Cloudflare 上这个头由 CF 自己写,客户端改不了,
+ *  所以这里不需要 `TRUST_PROXY`。
  */
 
 // ── Cloudflare 运行时的最小类型 ────────────────────────────────────────────
@@ -77,11 +87,15 @@ interface DurableObjectNamespace {
 }
 export interface Env {
   RELAY: DurableObjectNamespace
+  /** 配额相关的 `[vars]`,名字见 `core.ts` 的 `quotaFromEnv`。全都可以不给。 */
+  [k: string]: unknown
 }
 declare const WebSocketPair: { new (): { 0: CfWebSocket; 1: CfWebSocket } }
 
 /** 挂在每条连接上、**跟着连接一起持久化**的那点东西。醒来时靠它重建房间。 */
-type Attach = { room: string; role: Role; cid?: string }
+type Attach = { room: string; role: Role; cid?: string; ip?: string }
+/** 还没 join 的连接上挂的东西:只有来源 IP(`fetch` 时才拿得到请求头,join 发生在之后的消息里)。 */
+type PreJoin = { ip?: string }
 
 const isAttach = (v: unknown): v is Attach => {
   if (!v || typeof v !== 'object') return false
@@ -98,10 +112,13 @@ const SWEEP_MS = 60_000
 const STALE_MS = 100_000
 
 export class RelayRoom {
-  private core = createRelayCore()
+  private core: ReturnType<typeof createRelayCore>
   private hydrated = false
 
-  constructor(private state: DurableObjectState) {
+  constructor(private state: DurableObjectState, env?: Env) {
+    const vars: Record<string, string | undefined> = {}
+    for (const [k, v] of Object.entries(env ?? {})) if (typeof v === 'string') vars[k] = v
+    this.core = createRelayCore({ quota: quotaFromEnv(vars) })
     /**
      * ★★心跳交给运行时自动应答:匹配到 `PING` 就回 `PONG`,**DO 完全不用醒**。
      *  自己在 `webSocketMessage` 里回也行,但那样每 30 秒唤醒一次 DO,
@@ -125,7 +142,7 @@ export class RelayRoom {
       const a = ws.deserializeAttachment()
       // ★还没 join 的连接没有附件 —— 跳过,别把它当成一条属于某个房间的连接。
       if (!isAttach(a)) continue
-      this.core.restore(this.sock(ws), a.room, a.role, a.cid)
+      this.core.restore(this.sock(ws), a.room, a.role, a.cid, a.ip)
     }
   }
 
@@ -173,7 +190,7 @@ export class RelayRoom {
       if (!last) continue                       // 老客户端:不判
       if (now - last.getTime() <= STALE_MS) continue
       // 关掉 ⇒ 运行时会调 `webSocketClose` ⇒ `core.leave` 把房间腾出来。
-      try { ws.close(4408, 'heartbeat timeout') } catch { /* 已关 */ }
+      try { ws.close(RELAY_CLOSE_CODES.join_timeout, 'heartbeat timeout') } catch { /* 已关 */ }
       alive--
     }
     // ★没有连接就**别再排下一次**:空转的 alarm 是纯计费。有连接时才继续。
@@ -204,6 +221,8 @@ export class RelayRoom {
     // ★`acceptWebSocket`(不是 `server.accept()`)才是 hibernation 那条路:
     //  用后者的话 DO 永远不会休眠,连接一多就一直计费。
     this.state.acceptWebSocket(pair[1])
+    const ip = req.headers.get('CF-Connecting-IP')?.trim() || undefined
+    try { pair[1].serializeAttachment({ ip } satisfies PreJoin) } catch { /* 拿不到 IP 就不按 IP 限 */ }
     void this.ensureSweep()
     return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit & { webSocket: CfWebSocket })
   }
@@ -212,17 +231,20 @@ export class RelayRoom {
     this.hydrate()
     const sock = this.sock(ws)
     // ★二进制帧一律拒。协议是文本的;放行二进制等于多开一条没人测过的路径。
-    if (typeof message !== 'string') { sock.close(4400, 'binary not supported'); return }
+    if (typeof message !== 'string') { sock.close(RELAY_CLOSE_CODES.bad_join, 'binary not supported'); return }
 
     const a = ws.deserializeAttachment()
     if (!isAttach(a)) {
       const frame = parseJoin(message)
-      if (!frame) { sock.close(4400, 'bad join'); return }
-      const res = this.core.join(sock, frame)
-      if (!res.ok) { sock.close(4409, 'room busy'); return }
-      // ★★附件要在 join **成功之后**才写:写早了,一条被拒的连接会在下次唤醒时
+      if (!frame) { sock.close(RELAY_CLOSE_CODES.bad_join, 'bad join'); return }
+      const pre = a && typeof a === 'object' ? (a as PreJoin) : {}
+      const ip = typeof pre.ip === 'string' ? pre.ip : undefined
+      const res = this.core.join(sock, frame, { ip })
+      if (!res.ok) { sock.close(res.code, res.reason); return }
+      // ★★带房间号的附件要在 join **成功之后**才写:写早了,一条被拒的连接会在下次唤醒时
       //  被 `hydrate` 当成房间成员恢复回来,于是它凭空占住了那个房间。
-      ws.serializeAttachment({ room: frame.room, role: frame.role, cid: res.cid } satisfies Attach)
+      //  (join 之前挂的那个 `{ip}` 没有 room/role,`isAttach` 认不出,`hydrate` 会跳过它。)
+      ws.serializeAttachment({ room: frame.room, role: frame.role, cid: res.cid, ip } satisfies Attach)
       return
     }
     // ★★join 之后这里**不看内容**,原样搬。中转是哑管道 —— 这一行是整个安全模型的落点。
@@ -246,6 +268,7 @@ export default {
     const url = new URL(req.url)
     // ★`/healthz` 只报活着,**不报任何房间信息** —— 那是可关联的(README「它故意不做什么」)。
     //  数字也不报:单 DO 下要拿到数字得唤醒 DO,而健康检查是高频的,那等于让它永远不休眠。
+    //  ★所以配额的聚合数字(Node 版 `/healthz` 里的 `quota`)Worker 这边也**不报**。
     if (url.pathname === '/healthz') {
       return new Response('ok\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } })
     }

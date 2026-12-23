@@ -46,6 +46,10 @@ export const BUILTIN_SKINS: SkinMeta[] = [
     vibe: '奶油底上的橙与柠檬黄,清晨的明亮', swatches: ['#fdf7ea', '#fffdf7', '#a34408', '#f2b33d'] },
   { id: 'lavender', name: '薰衣草', en: 'Lavender',  tag: '舒缓 · 浅色', base: 'light',
     vibe: '午后花田的浅紫,安静耐看', swatches: ['#f5f3fb', '#fdfcff', '#5f43b2', '#b9a5e8'] },
+  { id: 'gilded',   name: '书香',   en: 'Gilded Page', tag: '书卷 · 浅色', base: 'light',
+    vibe: '米白书页配烫金按钮,书中自有黄金屋', swatches: ['#f6f4ee', '#ffffff', '#d6a20e', '#f2c94c'] },
+  { id: 'galaxy',   name: '星河',   en: 'Galaxy',    tag: '深邃 · 深色', base: 'dark',
+    vibe: '深蓝夜空里撒着星点,冷静里带一点暖光', swatches: ['#0b1226', '#1c2742', '#7ea6ff', '#ffd27a'] },
 ]
 
 export const KNOWN_SKIN_IDS: ReadonlySet<string> = new Set(BUILTIN_SKINS.map(s => s.id))

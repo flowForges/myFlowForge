@@ -13,6 +13,8 @@ interface TermProxyPaneProps {
   scope: ProxyScope
   termProxy: string
   onChange: (v: string) => void
+  /** 嵌在「指定地址」下面:不要标题、当前状态行、出口检测之外的外框。 */
+  bare?: boolean
 }
 
 // Shown ONLY as the input placeholder (a hint), never prefilled into the value: an unsaved box must
@@ -31,7 +33,7 @@ const COMMON_PROXIES: { label: string; url: string }[] = [
   { label: 'SS-NG · SOCKS5 1086', url: 'socks5://127.0.0.1:1086' },
 ]
 
-export function TermProxyPane({ title, desc, scope, termProxy, onChange }: TermProxyPaneProps) {
+export function TermProxyPane({ title, desc, scope, termProxy, onChange, bare }: TermProxyPaneProps) {
   const inputId = `termProxy-${scope}`
   // The box mirrors exactly what's saved. When nothing is saved it stays EMPTY (the placeholder hints
   // a value) — never prefill an unsaved default, which reads as "a proxy is configured" when it isn't.
@@ -74,17 +76,17 @@ export function TermProxyPane({ title, desc, scope, termProxy, onChange }: TermP
   }
 
   return (
-    <div className="set-group">
-      <h4>{title}</h4>
-      {desc ? <p className="set-desc">{desc}</p> : null}
+    <div className={bare ? 'px-custom' : 'set-group'}>
+      {!bare && <h4>{title}</h4>}
+      {!bare && desc ? <p className="set-desc">{desc}</p> : null}
       {/* Truthful current-state line — reflects the SAVED value, not the editing box, so the user can
           never mistake an unsaved/empty box for an active proxy (the 403 footgun). */}
-      <div className={`proxy-current ${active ? 'on' : 'off'}`}>
+      {!bare && <div className={`proxy-current ${active ? 'on' : 'off'}`}>
         <span className="dot" />
         {active ? <>当前：经代理 <code>{termProxy}</code> 转发</> : <>当前：直连（未启用代理）</>}
-      </div>
+      </div>}
       <div className="proj-field" style={{ marginTop: 12 }}>
-        <label htmlFor={inputId}>代理地址</label>
+        {!bare && <label htmlFor={inputId}>代理地址</label>}
         <div className="proxy-input-row">
         <input
           id={inputId}
@@ -128,13 +130,13 @@ export function TermProxyPane({ title, desc, scope, termProxy, onChange }: TermP
           <span className="dot" />
           {dirty ? '有未保存的修改 —— 按回车或点「保存」' : saved ? '已保存' : '已保存(与当前生效值一致)'}
         </span>
-        <button
+        {!bare && <button
           type="button"
           className="btn-ghost"
           onClick={() => commit('')}
         >
           清空 · 直连
-        </button>
+        </button>}
       </div>
       {/* 出口 IP 检测 —— 按需信息展示。走当前代理(有则经代理、无则直连),纯查看你的公网出口落在哪个地区,
           不参与 provider 启动、不影响执行。 */}

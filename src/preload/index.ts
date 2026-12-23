@@ -438,6 +438,51 @@ const api = {
   hostsUpsert: (h: HostInput): Promise<RemoteHostView[]> => ipcRenderer.invoke(CH.hostsUpsert, h),
   hostsRemove: (id: string): Promise<RemoteHostView[]> => ipcRenderer.invoke(CH.hostsRemove, id),
   hostsConnect: (id: string | null): Promise<HostStatusView> => ipcRenderer.invoke(CH.hostsConnect, id),
+  hostsSshProbe: (target: string): Promise<import('../main/remote/sshProbe').SshProbe> => ipcRenderer.invoke(CH.hostsSshProbe, target),
+  /** 系统代理现在是什么(''=系统里没配)。★问的是**这台电脑**的系统,不经远程路由。 */
+  netSystemProxy: (): Promise<string> => ipcRenderer.invoke(CH.netSystemProxy),
+  /** 打开(或提到最前 + 跳页)设置窗口。 */
+  openSettingsWindow: (nav?: { pane?: string; focusProvider?: string }): Promise<void> => ipcRenderer.invoke(CH.settingsWindowOpen, nav ?? {}),
+  onSettingsNavigate: (cb: (nav: { pane?: string; focusProvider?: string }) => void) => {
+    const l = (_e: unknown, nav: { pane?: string; focusProvider?: string }) => cb(nav)
+    ipcRenderer.on(CH.settingsWindowNavigate, l)
+    return () => { ipcRenderer.removeListener(CH.settingsWindowNavigate, l) }
+  },
+  /** 设置窗口 → 主窗口:打开这个会话(「在 myFlowForge 继续」)。 */
+  mainOpenSession: (a: { workspacePath: string; sessionId: string }): Promise<void> => ipcRenderer.invoke(CH.mainOpenSession, a),
+  onMainOpenSession: (cb: (a: { workspacePath: string; sessionId: string }) => void) => {
+    const l = (_e: unknown, a: { workspacePath: string; sessionId: string }) => cb(a)
+    ipcRenderer.on(CH.mainOpenSession, l)
+    return () => { ipcRenderer.removeListener(CH.mainOpenSession, l) }
+  },
+  mainOpenUnlock: (): Promise<void> => ipcRenderer.invoke(CH.mainOpenUnlock),
+  /** 额度用完的会话(侧栏标记)。 */
+  chatLimitList: (): Promise<{ workspacePath: string; sessionId: string; resetsAt?: number }[]> => ipcRenderer.invoke(CH.chatLimitList),
+  onChatLimitSessions: (cb: (list: { workspacePath: string; sessionId: string; resetsAt?: number }[]) => void) => {
+    const l = (_e: unknown, list: { workspacePath: string; sessionId: string; resetsAt?: number }[]) => cb(list)
+    ipcRenderer.on(CH.chatLimitSessions, l)
+    return () => { ipcRenderer.removeListener(CH.chatLimitSessions, l) }
+  },
+  /** 在主窗口的终端里执行一条命令(贴进去 + 回车)。 */
+  mainRunInTerminal: (cmd: string): Promise<void> => ipcRenderer.invoke(CH.mainRunInTerminal, cmd),
+  onMainRunInTerminal: (cb: (cmd: string) => void) => {
+    const l = (_e: unknown, cmd: string) => cb(cmd)
+    ipcRenderer.on(CH.mainRunInTerminal, l)
+    return () => { ipcRenderer.removeListener(CH.mainRunInTerminal, l) }
+  },
+  onMainOpenUnlock: (cb: () => void) => {
+    const l = () => cb()
+    ipcRenderer.on(CH.mainOpenUnlock, l)
+    return () => { ipcRenderer.removeListener(CH.mainOpenUnlock, l) }
+  },
+  /** 主窗口当前的工作区 / 会话(记忆页要按它显示)。 */
+  mainContextSet: (c: { wsPath?: string; sessionId?: string }): Promise<void> => ipcRenderer.invoke(CH.mainContextSet, c),
+  mainContextGet: (): Promise<{ wsPath?: string; sessionId?: string }> => ipcRenderer.invoke(CH.mainContextGet),
+  onMainContext: (cb: (c: { wsPath?: string; sessionId?: string }) => void) => {
+    const l = (_e: unknown, c: { wsPath?: string; sessionId?: string }) => cb(c)
+    ipcRenderer.on(CH.mainContextEvent, l)
+    return () => { ipcRenderer.removeListener(CH.mainContextEvent, l) }
+  },
   hostsDisconnect: (): Promise<HostStatusView> => ipcRenderer.invoke(CH.hostsDisconnect),
   hostsStatus: (): Promise<HostStatusView> => ipcRenderer.invoke(CH.hostsStatus),
   hostsExport: (includeTokens: boolean): Promise<string> => ipcRenderer.invoke(CH.hostsExport, includeTokens),

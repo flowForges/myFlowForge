@@ -14,5 +14,7 @@ export function useHookLibrary() {
   const remove = useCallback(async (id: string) => { const r = await window.forge.deleteHookLibrary?.(id); if (r) setHooks(r) }, [])
   const setAll = useCallback(async (list: LibraryHook[]) => { const r = await window.forge.setHookLibrary?.(list); if (r) setHooks(r) }, [])
 
-  return { hooks, save, remove, setAll }
+  const reload = useCallback(async () => { const r = await window.forge.listHookLibrary?.(); if (r) setHooks(r) }, [])
+
+  return { hooks, save, remove, setAll, reload }
 }

@@ -22,6 +22,10 @@ export function useConfig() {
   const reloadProjects = useCallback(async () => setProjects(await window.forge.listProjects()), [])
   useEffect(() => { void reloadProjects() }, [reloadProjects])
   useEffect(() => { void window.forge.listWorkflows().then(setWorkflows) }, [])
+  /** 重新拉项目 + 工作流(设置在独立窗口里改过之后,主窗口回到前台时用)。 */
+  const reloadConfig = useCallback(async () => {
+    try { setProjects(await window.forge.listProjects()); setWorkflows(await window.forge.listWorkflows()) } catch { /* 拿不到就保留现有的 */ }
+  }, [])
   useEffect(() => { void window.forge.detectProviders().then(setRawProviders) }, [])
   // Global custom-stage library: load once + stay live so editing a definition (or another window's
   // edit) reflects everywhere it's referenced. Guarded against a partial window.forge (test harnesses).
@@ -75,5 +79,5 @@ export function useConfig() {
     if (list) setCustomStages(list as CfgCustomStage[])
   }, [])
 
-  return { projects, workflows, customStages, providers, addProject, deleteProject, updateProjectBranch, updateProjectAlias, reloadProjects, addWorkflow, deleteWorkflow, updateWorkflow, updateStagePrompts, updateStages, upsertCustomStage, deleteCustomStage, redetect }
+  return { projects, workflows, customStages, providers, addProject, deleteProject, updateProjectBranch, updateProjectAlias, reloadProjects, reloadConfig, addWorkflow, deleteWorkflow, updateWorkflow, updateStagePrompts, updateStages, upsertCustomStage, deleteCustomStage, redetect }
 }

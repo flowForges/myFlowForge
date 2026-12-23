@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fetchCodexUsage, normalizeCodex, readCodexToken } from './codex'
 import type { HttpClient, StatusbarUsage } from './types'
 
@@ -90,5 +92,19 @@ describe('fetchCodexUsage (RPC first, wham HTTP fallback)', () => {
       undefined,
       { fetchRpc: async () => { throw new Error('RPC 超时') } },
     )).rejects.toThrow(/HTTP 403/)
+  })
+})
+
+describe('normalizeCodex credits', () => {
+  it('reads credits balance from the wham fixture', () => {
+    const raw = JSON.parse(readFileSync(join(__dirname, '__fixtures__', 'codex-wham-usage.json'), 'utf8'))
+    const u = normalizeCodex(raw, NOW)
+    expect(u.credits).toEqual({ balance: 12.5 })
+    expect(u.window5h?.used).toBe(31)
+  })
+  it('skips credits when not provisioned, keeps unlimited', () => {
+    expect(normalizeCodex({ credits: { has_credits: false, unlimited: false, balance: '0' } }, NOW).credits).toBeUndefined()
+    expect(normalizeCodex({ credits: { has_credits: true, unlimited: true, balance: null } }, NOW).credits).toEqual({ unlimited: true })
+    expect(normalizeCodex({ credits: { has_credits: true, balance: 'abc' } }, NOW).credits).toBeUndefined()
   })
 })

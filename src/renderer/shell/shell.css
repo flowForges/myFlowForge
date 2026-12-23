@@ -754,6 +754,16 @@
 .sb-model .d { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .sb-model.off .d   { background: var(--faint); }
 .sb-model.off      { color: var(--faint); }
+/* 额度迷你条:只画最吃紧的那个窗口。整枚 pill 单行,名字过长时省略号收尾。 */
+.sb-model .sb-mname { min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-usage { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; white-space: nowrap; }
+.sb-ubar { width: 30px; height: 5px; border-radius: 99px; background: color-mix(in oklab, var(--fg) 16%, transparent); overflow: hidden; }
+.sb-ufill { display: block; height: 100%; min-width: 2px; border-radius: 99px; background: var(--ok); }
+.sb-upct { font: 500 10px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.sb-usage.warn .sb-ufill { background: var(--warn); }
+.sb-usage.warn .sb-upct { color: var(--warn); }
+.sb-usage.danger .sb-ufill { background: var(--err); }
+.sb-usage.danger .sb-upct { color: var(--err); }
 
 .sb-div { width: 1px; height: 14px; background: var(--border); margin: 0 8px; }
 
@@ -1051,3 +1061,61 @@
 /* 深色磨砂:侧栏是半透明的,后面透出来的桌面多亮都有可能,最淡那档灰(--faint)在上面几乎读不出 ——
    时间、搜索提示、「最近」第二行的工作区名都靠它。只在这里把它提到「次要文字」的亮度。 */
 [data-glass="on"]:not([data-theme="light"]) .sidebar { --faint: color-mix(in oklab, var(--fg) 58%, transparent); }
+
+/* --- 置顶会话:侧栏最上方,置顶工作区之上。和「最近」同一种两行,多一颗图钉 + 悬停出现的取消置顶 --- */
+.sb-pinned { margin-bottom: 4px; }
+.sb-pin-row { position: relative; }
+.sb-pin-ico { flex: 0 0 auto; display: inline-flex; color: var(--accent); }
+.sb-pin-ico svg { width: 12px; height: 12px; }
+.sb-pin-x { flex: 0 0 auto; width: 18px; height: 18px; margin: -2px -2px -2px 0; border-radius: 4px; display: grid; place-items: center; color: var(--faint); opacity: 0; transition: .12s; }
+.sb-pin-x svg { width: 11px; height: 11px; }
+.sb-pin-row:hover .sb-pin-x { opacity: 1; }
+.sb-pin-x:hover { background: var(--surface-2); color: var(--fg); }
+/* 会话行的右键菜单:触发点不占位,弹层由 WsMenu 锚到整行 */
+.ws-sess-menu { display: none; }
+
+/* --- 「最近」/ 置顶 / 搜索结果的会话行,跟着列表样式走(和「按工作区」同一套)---
+   方块(默认):左边 22px 工作区色块;竖条:左边一条工作区色;紧凑树:一行,工作区名缩到右边。 */
+.sb-rr { display: flex; align-items: center; gap: 9px; }
+.sb-rr .sb-recent-body { flex: 1 1 auto; min-width: 0; display: block; }
+.sb-rr .sb-recent-ws i { display: none; }
+.sb-rr > .ws-ava { width: 24px; height: 24px; flex: 0 0 24px; }
+.sb-rr.on > .ws-ava { background: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); color: var(--ws-on-fg); }
+
+.sidebar[data-sb-style="bar"] .sb-rr > .ws-ava { display: none; }
+.sidebar[data-sb-style="bar"] .sb-rr { position: relative; padding-left: 15px; }
+.sidebar[data-sb-style="bar"] .sb-rr::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
+
+/* 紧凑树:一行 = 工作区色点 + 标题 + 时间,和「按工作区」里的会话行同一个样子。
+   ★不再把工作区名塞进这一行:窄侧栏里它只剩一两个字母(「m」「my-c」),既读不出来又把列对不齐。
+   工作区靠色点认,完整名字在悬停提示里。 */
+.sidebar[data-sb-style="tree"] .sb-rr > .ws-ava,
+.sidebar[data-sb-style="tree"] .sb-rr .sb-recent-l2 { display: none; }
+.sidebar[data-sb-style="tree"] .sb-rr { min-height: 28px; padding: 0 8px 0 10px; gap: 8px; border-radius: 6px; }
+.sidebar[data-sb-style="tree"] .sb-rr .sb-recent-l1 { gap: 8px; }
+.sidebar[data-sb-style="tree"] .sb-rr .sb-recent-title { font-weight: 400; }
+.sidebar[data-sb-style="tree"] .sb-rr.on .sb-recent-title { font-weight: 600; }
+.sb-rr-dot, .sb-rr-time1 { display: none; }
+.sidebar[data-sb-style="tree"] .sb-rr-dot { display: block; flex: 0 0 7px; width: 7px; height: 7px; border-radius: 2px; background: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
+.sidebar[data-sb-style="tree"] .sb-rr-time1 { display: inline; margin-left: 4px; font-size: 11px; color: var(--faint); font-weight: 400; }
+/* 置顶那一行:图钉替掉色点,染成它工作区的颜色 */
+.sidebar[data-sb-style="tree"] .sb-pin-row .sb-pin-ico { color: oklch(var(--ws-l) var(--ws-c) var(--ws-h, 250)); }
+.sidebar[data-sb-style="tree"] .sb-pin-row:hover .sb-rr-time1 { display: none; }
+
+/* --- 运行中:单独一列、上下居中、大一号;颜色跟主题强调色(换主题 / 换强调色一起变)--- */
+.sb-rr > .ws-sess-state { width: 24px; height: 24px; margin-left: auto; }
+.sb-rr > .ws-sess-state svg { width: 22px; height: 22px; }
+.sidebar[data-sb-style="tree"] .sb-rr > .ws-sess-state { width: 20px; height: 20px; }
+.sidebar[data-sb-style="tree"] .sb-rr > .ws-sess-state svg { width: 18px; height: 18px; }
+.sb-rr.is-running .sb-recent-title { color: var(--accent); font-weight: 600; }
+.ws-sess-state.run { color: var(--accent); }
+.ws-sess-state.run .sp-mind .sp-b0, .ws-sess-state.run .sp-mind .sp-b1, .ws-sess-state.run .sp-mind .sp-b2 { color: var(--accent); }
+.ws-sess-state.run .sp-mind .sp-b3, .ws-sess-state.run .sp-mind .sp-b4 { color: color-mix(in oklab, var(--accent) 55%, transparent); }
+/* 「按工作区」里的会话行同样放大一号、同样跟主题色 */
+.ws-sess > .ws-sess-state.run { width: 20px; height: 20px; }
+.ws-sess > .ws-sess-state.run svg { width: 19px; height: 19px; }
+.ws-sess.is-running .ws-sess-name, .sidebar[data-sb-style="tree"] .ws-sess.is-running .ws-sess-name { color: var(--accent); }
+.ws-sess-state.limit { color: var(--warn); }
+.usage-pop .up-refresh { margin-top: 8px; height: 24px; padding: 0 10px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--fg-2); }
+.usage-pop .up-refresh:hover { border-color: var(--accent); }
+.usage-pop .up-empty { max-width: 260px; white-space: normal; overflow-wrap: anywhere; }

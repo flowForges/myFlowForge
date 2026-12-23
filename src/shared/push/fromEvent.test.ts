@@ -17,6 +17,10 @@ describe('pushEventFrom · 两端共用的那一份映射', () => {
     expect(r?.eventId).toBeUndefined()
   })
 
+  it('★系统提示行(note)不是回复 —— 不推送(会话可能还在跑)', () => {
+    expect(pushEventFrom('chat:event', { workspacePath: '/ws', sessionId: 's1', type: 'done', note: true })).toBeNull()
+  })
+
   it('工作流阶段门', () => {
     expect(pushEventFrom('run2:event', { workspacePath: '/ws', event: { id: 'g1', kind: 'gate' } }))
       .toEqual({ kind: 'gate', target: { workspacePath: '/ws', sessionId: null }, eventId: 'g1' })
