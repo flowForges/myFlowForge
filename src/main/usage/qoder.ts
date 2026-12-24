@@ -127,20 +127,31 @@ export const runQoderCli: QoderRunner = (bin) => new Promise((resolve, reject) =
 
 const OPENAPI = ['https://openapi.qoder.sh', 'https://openapi.qoder.com.cn']
 
-/** PAT → 登录令牌 → 额度。国际版、国内版各试一次。 */
+const BAD_PAT = 'Qoder 令牌无效或已过期:在「凭据」里换一个,或清空后改用 qodercli 登录'
+
+/**
+ * PAT → 登录令牌 → 额度。国际版、国内版各试一次。
+ * ★令牌不对时 Qoder 回的是 400(不是 401),另一个站点的令牌也一样是 400:两个站点都不认才算令牌无效。
+ *   其中一个是网络 / 5xx 之类的,就报那一个 —— 令牌可能正是那边的,不能说它无效。
+ */
 async function fetchWithPat(http: HttpClient, pat: string): Promise<unknown> {
-  let last: unknown
+  let other: unknown
   for (const base of OPENAPI) {
+    let token: unknown
     try {
       const ex = rec(await http.postJson(`${base}/api/v1/jobToken/exchange`, { accept: 'application/json' }, { personal_token: pat }))
       const data = rec(ex?.data) ?? ex
-      const token = data ? pick(data, ['token', 'device_token', 'access_token']) : undefined
-      if (typeof token !== 'string' || !token) throw new Error('Qoder 令牌无效')
-      const raw = rec(await http.getJson(`${base}/api/v2/quota/usage`, { accept: 'application/json', authorization: `Bearer ${token}` }))
-      return rec(raw?.data) ?? raw
-    } catch (e) { last = e }
+      token = data ? pick(data, ['token', 'device_token', 'access_token']) : undefined
+    } catch (e) {
+      if (!/HTTP 40[0134]/.test(e instanceof Error ? e.message : '')) other ??= e
+      continue
+    }
+    if (typeof token !== 'string' || !token) continue
+    // 换到了就是这个站点的:查额度失败照实报,不再拿去试另一个站点
+    const raw = rec(await http.getJson(`${base}/api/v2/quota/usage`, { accept: 'application/json', authorization: `Bearer ${token}` }))
+    return rec(raw?.data) ?? raw
   }
-  throw last instanceof Error ? last : new Error('Qoder 查询失败')
+  throw other instanceof Error ? other : new Error(BAD_PAT)
 }
 
 export async function fetchQoderUsage(

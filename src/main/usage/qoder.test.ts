@@ -37,4 +37,12 @@ describe('Qoder 额度', () => {
     expect(u.windows?.[0]).toMatchObject({ used: 5, limit: 10 })
     expect(seen).toEqual(['https://openapi.qoder.sh/api/v1/jobToken/exchange', 'https://openapi.qoder.com.cn/api/v1/jobToken/exchange', 'https://openapi.qoder.com.cn/api/v2/quota/usage'])
   })
+  it('令牌无效时 Qoder 回 400:说清楚是令牌;有一边是网络问题就报网络', async () => {
+    const http = (post: (url: string) => unknown, get: () => unknown = () => ({})): HttpClient => ({ postJson: async (u) => post(u), getJson: async () => get() })
+    const fail = (m: string) => { throw new Error(m) }
+    await expect(fetchQoderUsage(http(() => fail('HTTP 400')), 'bad')).rejects.toThrow(/令牌无效或已过期/)
+    await expect(fetchQoderUsage(http((u) => fail(u.includes('qoder.sh') ? 'fetch failed' : 'HTTP 400')), 'x')).rejects.toThrow('fetch failed')
+    // 换到令牌之后查额度失败:报真正的错,不被另一个站点的 400 盖掉
+    await expect(fetchQoderUsage(http(() => ({ token: 'T' }), () => fail('HTTP 503')), 'x')).rejects.toThrow('HTTP 503')
+  })
 })
