@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { fetchQoderUsage, normalizeQoder } from './qoder'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fetchQoderUsage, normalizeQoder, runQoderCli } from './qoder'
 import type { HttpClient } from './types'
 
 const noHttp: HttpClient = { getJson: async () => { throw new Error('no') }, postJson: async () => { throw new Error('no') } }
@@ -44,5 +47,19 @@ describe('Qoder 额度', () => {
     await expect(fetchQoderUsage(http((u) => fail(u.includes('qoder.sh') ? 'fetch failed' : 'HTTP 400')), 'x')).rejects.toThrow('fetch failed')
     // 换到令牌之后查额度失败:报真正的错,不被另一个站点的 400 盖掉
     await expect(fetchQoderUsage(http(() => ({ token: 'T' }), () => fail('HTTP 503')), 'x')).rejects.toThrow('HTTP 503')
+  })
+  it('起 qodercli 时带上 app 的代理(没有就直连)', async () => {
+    const seen: string[] = []
+    const deps = { findBin: async () => '/bin/qodercli', run: async (_b: string, proxy: string) => { seen.push(proxy); return { userQuota: { total: 10, used: 1 } } } }
+    await fetchQoderUsage(noHttp, undefined, { ...deps, proxy: 'http://127.0.0.1:7890' })
+    await fetchQoderUsage(noHttp, undefined, deps)
+    expect(seen).toEqual(['http://127.0.0.1:7890', ''])
+  })
+  it.skipIf(process.platform === 'win32')('真起一个假的 qodercli:代理变量到得了子进程,回执能读回来', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qoder-'))
+    const bin = join(dir, 'qodercli')
+    writeFileSync(bin, `#!/bin/sh\nread line\necho "{\\"type\\":\\"control_response\\",\\"response\\":{\\"subtype\\":\\"success\\",\\"request_id\\":\\"forge-usage\\",\\"response\\":{\\"usage\\":{\\"proxy\\":\\"$HTTPS_PROXY\\"}}}}"\n`)
+    chmodSync(bin, 0o755)
+    try { expect(await runQoderCli(bin, 'http://127.0.0.1:7890')).toEqual({ proxy: 'http://127.0.0.1:7890' }) } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })

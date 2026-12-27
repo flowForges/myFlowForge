@@ -15,7 +15,8 @@ import { buildAgentEnv } from '../agents/env'
  */
 
 const REQ_ID = 'forge-usage'
-const TIMEOUT_MS = 25_000
+// 启动本身就要好几秒(登录态、模型列表都联网取),代理慢的时候 25 秒不够
+const TIMEOUT_MS = 60_000
 
 type Quota = { total?: number; used?: number; remaining?: number; percentage?: number; cap?: number; unit?: string }
 
@@ -80,12 +81,15 @@ export function normalizeQoder(raw: unknown): StatusbarUsage {
   return { windows, label: 'Qoder' }
 }
 
-export type QoderRunner = (bin: string) => Promise<unknown>
+export type QoderRunner = (bin: string, proxy: string) => Promise<unknown>
 
-/** 起一个无头 qodercli,发一条 get_usage_info,拿到回执就收掉进程。 */
-export const runQoderCli: QoderRunner = (bin) => new Promise((resolve, reject) => {
+/**
+ * 起一个无头 qodercli,发一条 get_usage_info,拿到回执就收掉进程。
+ * ★proxy 必须是 app 里设的那个:buildAgentEnv 对空代理会把继承来的代理变量也删掉(强制直连),要走代理的网络就会一直等到超时。
+ */
+export const runQoderCli: QoderRunner = (bin, proxy) => new Promise((resolve, reject) => {
   const child = spawn(bin, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json'], {
-    cwd: tmpdir(), env: buildAgentEnv({ proxy: '' }), stdio: ['pipe', 'pipe', 'ignore'],
+    cwd: tmpdir(), env: buildAgentEnv({ proxy }), stdio: ['pipe', 'pipe', 'ignore'],
   })
   let buf = ''
   let done = false
@@ -97,7 +101,7 @@ export const runQoderCli: QoderRunner = (bin) => new Promise((resolve, reject) =
     try { child.kill() } catch { /* 已退 */ }
     if (err) reject(err); else resolve(v)
   }
-  const timer = setTimeout(() => finish(new Error('Qoder 查询超时')), TIMEOUT_MS)
+  const timer = setTimeout(() => finish(new Error('Qoder 查询超时:检查 设置→终端代理 后点刷新')), TIMEOUT_MS)
   child.on('error', () => finish(new Error('启动 qodercli 失败')))
   child.on('exit', () => finish(new Error('Qoder 没有返回额度')))
   child.stdout.on('data', (d: Buffer) => {
@@ -157,11 +161,11 @@ async function fetchWithPat(http: HttpClient, pat: string): Promise<unknown> {
 export async function fetchQoderUsage(
   http: HttpClient,
   cred?: string,
-  deps: { findBin?: () => Promise<string | null>; run?: QoderRunner } = {},
+  deps: { findBin?: () => Promise<string | null>; run?: QoderRunner; proxy?: string } = {},
 ): Promise<StatusbarUsage> {
   if (cred?.trim()) return normalizeQoder(await fetchWithPat(http, cred.trim()))
   const findBin = deps.findBin ?? (() => lookupBin('qodercli', buildAgentEnv({ proxy: '' })))
   const bin = await findBin()
   if (!bin) throw new Error('没找到 qodercli:装上并登录后自动显示,或在「凭据」里粘贴 Qoder 个人访问令牌')
-  return normalizeQoder(await (deps.run ?? runQoderCli)(bin))
+  return normalizeQoder(await (deps.run ?? runQoderCli)(bin, deps.proxy ?? ''))
 }

@@ -27,7 +27,7 @@ export const DEFAULT_FETCHERS: Record<string, Fetcher> = {
   claude: (http, cred) => fetchClaudeUsage(http, undefined, cred),
   gemini: (http, cred) => fetchGeminiUsage(http, undefined, cred),
   cursor: (http, cred) => fetchCursorUsage(http, undefined, cred),
-  qoder: (http, cred) => fetchQoderUsage(http, cred),
+  qoder: (http, cred) => fetchQoderUsage(http, cred, { proxy: effectiveProxy(readSettings().agentProxy) }),
   copilot: (http, cred) => fetchCopilotUsage(http, cred),
   kimi: (http, cred) => fetchKimiUsage(http, cred),
   // Reasonix 和 dsh 都是 DeepSeek 的 key,显示的是同一个账户余额
