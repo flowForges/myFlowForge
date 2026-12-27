@@ -111,3 +111,15 @@ describe('stripAnsi', () => {
     expect(stripAnsi('没有颜色码')).toBe('没有颜色码')
   })
 })
+
+describe('codex through a relay', () => {
+  it('a relay with its key present is logged in; without the key it is not; no relay = ask the CLI', async () => {
+    const { codexRelayAuth } = await import('./credProbe')
+    const toml = 'model = "x"\nmodel_provider = "sub2api"\n\n[model_providers.sub2api]\nbase_url = "https://r/v1"\nenv_key = "RELAY_KEY"\n\n[mcp_servers.a]\ncommand = "z"\n'
+    expect(codexRelayAuth(toml, { RELAY_KEY: 'k' })).toBe('ok')
+    expect(codexRelayAuth(toml, {})).toBe('missing')
+    expect(codexRelayAuth('model_provider = "r"\n[model_providers.r]\nbase_url = "https://r"\nexperimental_bearer_token = "t"\n', {})).toBe('ok')
+    expect(codexRelayAuth('model = "gpt"\n', {})).toBeUndefined()
+    expect(codexRelayAuth('model_provider = "openai"\n', {})).toBeUndefined()
+  })
+})

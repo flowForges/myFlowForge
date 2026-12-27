@@ -85,6 +85,21 @@ describe('codex 钩子保持开启 —— 不传任何关钩子的覆盖', () =>
     expect(pairs).not.toContain('mcp_servers.forge.enabled=false')
   })
 
+  // 中转用户的 model_provider / base_url 在 config.toml 里:exec 也只逐项关,不整份忽略(2026-12-27)
+  it('exec:和 app-server 同一套隔离,不带 --ignore-user-config,不碰 model_provider', async () => {
+    const home = join(dir, 'codex-home-exec')
+    mkdirSync(home)
+    writeFileSync(join(home, 'config.toml'), 'model_provider = "relay"\nnotify = ["x"]\n[model_providers.relay]\nbase_url = "https://relay.example/v1"\n[mcp_servers.omx_state]\ncommand = "node"\n')
+    for (const sessionId of [undefined, 'thread-9']) {
+      const args = await chatArgv(sessionId ? { sessionId } : {}, { CODEX_HOME: home })
+      const pairs = args.flatMap((a, i) => a === '-c' ? [args[i + 1]] : [])
+      expect(args).not.toContain('--ignore-user-config')
+      for (const want of ['notify=[]', 'features.plugins=false', 'mcp_servers.omx_state.enabled=false']) expect(pairs).toContain(want)
+      expect(pairs.some(p => /^model_providers?\b/.test(p))).toBe(false)
+      expect(keepsHooks(args)).toBe(true)
+    }
+  })
+
   it('workflow run()', async () => {
     const { makeCodexProvider } = await import('./codex')
     const provider = makeCodexProvider({ bin, defaultModels: [] })

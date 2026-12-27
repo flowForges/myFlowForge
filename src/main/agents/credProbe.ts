@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { execa } from 'execa'
 
 /**
@@ -28,7 +31,8 @@ export type AuthState = 'ok' | 'missing' | 'unknown'
  *  (它说的是 OAuth 那条路),但请求照样能发出去。先看 env 才不会把一台能用的机器标成未登录。
  */
 const ENV_KEYS: Record<string, string[]> = {
-  claude: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'],
+  // AUTH_TOKEN:中转一般给的是这个(配合 ANTHROPIC_BASE_URL)
+  claude: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'],
   codex: ['OPENAI_API_KEY'],
   cursor: ['CURSOR_API_KEY'],
   // 帮助原文里写死的优先级顺序。copilot **没有** status 子命令(实测),所以 env 是它唯一的正面证据;
@@ -97,6 +101,24 @@ export const PROBES: Record<string, CredProbe> = {
   },
 }
 
+function readCodexConfig(env: NodeJS.ProcessEnv): string {
+  try { return readFileSync(join(env.CODEX_HOME || join(homedir(), '.codex'), 'config.toml'), 'utf8') } catch { return '' }
+}
+/**
+ * config.toml 里换了 model_provider(不是 openai):key 在 env_key 点名的变量里就算登录了;没点名
+ * (key 写在配置里)也算;点了名却没有这个变量 = 真的没配好。没换 provider 返回 undefined,照常问 CLI。
+ */
+export function codexRelayAuth(toml: string, env: NodeJS.ProcessEnv): AuthState | undefined {
+  const root = toml.split(/^\s*\[/m)[0]
+  const provider = /^\s*model_provider\s*=\s*["']([^"']+)["']/m.exec(root)?.[1]
+  if (!provider || provider === 'openai') return undefined
+  const esc = provider.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const table = new RegExp(`^\\s*\\[\\s*model_providers\\s*\\.\\s*["']?${esc}["']?\\s*\\]([\\s\\S]*?)(?=^\\s*\\[|(?![\\s\\S]))`, 'm').exec(toml)?.[1] ?? ''
+  const key = /^\s*env_key\s*=\s*["']([^"']+)["']/m.exec(table)?.[1]
+  if (!key) return 'ok'
+  return (env[key] ?? '').trim() ? 'ok' : 'missing'
+}
+
 export type ProbeDeps = {
   run?: (bin: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number) => Promise<string>
   timeoutMs?: number
@@ -123,6 +145,8 @@ export async function probeAuth(
   for (const k of ENV_KEYS[providerId] ?? []) {
     if ((env[k] ?? '').trim()) return 'ok'
   }
+  // codex 走中转:`codex login status` 只看 ChatGPT 登录,会把能用的机器说成未登录
+  if (providerId === 'codex') { const r = codexRelayAuth(readCodexConfig(env), env); if (r) return r }
   const probe = PROBES[providerId]
   if (!probe || !bin) return 'unknown'
   const run = deps.run ?? defaultRun

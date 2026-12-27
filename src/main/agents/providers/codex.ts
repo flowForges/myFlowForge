@@ -13,7 +13,7 @@ import { readCodexModelsCache, codexModelHasFastTier, codexDefaultFastTier, CODE
 import { logError } from '../../log/appLog'
 import { makeIdleWatchdog, CHAT_IDLE_MS, CHAT_STALL_KILL_MS } from '../idleWatchdog'
 import { driveCodexTurn } from './codexAppServer'
-// ★R6:app-server 没有 --ignore-user-config,用 -c 覆盖把用户的 notify / 插件 / MCP 关掉(钩子照常开着,R7)(放在最前,forge 和指令覆盖在后面赢)。
+// ★R6:exec 和 app-server 都不用 --ignore-user-config(它连中转一起丢),用 -c 覆盖把用户的 notify / 插件 / MCP 关掉(钩子照常开着,R7)(放在最前,forge 和指令覆盖在后面赢)。
 import { codexAppServerIsolationArgs } from './codexUserConfig'
 import { codexSandboxApproval, codexGateReq } from './codexApproval'
 import { readSettings } from '../../config/store'
@@ -205,11 +205,21 @@ function codexModelArgs(model: string): string[] { return model && model !== 'de
 // app-server transport spawns `codex [...] app-server` directly (no `exec` subcommand in front),
 // so `-m` before `app-server` may not be recognised — pass the model as a `-c` config override
 // instead, which codex accepts at any point on the command line.
+/** 自己要带开发者指令时,隔离那组里清空指令的那一对就不带了:免得同一个键传两遍,靠先后决定谁赢 */
+function withoutEmptyInstructions(args: string[], drop: boolean): string[] {
+  if (!drop) return args
+  const out: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '-c' && args[i + 1] === 'developer_instructions=""') { i++; continue }
+    out.push(args[i])
+  }
+  return out
+}
 function codexModelConfigArgs(model: string): string[] { return model && model !== 'default' ? ['-c', `model="${model}"`] : [] }
 
 // 快速档:开 → `-c service_tier="priority"`(`-c` 在 exec / exec resume / app-server 前都认)。
 // ★关/缺省 → **什么都不传**,不是传 "default":不覆盖就是让 codex 跟用户自己的配置走。
-// ★exec 传输带 --ignore-user-config,所以那条路上「关」= codex 内置的默认档,不是 config.toml 里写的档。
+// 「关」= 不传,跟 config.toml 里写的档走(两条传输都读用户配置)。
 function codexServiceTierArgs(fast: boolean | undefined): string[] { return fast ? ['-c', `service_tier="${CODEX_FAST_TIER}"`] : [] }
 // 推理强度:`-c model_reasoning_effort="…"`(exec 和 app-server 前都认)。不选 = 不传,跟用户配置 / 模型默认走。
 function codexEffortArgs(effort: string | undefined): string[] { return effort ? ['-c', `model_reasoning_effort="${effort}"`] : [] }
@@ -324,7 +334,7 @@ export function makeCodexProvider(spec: CodexSpec): AgentProvider {
       const runExec = (): AgentSession => {
         const args = spec.preArgs
           ? [...spec.preArgs]
-          : ['exec', '--ignore-user-config', '--json', '--skip-git-repo-check', ...permissionArgs('codex', task.permissionMode ?? 'auto'), ...codexModelArgs(task.model), ...forgeCodexConfigArgs(env), task.prompt]
+          : ['exec', ...codexAppServerIsolationArgs(env), '--json', '--skip-git-repo-check', ...permissionArgs('codex', task.permissionMode ?? 'auto'), ...codexModelArgs(task.model), ...forgeCodexConfigArgs(env), task.prompt]
         // stdin: 'ignore' so codex doesn't block waiting on stdin (the same hang as chat()).
         const child: ResultPromise = spawnAgent(bin, args, { cwd: task.cwd, env, reject: false, stdin: spec.preArgs ? undefined : 'ignore' })
         let buf = ''
@@ -509,12 +519,12 @@ export function makeCodexProvider(spec: CodexSpec): AgentProvider {
           : permissionArgs('codex', task.permissionMode ?? 'auto')
         const args = spec.preArgs
           ? [...spec.preArgs]
-          // --ignore-user-config: bypass the user's ~/.codex/config.toml — its oh-my-codex hooks
-          // (session_start/user_prompt_submit/etc.) block `codex exec` and produce no reply. Auth
-          // still works (it lives outside config.toml), and the account's default model is used.
+          // ★不再用 --ignore-user-config:它把 config.toml 整个丢掉,连 model_provider / base_url 一起 ——
+          //  走中转的用户就回落成 OpenAI 官方,报「Not logged in」(2026-12-27 用户报)。改成和 app-server
+          //  同一套 -c 覆盖:只关 notify / 插件 / 开发者指令 / 用户的 MCP,中转、key、模型照用户配置走。
           // sandbox via `-c sandbox_mode` (NOT `-s`): `codex exec resume` rejects the `-s`/`--sandbox`
           // flag ("unexpected argument '-s'"), but accepts the config override — and so does plain `exec`.
-          : [...head, '--ignore-user-config', '--json', '--skip-git-repo-check', ...codexPermArgs, ...codexModelArgs(task.model), ...tierArgs, ...forgeCodexArgs, ...instrArgs, prompt]
+          : [...head, ...withoutEmptyInstructions(codexAppServerIsolationArgs(env), instrArgs.length > 0), '--json', '--skip-git-repo-check', ...codexPermArgs, ...codexModelArgs(task.model), ...tierArgs, ...forgeCodexArgs, ...instrArgs, prompt]
         // stdin: 'ignore' so codex doesn't block reading stdin. A wedged turn is reclaimed by an
         // INACTIVITY watchdog (below) — NOT a hard wall-clock timeout, which used to kill long-but-
         // healthy turns (a big input reads/reasons past 180s → killed with zero output → "chat 无回复").

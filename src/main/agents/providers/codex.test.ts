@@ -544,7 +544,9 @@ process.exit(0)
     const args = await chatArgs({ sessionId: 's1' })
     expect(args).toContain('--json')
     expect(args).toContain('--skip-git-repo-check')
-    expect(args).toContain('--ignore-user-config')
+    // 中转的 model_provider 在 config.toml 里:不能整份忽略
+    expect(args).not.toContain('--ignore-user-config')
+    expect(args).toContain('notify=[]')
     expect(args[args.length - 1]).toContain('PROMPT_BODY')
   })
 
@@ -630,7 +632,9 @@ process.exit(0)
     const a = await argv({ FORGE_CU_OFF_HINT: '1' })
     expect(a[a.length - 1]).toBe('PROMPT_BODY')
     expect(devInstr(a)).toContain('「电脑」开关')
-    expect(devInstr(await argv({}))).toBeUndefined()
+    // 自己没有指令时清空用户的(oh-my-codex 往里写过东西),和 app-server 一样
+    expect(devInstr(await argv({}))).toBe('developer_instructions=""')
+    expect(a.filter(x => x.startsWith('developer_instructions=')).length).toBe(1)
   })
 })
 

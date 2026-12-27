@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -31,13 +32,55 @@ export function mergePath(currentPath: string, shellPath: string, home: string):
   return out.join(':')
 }
 
-/** Ask the login shell for its PATH. Returns '' on any failure (caller falls back to dirs). */
-function readShellPath(shell: string): string {
+const MARK = '__MFF_ENV__'
+/**
+ * Ask the login shell for its environment (NUL-separated, after a marker: .zshrc may print a banner).
+ * Returns {} on any failure (caller falls back to dirs).
+ */
+export function readShellEnv(shell: string): Record<string, string> {
   try {
-    return execSync(`${shell} -ilc 'echo -n "$PATH"'`, { timeout: 3000, encoding: 'utf8' }).trim()
+    const out = execSync(`${shell} -ilc 'printf ${MARK}; env -0'`, { timeout: 3000, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 })
+    return parseEnv(out)
   } catch {
-    return ''
+    return {}
   }
+}
+export function parseEnv(out: string): Record<string, string> {
+  const at = out.lastIndexOf(MARK)
+  if (at < 0) return {}
+  const env: Record<string, string> = {}
+  for (const kv of out.slice(at + MARK.length).split('\0')) {
+    const i = kv.indexOf('=')
+    if (i > 0) env[kv.slice(0, i)] = kv.slice(i + 1)
+  }
+  return env
+}
+
+/**
+ * ★Dock 里打开的 app 拿不到 ~/.zshrc 里 export 的变量。走中转的人恰好把地址和 key 放在那儿
+ *  (ANTHROPIC_BASE_URL / ANTHROPIC_AUTH_TOKEN、codex config.toml 里 env_key 指的那个名字……):
+ *  终端里 CLI 能用,app 里报没登录(2026-12-27)。只带这类变量,别的一概不碰
+ *  (NODE_OPTIONS 之类会改变我们自己拉起的子进程)。已经有的不覆盖。
+ */
+const CREDENTIAL = /^[A-Za-z_][A-Za-z0-9_]*(API_KEY|APIKEY|_KEY|_TOKEN|_SECRET|BASE_URL|_ENDPOINT|_API_BASE|_API_URL)$/
+const SKIP = /^(SSH_AUTH_SOCK|GPG_AGENT_INFO|TERM_SESSION_ID|.*_PROXY)$/i
+
+/** codex config.toml 里 `env_key = "X"` 点名的变量:名字随便起,不一定合上面的规律 */
+export function codexEnvKeys(toml: string): string[] {
+  return [...toml.matchAll(/^\s*env_key\s*=\s*["']([A-Za-z_][A-Za-z0-9_]*)["']/gm)].map(m => m[1])
+}
+function readCodexToml(env: NodeJS.ProcessEnv): string {
+  try { return readFileSync(join(env.CODEX_HOME || join(homedir(), '.codex'), 'config.toml'), 'utf8') } catch { return '' }
+}
+
+/** 从 shell 的环境里挑出要补给 app 的那几个:合规律的,或 codex 点名的;app 自己已经有的不要 */
+export function credentialVars(shellEnv: Record<string, string>, current: NodeJS.ProcessEnv, named: string[] = []): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(shellEnv)) {
+    if (!v || current[k] !== undefined || SKIP.test(k)) continue
+    if (CREDENTIAL.test(k) || named.includes(k)) out[k] = v
+  }
+  return out
 }
 
 /**
@@ -50,9 +93,14 @@ export function fixExecPath(opts: {
   platform: NodeJS.Platform
   env: NodeJS.ProcessEnv
   readShell?: (shell: string) => string
+  /** 给了就顺手读一遍 shell 的环境,把中转的地址和 key 补进来(index.ts 传 process.env) */
+  readShellEnv?: (shell: string) => Record<string, string>
+  apply?: NodeJS.ProcessEnv
 }): string | undefined {
   if (!opts.packaged || opts.platform === 'win32') return undefined
-  const read = opts.readShell ?? readShellPath
-  const shellPath = read(opts.env.SHELL || '/bin/zsh')
-  return mergePath(opts.env.PATH ?? '', shellPath, homedir())
+  const shell = opts.env.SHELL || '/bin/zsh'
+  if (opts.readShell) return mergePath(opts.env.PATH ?? '', opts.readShell(shell), homedir())
+  const shellEnv = (opts.readShellEnv ?? readShellEnv)(shell)
+  if (opts.apply) Object.assign(opts.apply, credentialVars(shellEnv, opts.apply, codexEnvKeys(readCodexToml(opts.env))))
+  return mergePath(opts.env.PATH ?? '', shellEnv.PATH ?? '', homedir())
 }

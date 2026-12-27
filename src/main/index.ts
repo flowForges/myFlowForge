@@ -87,7 +87,8 @@ process.on('unhandledRejection', (r) => { logError('app', 'unhandledRejection', 
 
 // A packaged GUI app gets launchd's minimal PATH, not the user's shell PATH, so the agent
 // CLIs (claude/codex) and `which` aren't found. Fix it before any agent is spawned.
-const fixedPath = fixExecPath({ packaged: app.isPackaged, platform: process.platform, env: process.env })
+// 顺带把 ~/.zshrc 里 export 的中转地址和 key 补进来(只这一类,见 pathFix.ts)
+const fixedPath = fixExecPath({ packaged: app.isPackaged, platform: process.platform, env: process.env, apply: process.env })
 // 公司网 / 安全软件做 HTTPS 解密时,它的根证书只在系统钥匙串里 —— 不加这句,连中转会报自签名证书。
 // 必须在任何 TLS 连接之前。见 net/systemCa.ts。
 trustSystemCertificates()

@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import { appLog } from '../../log/appLog'
 
 /**
- * ★R6:app-server 也不吃用户 ~/.codex/config.toml 里的那些定制 —— 和 exec 那条路的 `--ignore-user-config` 对齐。
- *  用户机器上的 oh-my-codex 装了 notify、
- *  开发者指令和一串 omx_* MCP 服务;exec 上它们把回复卡住过,所以 exec 一直带 --ignore-user-config。
- *  `codex app-server` 没有这个开关(0.154 实测),只能用 `-c` 覆盖逐项关掉。
+ * ★R6:我们拉起的 codex(exec 和 app-server 都是)不吃用户 ~/.codex/config.toml 里的那几样定制。
+ *  用户机器上的 oh-my-codex 装了 notify、开发者指令和一串 omx_* MCP 服务,它们把回复卡住过。
+ *  ★不能用 exec 的 `--ignore-user-config`:它把整份配置丢掉,model_provider / base_url / env_key 也没了,
+ *  走中转的用户直接回落到 OpenAI 官方、报「Not logged in」(2026-12-27)。所以两条路都只用 `-c` 逐项关。
  *
  * ★★codex 的 `-c` 是**深合并**到用户配置上的(0.154 实测 `codex -c 'mcp_servers={}' mcp list`:用户的服务全在),
  *  整表清空做不到,只能对用户配置里的每个 MCP 服务单独 `enabled=false`。forge 不关(我们自己的,随后由
