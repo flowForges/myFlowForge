@@ -23,6 +23,7 @@ beforeEach(() => {
     refreshModels: vi.fn(async () => ({ models: [{ id: 'claude-opus-5-5', label: 'Opus' }] })),
     setModels: vi.fn(async () => []),
     setTimezone: vi.fn(async () => {}),
+    setAgentDirect: vi.fn(async () => {}),
     checkCliUpdates: vi.fn(async () => [{ id: 'claude', hasUpdate: true, latest: '2.1.356', npmPackage: '@anthropic-ai/claude-code' }]),
     getSettings: vi.fn(async () => ({ disabledProviders: [] })),
     setSettings: vi.fn(async () => {}),
@@ -108,6 +109,18 @@ describe('编码代理 · 一行一个,点开看详情', () => {
     const opt = [...sel.options].find(o => o.value)!.value
     await act(async () => { fireEvent.change(sel, { target: { value: opt } }) })
     expect(forge.setTimezone).toHaveBeenCalledWith('claude', opt)
+  })
+
+  it('走代理:一个开关,点了就存,只动这一家', async () => {
+    render(<AgentsPane />)
+    await screen.findByText('2.1.332')
+    await expand('Claude Code')
+    const sw = screen.getByRole('button', { name: 'Claude Code 走代理' })
+    expect(sw).toHaveAttribute('aria-pressed', 'true')
+    await act(async () => { fireEvent.click(sw) })
+    expect(forge.setAgentDirect).toHaveBeenCalledWith('claude', true)
+    expect(sw).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('直连')).toBeTruthy()
   })
 
   it('从输入框「管理模型…」进来:那一家自动展开', async () => {

@@ -353,6 +353,11 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
     }
   }, [])
 
+  // 走不走代理:先改界面,再存
+  const changeDirect = (providerId: string, direct: boolean) => {
+    setDetected(prev => prev?.map(d => d.id === providerId ? { ...d, direct } : d) ?? prev)
+    void window.forge.setAgentDirect?.(providerId, direct).catch(() => {})
+  }
   // Timezone change → optimistic local update + immediate persist (like the other per-provider settings).
   const changeTimezone = (providerId: string, tz: string) => {
     setTzByProvider(prev => ({ ...prev, [providerId]: tz }))
@@ -476,6 +481,13 @@ export function AgentsPane({ onChanged, focusProvider, onFocused }: { onChanged?
                         <button className="set-btn ag2-mini" onClick={() => setEditTz(b.id)}>更改…</button>
                       </>
                     )}
+                  </div>
+                )}
+                {ok && (
+                  <div className="ag2-kv">
+                    <span className="ag2-k">走代理</span>
+                    <span className="ag2-v">{inf?.direct ? '直连' : '走代理'}</span>
+                    <button className={`toggle${inf?.direct ? '' : ' on'}`} aria-label={`${b.name} 走代理`} aria-pressed={!inf?.direct} onClick={() => changeDirect(b.id, !inf?.direct)} />
                   </div>
                 )}
                 {ok && upd && (() => {

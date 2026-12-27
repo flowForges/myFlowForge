@@ -19,11 +19,11 @@ import { expandTilde } from '../config/paths'
 import { buildWorkflow } from '../config/buildWorkflow'
 import { cachedDetectProviders, invalidateDetectCache, patchDetectCache } from '../agents/detectCache'
 import { rebuildProviderRegistry } from '../agents/registry'
-import { refreshProviderModels, setProviderModels, setProviderTimezone } from '../agents/refreshModels'
+import { refreshProviderModels, setProviderDirect, setProviderModels, setProviderTimezone } from '../agents/refreshModels'
 import { checkExitIp } from '../net/exitIp'
 import { checkCliUpdates } from '../agents/cliLatest'
 import { buildAgentEnv } from '../agents/env'
-import { providerTimezone } from '../agents/providerConfig'
+import { providerProxy, providerTimezone } from '../agents/providerConfig'
 import { statSync, mkdirSync, writeFileSync, existsSync, readFileSync, createWriteStream, accessSync, constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -506,7 +506,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     return redetect()
   })
   on(CH.agentsRefreshModels, async (_e, providerId: string) => {
-    const r = await refreshProviderModels(providerId, providers, buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }))
+    const r = await refreshProviderModels(providerId, providers, buildAgentEnv({ proxy: providerProxy(providerId) }))
     // 只更新这一家:整份作废会让下一次检测把所有 CLI 重新跑一遍(「刷一家像全局刷新」的原因)
     if (!r.error) patchDetectCache(providerId, { models: r.models })
     return r
@@ -516,6 +516,11 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     // 改了列表:只更新这一家;清空(恢复默认)要回落到内置目录,那得真检测一次
     if (r.length) patchDetectCache(a.id, { models: r }); else invalidateDetectCache()
     return r
+  })
+  on(CH.agentsSetDirect, (_e, a: { id: string; direct: boolean }) => {
+    if (typeof a?.id !== 'string' || typeof a.direct !== 'boolean') return
+    setProviderDirect(a.id, a.direct)
+    invalidateDetectCache()
   })
   on(CH.agentsSetTimezone, (_e, a: { id: string; timezone: string }) => {
     setProviderTimezone(a.id, a.timezone)
@@ -611,7 +616,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
       const p = list.find(x => x.id === id)
       return p?.installed ? (p.binPath || p.bin || null) : null
     },
-    envFor: (id: string) => buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy), timezone: providerTimezone(id) }),
+    envFor: (id: string) => buildAgentEnv({ proxy: providerProxy(id), timezone: providerTimezone(id) }),
     run: async (bin: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) => {
       // ★不抛:list/help 失败是常态(没配、版本老、网络差),上层要拿到 stdout 自己判断。
       const r = await spawnAgent(bin, args, { cwd, env, reject: false, timeout: 60_000, all: true })
@@ -1200,7 +1205,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
     // FORGE_WORKFLOWS — so it has no forge MCP tools (forge_propose_plan/forge_delegate) for ANY
     // provider, and forgeChatDirective(env) (gated on env.FORGE_TOOLS containing forge_propose_plan)
     // returns '' automatically. Workflows only launch via the explicit run2 "工作流运行" launcher now.
-    const env = buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy), timezone: providerTimezone(payload.agent) })
+    const env = buildAgentEnv({ proxy: providerProxy(payload.agent), timezone: providerTimezone(payload.agent) })
     /**
      * ★★PATH shim + 授权中枢 —— 把授权收回 Forge 里的**通用**那一层。
      *
@@ -1448,7 +1453,7 @@ export function registerIpc(broadcast: (channel: string, payload: unknown) => vo
   const councils = new CouncilRegistry((id, ws, sid, cfg, restored) => new CouncilEngine(id, ws, sid, cfg, {
     // ★时区按席位的 provider 现取(和聊天轮次一样),所以 env 在每次发言时重建;seatDeps.env 只是兜底
     runSeat: (cid, seat, prompt, deps, cb, attachments) =>
-      runSeat(cid, seat, prompt, { ...deps, env: buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy), timezone: providerTimezone(seat.provider) }) }, cb, attachments),
+      runSeat(cid, seat, prompt, { ...deps, env: buildAgentEnv({ proxy: providerProxy(seat.provider), timezone: providerTimezone(seat.provider) }) }, cb, attachments),
     seatDeps: { providers, env: buildAgentEnv({ proxy: effectiveProxy(readSettings().agentProxy) }) },
     seatResumed: (seatId) => readChatSession(ws, sid, seatResumeKey(id, seatId)) !== undefined,
     append: appendMessage,

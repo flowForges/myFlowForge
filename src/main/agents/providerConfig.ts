@@ -1,4 +1,16 @@
-import { readAgentsConfig } from '../config/store'
+import { readAgentsConfig, readSettings } from '../config/store'
+import { effectiveProxy } from '../net/systemProxy'
+import { isDirect } from '@shared/agentProxy'
+
+/** 这个助手该用的代理:用户让它直连的就是 ''(buildAgentEnv 会连继承来的代理变量一起清掉) */
+export function providerDirect(providerId: string): boolean {
+  let direct: boolean | undefined
+  try { direct = readAgentsConfig().providers.find(p => p.id === providerId)?.direct } catch { /* 读不到按默认 */ }
+  return isDirect(providerId, direct)
+}
+export function providerProxy(providerId: string): string {
+  return providerDirect(providerId) ? '' : effectiveProxy(readSettings().agentProxy)
+}
 
 /**
  * The per-provider timezone (IANA name) the user configured in 设置 → 编码代理, or undefined if none.

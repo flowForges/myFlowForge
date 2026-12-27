@@ -6,7 +6,7 @@ import type { PermissionMode } from '@shared/permissions'
 import type { Workspace } from '../config/schema'
 import { workspaceToStartRunOpts } from '../workspace/workspaceRun'
 import { buildAgentEnv } from '../agents/env'
-import { providerTimezone } from '../agents/providerConfig'
+import { providerDirect, providerTimezone } from '../agents/providerConfig'
 import { startBridge, type BridgeRunCtx } from '../mcp/forgeBridge'
 import { STAGE_FORGE_TOOLS } from '../run/runTypes'
 import { startDelegateBatch, updateDelegateSession, updateDelegateState, addDelegateAgent } from './delegateRegistry'
@@ -217,7 +217,7 @@ export function makeRunDelegate(deps: DelegateDeps) {
       // 【不注入 forge】(注入了也调不动,只会白试+把最终回答退化成取消错误)。其它 CLI 的 MCP 不绑沙箱,照常注入。
       const forgeUsable = !(t.provider === 'codex' && permMode !== 'full')
       const env = buildAgentEnv({
-        proxy: deps.proxy(),
+        proxy: providerDirect(t.provider) ? '' : deps.proxy(),
         timezone: providerTimezone(t.provider),
         overrides: (bridge && forgeUsable) ? {
           FORGE_SOCKET: bridge.socketPath,

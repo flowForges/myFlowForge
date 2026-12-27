@@ -114,7 +114,7 @@ export interface ModelInfo {
  *  判据见 `src/main/agents/credProbe.ts`(每一条都在真机上跑过)。
  */
 export type ProviderAuth = 'ok' | 'missing' | 'unknown'
-export interface ProviderInfo { id: string; displayName: string; installed: boolean; models: ModelInfo[]; bin?: string; binPath?: string; custom?: boolean; liveModels?: boolean; version?: string; installCmd?: string; installAltCmd?: string; authCmd?: string; installHelp?: string; timezone?: string; auth?: ProviderAuth
+export interface ProviderInfo { id: string; displayName: string; installed: boolean; models: ModelInfo[]; bin?: string; binPath?: string; custom?: boolean; liveModels?: boolean; version?: string; installCmd?: string; installAltCmd?: string; authCmd?: string; installHelp?: string; timezone?: string; /** 不走设置里的代理 */ direct?: boolean; auth?: ProviderAuth
   /** 本次运行里这个 CLI 的 ACP 握手确实失败过(聊天回落到 run(),没有逐操作门)。见 shared/permissions.ts。 */
   acpUnavailable?: boolean }
 

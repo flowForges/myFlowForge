@@ -25,6 +25,14 @@ export function setProviderTimezone(providerId: string, timezone: string): void 
   writeAgentsConfig(cfg)
 }
 
+export function setProviderDirect(providerId: string, direct: boolean): void {
+  const cfg = readAgentsConfig()
+  const existing = cfg.providers.find(c => c.id === providerId)
+  if (existing) existing.direct = direct
+  else cfg.providers.push({ id: providerId, binOverride: '', env: {}, modelsCache: [], modelsFetchedAt: 0, direct })
+  writeAgentsConfig(cfg)
+}
+
 export function setProviderModels(providerId: string, models: Model[], nowMs: number = Date.now()): Model[] {
   const cfg = readAgentsConfig()
   const existing = cfg.providers.find(c => c.id === providerId)

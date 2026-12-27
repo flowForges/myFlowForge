@@ -1,4 +1,5 @@
 import { execa } from 'execa'
+import { isDirect } from '@shared/agentProxy'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import type { AgentProvider } from './types'
@@ -223,6 +224,7 @@ export async function detectProviders(
       auth,
       ...(version ? { version } : {}),
       ...(provCfg?.timezone ? { timezone: provCfg.timezone } : {}),
+      ...(isDirect(p.id, provCfg?.direct) && { direct: true }),
     }
   }))
   if (persistUpdates.length) persist(persistUpdates)

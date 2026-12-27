@@ -724,6 +724,8 @@ export const ProviderConfigSchema = z.object({
   // Per-provider timezone (IANA name, e.g. 'Asia/Shanghai'). Injected as env.TZ when spawning this
   // provider so its runtime clock matches the user's chosen region. Empty/absent = follow system TZ.
   timezone: z.string().optional(),
+  // 走不走代理设置里的那个代理。没设过 = 按 DIRECT_BY_DEFAULT(国内服务默认直连)
+  direct: z.boolean().optional(),
   // Last-good DETECTION snapshot, persisted so agents survive an app upgrade/relaunch and a flaky/slow
   // cold-start probe doesn't make them vanish. Only an explicit 重新检测 (force) clears a stale one.
   detectedInstalled: z.boolean().optional(),

@@ -109,6 +109,7 @@ export const CH = {
   agentsRefreshModels: 'agents:refresh-models',
   agentsSetModels: 'agents:set-models',
   agentsSetTimezone: 'agents:set-timezone',
+  agentsSetDirect: 'agents:set-direct',
   agentsCliUpdates: 'agents:cli-updates',
   // 两条而不是一条带参数:路由是**按 channel** 分 client/host 的(channelRouting.ts)。agent 的出口
   // 必须在**跑 agent 的那台机器**上测,app 自身的出口必须在**你面前这台**上测 —— 一条 channel
